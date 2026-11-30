@@ -4,7 +4,9 @@ import { ChevronDownIcon } from "lucide-react";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { ThreadDetailsItemsMenuItems } from "../chat/ThreadDetailsItemsMenu";
 import {
+  isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
+  resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
   THREAD_DETAILS_ITEMS,
@@ -20,15 +22,17 @@ export function ThreadDetailsItemsRow() {
   const searchableSetting = useSearchableSetting();
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const items = useForkThreadDetailsItems(THREAD_DETAILS_ITEMS); // fork: artifacts panel
+  const order = useClientSettings(resolveThreadDetailsOrder);
   const enabled = items.filter((item) => visibility[item.id]).length;
   return (
     <SettingsRow
       {...searchableSetting("thread-details-items")}
       description={gt(
-        "Choose what the thread details card shows. You can also right-click the card.",
+        "Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.",
       )}
       resetAction={
-        isDefaultThreadDetailsVisibility(visibility, items) ? null : (
+        isDefaultThreadDetailsVisibility(visibility, items) &&
+        isDefaultThreadDetailsOrder(order) ? null : (
           <SettingResetButton
             ariaLabel={gt("Reset thread details to default")}
             onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}

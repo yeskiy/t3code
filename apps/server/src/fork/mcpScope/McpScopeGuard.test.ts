@@ -38,6 +38,10 @@ import { PreviewAutomationBroker } from "../../mcp/PreviewAutomationBroker.ts";
 import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
 import { ProviderAdapterRegistryV2 } from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import { ThreadIssueService } from "../../orchestration-v2/ThreadIssueService.ts";
+import { ThreadImportService } from "../../orchestration-v2/ThreadImportService.ts";
+import * as ThreadViewers from "../../orchestration-v2/ThreadViewers.ts";
+import * as HandoffTestkit from "../../peer/handoff/ThreadHandoff.testkit.ts";
+import { HostResources } from "../../resourceTelemetry/HostResources.ts";
 // fork: agent definitions
 import { forkDelegationAgentsLayerEmpty } from "../delegationAgents/delegationHooks.ts";
 import { ThreadLaunchService } from "../../orchestration-v2/ThreadLaunchService.ts";
@@ -107,6 +111,10 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ServerSettings.ServerSettingsService)({}),
   Layer.mock(SourceControlRepositoryService)({}),
   Layer.mock(ThreadIssueService)({}),
+  Layer.mock(ThreadImportService)({}),
+  ThreadViewers.layer,
+  HandoffTestkit.layerUnused,
+  Layer.mock(HostResources)({}),
   Layer.mock(ThreadLaunchService)({}),
   Layer.mock(ThreadManagementService)({}),
   Layer.mock(ThreadSearch)({}),
