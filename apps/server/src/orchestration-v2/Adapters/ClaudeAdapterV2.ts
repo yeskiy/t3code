@@ -280,6 +280,7 @@ import {
   forkExtraArgsOption,
   makeForkClaudeLaunchResolver,
   type ForkClaudeLaunch,
+  forkUserMcpServersOption,
   type ForkClaudeLaunchResolver,
 } from "../../fork/instanceLaunch/ForkClaudeLaunch.ts";
 import { forkOrchestrationInstructions } from "../../fork/instanceLaunch/forkOrchestrationInstructions.ts";
@@ -14754,9 +14755,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...(mcpOverrides.allowedTools === undefined
               ? {}
               : { allowedTools: mcpOverrides.allowedTools }),
-            ...(mcpOverrides.mcpServers === undefined
-              ? {}
-              : { mcpServers: mcpOverrides.mcpServers }),
+            // fork: a server in the instance MCP files is not registered twice
+            ...forkUserMcpServersOption(mcpOverrides.mcpServers, forkLaunch),
             deviceToolsAvailable: mcpSession?.capabilities?.has("device") === true,
             permissionMode: queryPolicy.permissionMode,
             ...(queryPolicy.allowDangerouslySkipPermissions === undefined

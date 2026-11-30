@@ -8,6 +8,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import {
   forkDisallowedToolsOption,
+  forkUserMcpServersOption,
   forkExtraArgsOption,
   launchArgDisallowedTools,
   makeForkClaudeLaunchResolver,
@@ -35,6 +36,24 @@ describe("forkExtraArgsOption", () => {
 
   it("keeps the upstream value when there is no fork launch", () => {
     expect(forkExtraArgsOption({}, undefined)).toEqual({});
+  });
+});
+
+describe("forkUserMcpServersOption", () => {
+  it("drops a user server that the instance MCP files already name", () => {
+    expect(
+      forkUserMcpServersOption(
+        { github: { url: "settings" }, linear: { url: "l" }, "t3-code": { url: "t3" } },
+        { mcpServerNames: ["github", "slack"], nativeAgentOff: false },
+      ),
+    ).toEqual({ mcpServers: { linear: { url: "l" }, "t3-code": { url: "t3" } } });
+  });
+
+  it("keeps every server when there are no instance MCP files", () => {
+    expect(forkUserMcpServersOption({ github: { url: "g" } }, undefined)).toEqual({
+      mcpServers: { github: { url: "g" } },
+    });
+    expect(forkUserMcpServersOption(undefined, undefined)).toEqual({});
   });
 });
 
@@ -90,6 +109,7 @@ describe("makeForkClaudeLaunchResolver", () => {
         expect(launch.disallowedTools).toEqual(["Agent", "Write"]);
         expect(launch.appendText).toBe("ROLE TEXT");
         expect(launch.mcpConfigPath).toBe(path.join(dir, "fork", "mcp", "claudeWork.json"));
+        expect(launch.mcpServerNames).toEqual(["shared", "kept"]);
         expect(yield* fs.readFileString(stamp)).toBe("ok");
         expect(JSON.parse(yield* fs.readFileString(launch.mcpConfigPath!))).toEqual({
           mcpServers: { shared: { command: "layer" }, kept: { command: "k" } },
