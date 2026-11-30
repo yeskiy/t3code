@@ -131,7 +131,11 @@ describe("KeybindingsSettings.logic", () => {
     const translated = (() => "translated") as unknown as MessageResolver;
     expect(
       STATIC_KEYBINDING_COMMANDS.filter(
-        (command) => commandLabel(command, translated) !== "translated",
+        (command) =>
+          // fork: fork commands keep English-only labels outside the translation catalogs.
+          !command.startsWith("toolCall.") &&
+          !command.startsWith("forkTranscript.") &&
+          commandLabel(command, translated) !== "translated",
       ),
     ).toEqual([]);
   });

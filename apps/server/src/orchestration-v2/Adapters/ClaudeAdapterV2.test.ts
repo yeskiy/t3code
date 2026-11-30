@@ -4258,7 +4258,13 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ClaudeAdapterV2.ClaudeAgentSdkQuerySession,
       "mcpServerStatus" | "readMcpResource" | "callMcpTool"
     > &
-      Partial<Pick<ClaudeAdapterV2.ClaudeAgentSdkQuerySession, "listPermissionRules">>;
+      Partial<
+        Pick<
+          ClaudeAdapterV2.ClaudeAgentSdkQuerySession,
+          // fork: T3 MCP recovery tests fake the reconnect.
+          "listPermissionRules" | "reconnectMcpServer"
+        >
+      >;
     readonly environment?: NodeJS.ProcessEnv;
     readonly onSessionInit?: (cwd: string) => Effect.Effect<void>;
     readonly subagentLaunchToolUseId?: string;
@@ -4446,7 +4452,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                   options?.mcp?.callMcpTool ?? (() => Effect.die("unexpected MCP tool call")),
                 mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
                 mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
-                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
+                reconnectMcpServer:
+                  options?.mcp?.reconnectMcpServer ??
+                  (() => Effect.die("unexpected MCP reconnect")),
                 listPermissionRules: options?.mcp?.listPermissionRules ?? Effect.succeed([]),
                 stopTask: options?.stopTask ?? (() => Effect.void),
                 interrupt: options?.interrupt ?? Effect.void,
@@ -9396,6 +9404,133 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           : [],
       );
       assert.deepEqual(signIns, ["linear"]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  // fork: T3 MCP recovery after a failed connect at init.
+  const runT3McpInitFailure = (input: {
+    readonly reconnect: (
+      calls: number,
+    ) => Effect.Effect<void, ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError>;
+    readonly t3Status: () => "connected" | "failed";
+  }) =>
+    Effect.gen(function* () {
+      const reconnects: Array<string> = [];
+      const harness = yield* makeWakeHarnessWithOptions({
+        mcp: {
+          mcpServerStatus: Effect.sync(() => [
+            {
+              name: "t3-code",
+              status: input.t3Status(),
+              ...(input.t3Status() === "failed"
+                ? { error: "connect ETIMEDOUT 127.0.0.1:3773" }
+                : {}),
+            },
+          ]),
+          reconnectMcpServer: (server) =>
+            Effect.suspend(() => {
+              reconnects.push(server);
+              return input.reconnect(reconnects.length);
+            }),
+          readMcpResource: () => Effect.die("unexpected MCP resource read"),
+          callMcpTool: () => Effect.die("unexpected MCP tool call"),
+        },
+      });
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("t3-mcp-init-failure"),
+          text: "Delegate the review",
+          attachments: [],
+        }),
+      );
+      yield* harness.offerAndWait(
+        claudeSdkFrame({
+          type: "system",
+          subtype: "init",
+          uuid: "t3-mcp-init-failure-init",
+          session_id: WAKE_NATIVE_SESSION,
+          mcp_servers: [{ name: "t3-code", status: "failed" }],
+        }),
+      );
+      yield* TestClock.adjust("60 seconds");
+      return { harness, reconnects };
+    });
+
+  it.effect("reconnects the T3 MCP server when init reports that it failed", () =>
+    Effect.gen(function* () {
+      const connected = { value: false };
+      const { harness, reconnects } = yield* runT3McpInitFailure({
+        reconnect: () =>
+          Effect.sync(() => {
+            connected.value = true;
+          }),
+        t3Status: () => (connected.value ? "connected" : "failed"),
+      });
+      yield* Queue.offer(
+        harness.sdkMessages,
+        makeResultFrame({ uuid: "t3-mcp-init-failure-result", result: "Delegated" }),
+      );
+      yield* Queue.take(harness.terminalReceipts);
+      assert.deepEqual(reconnects, ["t3-code"]);
+      assert.isFalse(
+        harness.events.some(
+          (event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.type === "system_notice" &&
+            event.turnItem.title?.startsWith("T3 tools") === true,
+        ),
+      );
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  it.effect("warns in the thread when the T3 MCP server does not reconnect", () =>
+    Effect.gen(function* () {
+      const { harness, reconnects } = yield* runT3McpInitFailure({
+        reconnect: () =>
+          Effect.fail(
+            new ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError({
+              method: "reconnectMcpServer",
+              cause: new Error("Failed to reconnect"),
+            }),
+          ),
+        t3Status: () => "failed",
+      });
+      const notice = (yield* Queue.take(harness.systemNoticeReceipts)).turnItem;
+      assert.equal(notice.type, "system_notice");
+      if (notice.type !== "system_notice") return;
+      assert.equal(
+        notice.message,
+        "T3 tools are not available in this session: connect ETIMEDOUT 127.0.0.1:3773. Send the message again to retry.",
+      );
+      assert.deepEqual(reconnects, ["t3-code", "t3-code", "t3-code"]);
+      yield* Queue.offer(
+        harness.sdkMessages,
+        makeResultFrame({ uuid: "t3-mcp-init-failure-result", result: "Done" }),
+      );
+      yield* Queue.take(harness.terminalReceipts);
     }).pipe(
       Effect.scoped,
       Effect.provide(

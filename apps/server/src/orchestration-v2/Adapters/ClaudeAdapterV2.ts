@@ -286,6 +286,8 @@ import {
 import { forkOrchestrationInstructions } from "../../fork/instanceLaunch/forkOrchestrationInstructions.ts";
 // fork: agent definitions
 import { forkClaudeAgentParts } from "../../fork/delegationAgents/delegationHooks.ts";
+// fork: T3 MCP reconnect after a failed connect at init
+import { recoverT3McpAfterInit } from "../../fork/mcpResilience/t3McpRecovery.ts";
 // fork: restart reason, blocking work, and folder list updates
 import {
   claudeRestartBlockingItems,
@@ -6844,6 +6846,51 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             },
           });
         });
+        // fork: reconnects the T3 MCP server that init reports failed, else warns in the turn.
+        const forkRecoverT3Mcp = (
+          turn: ActiveClaudeTurnContext,
+          live: ClaudeLiveQueryContext,
+          servers: ReadonlyArray<{ readonly name: string; readonly status: string }> | undefined,
+        ) =>
+          recoverT3McpAfterInit({
+            query: live.query,
+            server: CLAUDE_T3_MCP_SERVER,
+            servers,
+            onUnavailable: Effect.fnUntraced(function* (notice: string) {
+              if ((yield* Ref.get(activeTurn)) !== turn) return;
+              const nativeItemId = `t3-mcp-unavailable:${turn.providerTurnId}`;
+              const now = yield* DateTime.now;
+              yield* emitProviderEvent({
+                type: "turn_item.updated",
+                driver: CLAUDE_PROVIDER,
+                turnItem: {
+                  id: idAllocator.derive.turnItemFromProviderItem({
+                    driver: CLAUDE_PROVIDER,
+                    nativeItemId,
+                  }),
+                  threadId: turn.input.threadId,
+                  runId: turn.input.runId,
+                  nodeId: turn.input.rootNodeId,
+                  providerThreadId: turn.input.providerThread.id,
+                  providerTurnId: turn.providerTurnId,
+                  nativeItemRef: {
+                    driver: CLAUDE_PROVIDER,
+                    nativeId: nativeItemId,
+                    strength: "weak",
+                  },
+                  parentItemId: null,
+                  ordinal: yield* resolveItemOrdinal(turn, nativeItemId),
+                  type: "system_notice",
+                  status: "completed",
+                  title: "T3 tools are not available",
+                  message: notice,
+                  startedAt: now,
+                  completedAt: now,
+                  updatedAt: now,
+                },
+              });
+            }),
+          }).pipe(Effect.forkIn(sessionScope), Effect.asVoid);
         const openedNativeThreads = yield* Ref.make(new Set<string>());
         // Sessions Claude Code reported gone on resume; resumeThread fails them into a fresh session.
         const missingNativeThreads = new Set<string>();
@@ -14973,7 +15020,14 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                       isInit
                         ? Ref.get(activeTurn).pipe(
                             Effect.flatMap((turn) =>
-                              turn === null ? Effect.void : announceAutoFallback(turn, context),
+                              turn === null
+                                ? Effect.void
+                                : announceAutoFallback(turn, context).pipe(
+                                    // fork: T3 MCP reconnect after a failed connect at init.
+                                    Effect.andThen(
+                                      forkRecoverT3Mcp(turn, context, message.mcp_servers),
+                                    ),
+                                  ),
                             ),
                           )
                         : Effect.void,

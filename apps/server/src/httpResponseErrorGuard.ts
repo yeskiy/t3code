@@ -21,10 +21,9 @@ export function guardHttpResponseWriteErrors<T extends NodeHttp.Server>(
   return server;
 }
 
-// cloudflared and Tailscale serve keep an idle connection to this server for 90
-// seconds. Node's 5 second default closes it first, so they can send a request
-// into a closed connection, and a slow client reconnects in the middle of a connect.
-const HTTP_KEEP_ALIVE_TIMEOUT_MS = 95_000;
+// Keep idle sockets longer than clients pool them (cloudflared and Tailscale 90 s, Bun 5 min).
+// fork: 310 s instead of 95 s, see fork/features/mcp-connection-resilience.md.
+const HTTP_KEEP_ALIVE_TIMEOUT_MS = 310_000;
 
 export function keepIdleConnections<T extends NodeHttp.Server>(server: T): T {
   server.keepAliveTimeout = HTTP_KEEP_ALIVE_TIMEOUT_MS;
