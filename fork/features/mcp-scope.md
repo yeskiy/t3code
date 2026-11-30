@@ -70,7 +70,7 @@ Toggling individual switches selects **Custom** whenever the enabled groups do n
 
 1. **HTTP MCP boundary (`McpScopeGuard.layerForkMcpScope`)**: registered globally in `McpHttpServer.layerMcpTransport` via `McpServer.visibility`. It checks every `tools/list` and `tools/call` request for thread callers against `ServerSettingsService`. Disabled tools disappear from `tools/list` and fail `tools/call` with MCP `-32602` (`InvalidParams`), including on live sessions that cached an earlier list. Unreadable settings fail closed (`Off`). Outside MCP clients (OAuth/CLI/peer links) are unaffected.
 2. **Deferred tool search (`McpToolExposure.search`)**: `tool_search` filters candidates with the same provider scope so disabled tools are never discovered or loaded.
-3. **Session setup (`ProviderSessionManager.prepareMcpSession`)**: when a provider is `Off`, T3 revokes any existing thread token and clears `McpProviderSessions` so the adapter launches without T3 MCP. When `preview` or `devices` is disabled, those capabilities are stripped before issuing the credential so adapters also omit browser and device prompt instructions.
+3. **Session setup (`ProviderSessionManager.prepareMcpSession`)**: when a provider is `Off`, T3 revokes any existing thread token and clears `McpProviderSessions` so the adapter launches without T3 MCP. When `preview` or `devices` is disabled, those capabilities are stripped before issuing the credential so adapters also omit browser and device prompt instructions. When the settings cannot be read, T3 still issues the session without browser and device capabilities, so the thread keeps its skill switches. The HTTP boundary rejects every T3 tool until the settings can be read.
 
 ## Settings UI
 

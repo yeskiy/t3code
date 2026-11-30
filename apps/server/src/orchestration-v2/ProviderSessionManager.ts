@@ -744,8 +744,9 @@ export const layerWithOptions = (
                           deviceToolsAvailable: rawDeviceToolsAvailable,
                         }),
                       ),
+                      // McpScopeGuard rejects T3 tools then; the session still carries skill switches.
                       Effect.orElseSucceed(() => ({
-                        enabled: false,
+                        enabled: true,
                         browser: false,
                         device: false,
                       })),
