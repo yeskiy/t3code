@@ -408,6 +408,7 @@ export function applyServerSettingsPatch(
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     forkMcpScopes: forkMcpScopesPatch, // fork: per-provider MCP tool scope
+    forkWorkspaceGuardExceptions: forkGuardExceptionsPatch, // fork: instance workspace guard
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
     projectAgentBrowserAccessOverrides: _legacyBrowserAccess,
@@ -646,6 +647,15 @@ export function applyServerSettingsPatch(
     // fork: per-provider MCP tool scope
     ...(forkMcpScopesPatch !== undefined
       ? { forkMcpScopes: mergeSettingsEntries(current.forkMcpScopes, forkMcpScopesPatch) }
+      : {}),
+    // fork: instance workspace guard
+    ...(forkGuardExceptionsPatch !== undefined
+      ? {
+          forkWorkspaceGuardExceptions: mergeSettingsEntries(
+            current.forkWorkspaceGuardExceptions,
+            forkGuardExceptionsPatch,
+          ),
+        }
       : {}),
     ...(patch.sourceControlWriterModelSelection !== undefined
       ? { sourceControlWriterModelSelection: patch.sourceControlWriterModelSelection }

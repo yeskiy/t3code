@@ -3637,6 +3637,75 @@ Write content.
       }),
   );
 
+  // fork: instance workspace guard
+  it.effect(
+    "refuses delegate_task and create_threads in a workspace the target instance denies",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const guarded = yield* fs.makeTempDirectoryScoped({ prefix: "t3-fork-guard-" });
+        const dispatched = yield* Ref.make(0);
+        const layerDependencies = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.mock(ThreadManagementService.ThreadManagementService)({
+            hasReceipt: () => Effect.succeed(false),
+            assertProviderInstanceEnabled: () => Effect.void,
+            getThreadRecords: () => Effect.succeed(parentProjection([])),
+            dispatch: () =>
+              Ref.update(dispatched, (count) => count + 1).pipe(Effect.as({} as never)),
+          }),
+          ServerSettings.layerTest({
+            providerInstances: {
+              [codexInstanceId]: {
+                driver: ProviderDriverKind.make("codex"),
+                workspaceGuard: { deny: [guarded] },
+              },
+            },
+          }),
+          providerRegistryLayer([
+            providerSnapshot({
+              instanceId: codexInstanceId,
+              driver: ProviderDriverKind.make("codex"),
+              model: "gpt-5.4",
+            }),
+          ]),
+          adapterRegistryLayer([codexInstanceId]),
+          Layer.mock(ProjectService.ProjectService)({
+            getById: () =>
+              Effect.succeedSome({ workspaceRoot: path.join(guarded, "app") } as never),
+          }),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        );
+        const [delegated, created] = yield* Effect.gen(function* () {
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          return yield* Effect.all([
+            service
+              .delegateTask(scope, {
+                task: "Summarize the diff.",
+                mode: "async",
+                clientRequestId: "fork-guard-delegate",
+              })
+              .pipe(Effect.flip),
+            service
+              .createThreads(scope, {
+                threads: [{ prompt: "Summarize the diff." }],
+                clientRequestId: "fork-guard-create",
+              })
+              .pipe(Effect.flip),
+          ]);
+        }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(layerDependencies))));
+        assert.equal(delegated.code, "invalid_request");
+        assert.include(delegated.message, "Its workspace guard denies the folder");
+        assert.equal(created.code, "invalid_request");
+        assert.include(created.message, "Its workspace guard denies the folder");
+        assert.equal(yield* Ref.get(dispatched), 0);
+      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
   it.effect("an unadvertised model refusal names advertised slugs to retry with", () =>
     Effect.gen(function* () {
       const codex = providerSnapshot({

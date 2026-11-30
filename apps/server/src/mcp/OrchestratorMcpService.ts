@@ -153,6 +153,8 @@ import {
   forkAssertCanDelegate,
   forkPrepareDelegation,
 } from "../fork/delegationAgents/delegationHooks.ts";
+// fork: instance workspace guard
+import { forkAssertWorkspaceGuard } from "../fork/workspaceGuard/workspaceGuard.ts";
 // fork: per-instance allowed delegation targets
 import {
   forkAssertDelegationTargetAllowed,
@@ -3076,6 +3078,16 @@ const make = Effect.gen(function* () {
         targetInstanceId: target.modelSelection.instanceId,
         failure,
       });
+      // fork: instance workspace guard for the child instance in the parent workspace
+      yield* forkAssertWorkspaceGuard(
+        { settings: serverSettings, projects },
+        {
+          instanceId: target.modelSelection.instanceId,
+          projectId: parent.thread.projectId,
+          worktreePath: parent.thread.worktreePath,
+        },
+        failure,
+      );
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
         input.runtimeMode,
@@ -3503,6 +3515,16 @@ const make = Effect.gen(function* () {
                 request.interactionMode,
               );
               yield* assertTargetEnabledForProject(parent, commandId, target);
+              // fork: instance workspace guard for the new thread in the parent workspace
+              yield* forkAssertWorkspaceGuard(
+                { settings: serverSettings, projects },
+                {
+                  instanceId: target.modelSelection.instanceId,
+                  projectId: parent.thread.projectId,
+                  worktreePath: parent.thread.worktreePath,
+                },
+                failure,
+              );
               const title = threadTitle({
                 parentTitle: parent.thread.title,
                 prompt: request.prompt,

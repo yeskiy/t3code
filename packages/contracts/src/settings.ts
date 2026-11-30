@@ -54,6 +54,11 @@ import {
   ProviderDriverKind,
 } from "./providerInstance.ts";
 import { ForkMcpScopes, ForkMcpScopesPatch } from "./forkMcpScope.ts"; // fork: per-provider MCP tool scope
+// fork: instance workspace guard
+import {
+  ForkWorkspaceGuardExceptions,
+  ForkWorkspaceGuardExceptionsPatch,
+} from "./forkWorkspaceGuard.ts";
 import {
   FORK_CLAUDE_LAUNCH_SETTINGS_ORDER,
   ForkClaudeLaunchSettingsFields,
@@ -1710,6 +1715,10 @@ export const ServerSettings = Schema.Struct({
   usageModelFilter: ForwardCompatibleOptional(UsageModelFilter),
   // fork: per-provider MCP tool scope
   forkMcpScopes: ForkMcpScopes.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  // fork: instance workspace guard
+  forkWorkspaceGuardExceptions: ForkWorkspaceGuardExceptions.pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -2103,6 +2112,8 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   // fork: per-provider MCP tool scope
   forkMcpScopes: Schema.optionalKey(ForkMcpScopesPatch),
+  // fork: instance workspace guard
+  forkWorkspaceGuardExceptions: Schema.optionalKey(ForkWorkspaceGuardExceptionsPatch),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 

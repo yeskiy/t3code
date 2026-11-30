@@ -31,6 +31,8 @@ import {
 } from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
+// fork: instance name beside the composer model picker
+import { ForkComposerInstanceName } from "~/fork/workspaceGuard/ForkWorkspaceGuard";
 
 /**
  * The composer footer controls: the model picker (which also holds effort, speed and
@@ -266,6 +268,8 @@ export function ComposerControlsBar(props: {
   ) : (
     <>
       {composerModelPicker}
+      {/* fork: instance name beside the composer model picker */}
+      <ForkComposerInstanceName entries={providerInstanceEntries} instanceId={selectedInstanceId} />
 
       <>
         {restingBlockDefs.map((def, index) => {

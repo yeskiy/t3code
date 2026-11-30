@@ -77,6 +77,11 @@ import {
 } from "~/fork/toolCallBackground/useForkForegroundToolTracker";
 // fork: artifacts panel
 import { useForkArtifactsEnabled } from "~/fork/artifacts/forkArtifactsSetting";
+// fork: instance workspace guard
+import {
+  ForkWorkspaceGuardDialogHost,
+  useForkWorkspaceGuardSend,
+} from "~/fork/workspaceGuard/ForkWorkspaceGuard";
 // fork: stop-scope confirmation and labels
 import { composerStopLabel, decideComposerStop } from "~/fork/stopScope/composerStop.logic";
 import {
@@ -3307,7 +3312,15 @@ export default function ChatView(props: ChatViewProps) {
     });
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
-  const onComposerSendStable = useStableCallback(onSend);
+  // fork: a send the workspace guard refuses opens the exception dialog
+  const forkGuardedSend = useForkWorkspaceGuardSend(onSend, {
+    environmentId,
+    threadKey: routeThreadKey,
+    threadId: activeThread?.id ?? null,
+    instanceId: activeProviderInstanceId,
+    project: activeProject ?? null,
+  });
+  const onComposerSendStable = useStableCallback(forkGuardedSend);
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -3700,6 +3713,7 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              forkGuardInstanceId={activeProviderInstanceId} // fork: instance workspace guard badge
             />
           </header>
         )}
@@ -4411,6 +4425,8 @@ export default function ChatView(props: ChatViewProps) {
         worktreePath={activeThread?.worktreePath ?? null}
         onConfirm={onConfirmRevertStable}
       />
+      {/* fork: instance workspace guard exception dialog */}
+      <ForkWorkspaceGuardDialogHost environmentId={environmentId} threadKey={routeThreadKey} />
       {/* fork: confirm before composer Stop ends surviving background work */}
       <ForkStopBackgroundConfirmHost
         threadKey={routeThreadKey}

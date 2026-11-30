@@ -545,6 +545,37 @@ it.effect("counts only new threads when re-importing cached and recovered transc
   }).pipe(Effect.scoped, Effect.provide(persistence)),
 );
 
+// fork: instance workspace guard
+it.effect("skips a session whose workspace the importing instance may not use", () =>
+  Effect.gen(function* () {
+    const events = yield* EventStore.EventStoreV2;
+    const guarded = candidate(
+      CLAUDE_MODEL_SELECTION,
+      "4446e98a-0000-4000-8000-000000000001",
+      "claudeAgent",
+    );
+    const free = candidate(CODEX_MODEL_SELECTION, "free");
+    const importer = yield* makeImporter(
+      [guarded, free],
+      Effect.void,
+      undefined,
+      undefined,
+      ServerSettings.layerTest({
+        providerInstances: {
+          [CLAUDE_MODEL_SELECTION.instanceId]: {
+            driver: ProviderDriverKind.make("claudeAgent"),
+            workspaceGuard: { allow: ["/work"] },
+          },
+        },
+      }),
+    );
+    expect(yield* importer.run).toEqual({ importedCount: 1, skippedCount: 1 });
+    expect(
+      yield* events.read({ threadId: importId(guarded) }).pipe(Stream.runCollect),
+    ).toHaveLength(0);
+  }).pipe(Effect.scoped, Effect.provide(persistence)),
+);
+
 it.effect("certifies new native history only with its messages after a partial import retry", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

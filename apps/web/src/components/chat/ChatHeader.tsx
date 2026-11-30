@@ -5,7 +5,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "~/contextMenuSource";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
@@ -45,6 +45,8 @@ import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+// fork: instance workspace guard badge
+import { ForkWorkspaceGuardBadge } from "~/fork/workspaceGuard/ForkWorkspaceGuard";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -59,6 +61,8 @@ interface ChatHeaderProps {
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  // fork: instance workspace guard badge
+  forkGuardInstanceId?: string | null | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -84,6 +88,7 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
+  forkGuardInstanceId, // fork: instance workspace guard badge
 }: ChatHeaderProps) {
   const gt = useGT();
   const activeProjectName = activeProject?.isScratch ? gt("No project") : activeProject?.title;
@@ -409,6 +414,16 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {/* fork: instance workspace guard badge */}
+      {forkGuardInstanceId === undefined ? null : (
+        <ForkWorkspaceGuardBadge
+          environmentId={activeThreadEnvironmentId}
+          threadKey={scopedThreadKey(activeThreadRef)}
+          threadId={activeThreadId}
+          instanceId={forkGuardInstanceId}
+          project={activeProject}
+        />
+      )}
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );

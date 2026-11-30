@@ -32,6 +32,7 @@ import {
   resolveSessionFile,
   type SessionFile,
 } from "./sessionFiles.ts";
+import { forkCheckWorkspaceGuard } from "../workspaceGuard/workspaceGuard.ts";
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
@@ -346,6 +347,11 @@ const make = Effect.gen(function* () {
       );
     }
     const threadId = importThreadId(input.instanceId, input.file.sessionId);
+    const guard = yield* forkCheckWorkspaceGuard(
+      { settings, projects },
+      { instanceId: input.instanceId, threadId, projectId: project.id, cwd },
+    );
+    if (guard.type === "refused") return skipped(guard.message);
     const owner = yield* sessionThread(input.instanceId, input.file.sessionId);
     if (owner !== null && owner.threadId !== threadId) {
       return skipped(

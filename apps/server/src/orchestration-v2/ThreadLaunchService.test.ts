@@ -1858,6 +1858,40 @@ it.effect("rejects a preparation retry after the project disables its provider",
   }).pipe(Effect.provide(harness.layer));
 });
 
+// fork: instance workspace guard
+it.effect.each([
+  { name: "a deny root", guard: { deny: ["/repo"] }, text: "denies the folder" },
+  { name: "outside the allow roots", guard: { allow: ["/work"] }, text: "runs only in" },
+] as const)("refuses a launch in $name before the thread exists", ({ guard, text }) => {
+  const harness = makeHarness({
+    serverSettings: {
+      providerInstances: {
+        [modelSelection.instanceId]: {
+          driver: ProviderDriverKind.make("codex"),
+          workspaceGuard: guard,
+        },
+      },
+    },
+  });
+  const id = guard.deny === undefined ? "allow" : "deny";
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const error = yield* launches
+      .launch(
+        launchInput({
+          command: `command:launch:fork-guard-${id}`,
+          thread: `thread:launch:fork-guard-${id}`,
+          message: "Start",
+        }),
+      )
+      .pipe(Effect.flip);
+    assert.equal(error._tag, "ThreadLaunchError");
+    assert.include((error.cause as Error).message, text);
+    assert.isNull(yield* threads.getThreadShell(ThreadId.make(`thread:launch:fork-guard-${id}`)));
+  }).pipe(Effect.provide(harness.layer));
+});
+
 it.effect("does not release a prepared run after the project disables its provider", () => {
   return Effect.gen(function* () {
     const setupEntered = yield* Deferred.make<void>();

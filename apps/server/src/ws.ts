@@ -135,6 +135,8 @@ import { forkDelegationAgentsRpcHandlers } from "./fork/delegationAgents/delegat
 // fork: transcript edit.
 import { ForkTranscriptEdit } from "./fork/transcriptEdit/ForkTranscriptEdit.ts";
 import { forkTranscriptEditRpcHandlers } from "./fork/transcriptEdit/transcriptEditRpc.ts";
+// fork: instance workspace guard
+import { isForkWorkspaceGuardRefusedError } from "./fork/workspaceGuard/workspaceGuard.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
@@ -2363,7 +2365,10 @@ export const layerWsRpc = (
                       new OrchestrationV2ThreadLaunchError({
                         commandId: input.commandId,
                         projectId: input.projectId,
-                        message: "Failed to launch thread",
+                        // fork: instance workspace guard refusal keeps its text
+                        message: isForkWorkspaceGuardRefusedError(cause.cause)
+                          ? cause.cause.message
+                          : "Failed to launch thread",
                         cause,
                       }),
                     ServerRuntimeStartupError: (cause) =>

@@ -422,8 +422,11 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  // fork: per-instance allowed delegation targets
-  it.effect("keeps the live instance when only allowedDelegationTargets changes", () =>
+  // fork: per-instance allowed delegation targets and instance workspace guard
+  it.effect.each([
+    { field: "allowedDelegationTargets", value: [ProviderInstanceId.make("account-delegation")] },
+    { field: "workspaceGuard", value: { deny: ["/tmp/t3-guard"] } },
+  ] as const)("keeps the live instance when only $field changes", ({ field, value }) =>
     Effect.gen(function* () {
       const closed = { count: 0 };
       const driver: typeof CodexDriver = {
@@ -452,7 +455,7 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       });
       const instance = yield* registry.getInstance(instanceId);
       yield* mutator.reconcile({
-        [instanceId]: { ...entry, allowedDelegationTargets: [instanceId] },
+        [instanceId]: { ...entry, [field]: value },
       });
       expect(closed.count).toBe(0);
       expect(yield* registry.getInstance(instanceId)).toBe(instance);

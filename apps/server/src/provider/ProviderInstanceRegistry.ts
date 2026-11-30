@@ -77,6 +77,8 @@ const withoutPresentation = ({
   idleTimeoutMinutes: _idleTimeoutMinutes,
   // fork: per-instance allowed delegation targets
   allowedDelegationTargets: _allowedDelegationTargets,
+  // fork: instance workspace guard
+  workspaceGuard: _workspaceGuard,
   ...runtime
 }: ProviderInstanceConfig) => runtime;
 

@@ -71,6 +71,11 @@ import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
+// fork: instance workspace guard
+import {
+  ForkWorkspaceGuardRefusedError,
+  forkCheckWorkspaceGuardEarly,
+} from "../fork/workspaceGuard/workspaceGuard.ts";
 
 // The agent waits for its branch name; a rate-limited provider would hold it for minutes.
 const BRANCH_NAME_TIMEOUT = "20 seconds";
@@ -1477,6 +1482,27 @@ const make = Effect.gen(function* () {
         commandId: input.commandId,
         instanceId: input.modelSelection.instanceId,
       });
+      // fork: instance workspace guard refuses a new launch before the thread exists
+      const forkGuard = Option.isSome(launchReceipt)
+        ? undefined
+        : yield* forkCheckWorkspaceGuardEarly(
+            { settings: serverSettings, projects },
+            {
+              instanceId: input.modelSelection.instanceId,
+              threadId: input.threadId,
+              projectId: input.projectId,
+              worktreePath:
+                input.workspaceStrategy.type === "existing_worktree"
+                  ? input.workspaceStrategy.worktreePath
+                  : null,
+            },
+          );
+      if (forkGuard?.type === "refused") {
+        return yield* mapError(
+          input,
+          "resolve-project",
+        )(new ForkWorkspaceGuardRefusedError({ reason: forkGuard.message }));
+      }
       return yield* Effect.gen(function* () {
         // Recover ids from accepted launch receipts before allocating; retries have no client id and new ids collide with receipts.
         const reusableLaunchReceipt =

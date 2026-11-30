@@ -49,6 +49,8 @@ import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import { newCommandId, readCaller, resolveProjectId, unavailable } from "../../threadAccess.ts";
 import { ProjectToolkit } from "./tools.ts";
+// fork: instance workspace guard
+import { isForkWorkspaceGuardRefusedError } from "../../../fork/workspaceGuard/workspaceGuard.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
@@ -514,6 +516,16 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               return new OrchestratorMcpFailure({
                 code: "invalid_request",
                 message: error.message,
+              });
+            }
+            // fork: instance workspace guard refusal keeps its text
+            if (
+              error._tag === "ThreadLaunchError" &&
+              isForkWorkspaceGuardRefusedError(error.cause)
+            ) {
+              return new OrchestratorMcpFailure({
+                code: "invalid_request",
+                message: error.cause.message,
               });
             }
             // The administrator's ceiling refuses the mode; say so rather than "unavailable".

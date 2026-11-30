@@ -41,6 +41,7 @@ import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecuto
 import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ForkPickedTranscript } from "../fork/agentSessionImport/pickedTranscripts.ts"; // fork: picked sessions
+import { forkCheckWorkspaceGuard } from "../fork/workspaceGuard/workspaceGuard.ts"; // fork: instance workspace guard
 import * as AgentSessionScanner from "./AgentSessionScanner.ts";
 import * as ProjectService from "./ProjectService.ts";
 
@@ -319,6 +320,24 @@ const make = Effect.gen(function* () {
           if (importedThreadIds.has(threadId)) {
             yield* runtimes.recordImportedTranscript({ threadId, source }).pipe(Effect.ignore);
           }
+          return;
+        }
+        // fork: instance workspace guard skips a session the instance may not import here
+        const forkGuard = yield* forkCheckWorkspaceGuard(
+          { settings: settingsService, projects },
+          {
+            instanceId: source.providerInstanceId,
+            threadId,
+            projectId: input.projectId,
+            worktreePath: outcome.worktree?.path ?? null,
+          },
+        );
+        if (forkGuard.type === "refused") {
+          skippedCount += 1;
+          yield* Effect.logInfo("Skipped a session import that the workspace guard refuses", {
+            threadId,
+            reason: forkGuard.message,
+          });
           return;
         }
 

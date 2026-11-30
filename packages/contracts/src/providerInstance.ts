@@ -6,6 +6,8 @@ import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ForkInstanceIdleTimeoutFields } from "./forkInstanceIdleTimeout.ts";
 // fork: per-instance allowed delegation targets
 import { ForkDelegationTargetsFields } from "./forkDelegationTargets.ts";
+// fork: instance workspace guard
+import { ForkWorkspaceGuardFields } from "./forkWorkspaceGuard.ts";
 import { SecretReference } from "./secretReference.ts";
 
 const PROVIDER_SLUG_MAX_CHARS = 64;
@@ -87,6 +89,8 @@ export const ProviderInstanceConfig = Schema.Struct({
   ...ForkInstanceIdleTimeoutFields,
   // fork: per-instance allowed delegation targets
   ...ForkDelegationTargetsFields,
+  // fork: instance workspace guard
+  ...ForkWorkspaceGuardFields,
 });
 export type ProviderInstanceConfig = typeof ProviderInstanceConfig.Type;
 

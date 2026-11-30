@@ -106,11 +106,14 @@ const normalize = (target: string) => {
   }
   return `/${parts.join("/")}`;
 };
-const layerWorktreeLocation = (worktreesDir = managedWorktreesDir) =>
+const layerWorktreeLocation = (
+  worktreesDir = managedWorktreesDir,
+  settings?: Parameters<typeof ServerSettings.layerTest>[0],
+) =>
   Layer.mergeAll(
     Path.layer,
     Layer.mock(ServerConfig.ServerConfig)({ worktreesDir } as ServerConfig.ServerConfig["Service"]),
-    ServerSettings.layerTest(),
+    ServerSettings.layerTest(settings),
   );
 
 function startWithMissingWorktree(
@@ -488,6 +491,7 @@ function makeLocalCommandHarness(input: {
   readonly worktreePath?: string;
   readonly worktreesDir?: string;
   readonly workspaceRoot?: string;
+  readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
   readonly gitWorkflow?: GitWorkflow.GitWorkflowService["Service"];
   readonly fileSystem?: FileSystem.FileSystem;
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
@@ -1391,7 +1395,7 @@ function makeLocalCommandHarness(input: {
               };
             }),
         }),
-        layerWorktreeLocation(input.worktreesDir),
+        layerWorktreeLocation(input.worktreesDir, input.settings),
         layerNoTaskFolders,
         input.fileSystem === undefined
           ? FileSystem.layerNoop({ exists: () => Effect.succeed(true) })
@@ -2485,6 +2489,39 @@ effectIt.effect("sends new steering text when restarting a manual continuation",
     yield* harness.start;
     expect(harness.startTurn.mock.calls[0]?.[0].message.text).toBe("New steering instruction");
     expect(harness.startRootRun.mock.calls[0]?.[0].resume).toBe(false);
+  }),
+);
+
+effectIt.effect.each([
+  { name: "a deny root", guard: { deny: ["/tmp/guarded"] }, rule: "denies the folder" },
+  { name: "outside the allow roots", guard: { allow: ["/tmp/work"] }, rule: "runs only in" },
+] as const)("refuses a run in $name before the provider starts", ({ guard, rule }) =>
+  Effect.gen(function* () {
+    const harness = makeLocalCommandHarness({
+      text: "Hello",
+      workspaceRoot: "/tmp/guarded/project",
+      settings: {
+        providerInstances: {
+          [ProviderInstanceId.make("codex-personal")]: {
+            driver: ProviderDriverKind.make("codex"),
+            workspaceGuard: guard,
+          },
+        },
+      },
+    });
+    yield* harness.start;
+    expect(harness.startTurn).not.toHaveBeenCalled();
+    expect(harness.startRootRun).not.toHaveBeenCalled();
+    expect(harness.settledRuns).toEqual(["failed"]);
+    expect(harness.projection().turnItems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "error",
+          title: "Workspace guard refused this run",
+          failure: expect.objectContaining({ message: expect.stringContaining(rule) }),
+        }),
+      ]),
+    );
   }),
 );
 

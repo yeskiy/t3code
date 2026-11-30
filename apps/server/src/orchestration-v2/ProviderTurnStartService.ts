@@ -60,6 +60,11 @@ import * as ContextHandoffService from "./ContextHandoffService.ts";
 import { withReplacedClaudeSession } from "../fork/rewind/claudeSessionHistory.ts";
 // fork: transcript edit
 import { forkVisibleTurnItems } from "../fork/transcriptEdit/visibleItems.ts";
+// fork: instance workspace guard
+import {
+  forkCheckWorkspaceGuard,
+  forkWorkspaceGuardTurnItem,
+} from "../fork/workspaceGuard/workspaceGuard.ts";
 import { canForkBusySourceNatively, isActiveRun } from "./CommandPolicy.ts";
 import { contextBoundaryOrdinal, isScheduledFreshRun } from "./contextBoundary.ts";
 import {
@@ -435,6 +440,12 @@ export const layer: Layer.Layer<
     const restoreMissingWorktree = yield* makeRestoreMissingWorktree;
     const worktreeRestore = yield* ThreadWorktreeRestore;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
+    // fork: instance workspace guard
+    const forkGuardDeps = {
+      settings: yield* ServerSettings.ServerSettingsService,
+      projects,
+      paths: yield* ServerConfig.ServerConfig,
+    };
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -775,6 +786,28 @@ export const layer: Layer.Layer<
           runId,
           cause: `Run ${runId} is missing its execution projection state.`,
         });
+      }
+      // fork: instance workspace guard refuses the run before any provider work starts
+      const forkGuard = yield* forkCheckWorkspaceGuard(forkGuardDeps, {
+        instanceId: run.providerInstanceId,
+        threadId: projection.thread.id,
+        projectId: projection.thread.projectId,
+        worktreePath: projection.thread.worktreePath,
+      });
+      if (forkGuard.type === "refused") {
+        yield* settleRunBeforeStart({
+          run,
+          rootNode,
+          attempt,
+          turnItems: projection.turnItems,
+          signal: "fork-workspace-guard",
+          status: "failed",
+          now: yield* DateTime.now,
+          providerInstanceId: run.providerInstanceId,
+          itemProviderThreadId: providerThread.id,
+          item: forkWorkspaceGuardTurnItem(forkGuard.message),
+        });
+        return;
       }
       if (
         carriedSideChatHandoffs.length > 0 &&

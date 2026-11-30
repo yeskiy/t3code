@@ -168,7 +168,7 @@ const seedNativeOwner = Effect.fn(function* (sessionId: string) {
   return threadId;
 });
 
-const makeHarness = Effect.fn(function* () {
+const makeHarness = Effect.fn(function* (options: { readonly workOnlyInOther?: boolean } = {}) {
   const fs = yield* FileSystem.FileSystem;
   const personalHome = yield* fs.makeTempDirectoryScoped({ prefix: "fork-import-personal-" });
   const workHome = yield* fs.makeTempDirectoryScoped({ prefix: "fork-import-work-" });
@@ -181,7 +181,11 @@ const makeHarness = Effect.fn(function* () {
         driver: ProviderDriverKind.make("claudeAgent"),
         config: { homePath: personalHome },
       },
-      [WORK]: { driver: ProviderDriverKind.make("claudeAgent"), config: { homePath: workHome } },
+      [WORK]: {
+        driver: ProviderDriverKind.make("claudeAgent"),
+        config: { homePath: workHome },
+        ...(options.workOnlyInOther === true ? { workspaceGuard: { allow: [otherRoot] } } : {}),
+      },
       [ProviderInstanceId.make("codex")]: {
         driver: ProviderDriverKind.make("codex"),
         enabled: false,
@@ -445,6 +449,34 @@ describe("ForkAgentSessionImport", () => {
         expect(work.results[0]).toMatchObject({ status: "imported", threadId });
         const projections = yield* ProjectionStore.ProjectionStoreV2;
         expect((yield* projections.getThread(threadId)).providerInstanceId).toBe(WORK);
+      }),
+    ),
+  );
+
+  // fork: instance workspace guard
+  it.effect("skips a session outside the workspace roots of the importing instance", () =>
+    provided(
+      Effect.gen(function* () {
+        const h = yield* makeHarness({ workOnlyInOther: true });
+        yield* writeSession({
+          home: h.workHome,
+          id: WORK_ID,
+          cwd: h.repo,
+          text: "Personal work in a shared folder",
+          ageDays: 1,
+        });
+        const result = yield* h.service.importSessions({
+          providerInstanceId: WORK,
+          sessionIds: [WORK_ID],
+        });
+        expect(result.results[0]).toMatchObject({ status: "skipped" });
+        expect(result.results[0]?.reason).toContain("runs only in");
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        expect(
+          yield* projections
+            .getThread(ThreadId.make(`import:${WORK}:${WORK_ID}`))
+            .pipe(Effect.option),
+        ).toEqual(Option.none());
       }),
     ),
   );
