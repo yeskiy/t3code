@@ -365,7 +365,8 @@ const make = Effect.gen(function* () {
         threadId,
       );
     }
-    if (owner?.hasRuns === true) {
+    // The importer brings a deleted import thread back as its transcript alone, runs or not.
+    if (owner?.hasRuns === true && !owner.deleted) {
       return skipped(
         `Thread ${threadId} has runs after its import, so an import cannot change it.`,
         threadId,
@@ -389,7 +390,8 @@ const make = Effect.gen(function* () {
       );
     }
     return {
-      status: owner === null ? ("imported" as const) : ("already_imported" as const),
+      status:
+        owner === null || owner.deleted ? ("imported" as const) : ("already_imported" as const),
       threadId,
       title: thread.title,
       projectId: thread.projectId,

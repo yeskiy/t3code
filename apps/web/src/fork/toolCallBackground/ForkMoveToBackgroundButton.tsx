@@ -4,7 +4,12 @@ import { deriveThreadStructureRuntime } from "@t3tools/client-runtime/state/thre
 import type { OrchestrationV2TurnItem, ScopedThreadRef, TurnItemId } from "@t3tools/contracts";
 import { use, useState } from "react";
 
-import { TimelineRowActivityCtx, TimelineRowCtx } from "~/components/chat/timelineRowContext";
+import {
+  TimelineRowActivityCtx,
+  TimelineRowCtx,
+  type TimelineRowActivityState,
+  type TimelineRowSharedState,
+} from "~/components/chat/timelineRowContext";
 import { Button } from "~/components/ui/button";
 import type { WorkLogEntry } from "~/session-logic";
 import { environmentThreadDetails } from "~/state/threads";
@@ -100,10 +105,15 @@ type ForkMoveToBackgroundButtonProps =
   | { readonly entry?: undefined; readonly item: OrchestrationV2TurnItem };
 
 export function ForkMoveToBackgroundButton(props: ForkMoveToBackgroundButtonProps) {
-  const { threadRef, canOperateThread } = use(TimelineRowCtx);
-  const { isWorking } = use(TimelineRowActivityCtx);
+  // A row rendered outside a timeline has no row context.
+  const row = use(TimelineRowCtx) as TimelineRowSharedState | null;
+  const activity = use(TimelineRowActivityCtx) as TimelineRowActivityState | null;
   const [enabled] = useForkToolBackgroundEnabled();
-  if (threadRef === null || !canOperateThread) return null;
+  if (row === null || activity === null || row.threadRef === null || !row.canOperateThread) {
+    return null;
+  }
+  const { threadRef } = row;
+  const { isWorking } = activity;
   if (props.entry === undefined && props.item.type === "subagent") {
     return (
       <SubagentActionButtons

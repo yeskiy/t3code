@@ -12,6 +12,7 @@ import { runPrepareCommand } from "./prepareCommand.ts";
 
 export interface ForkClaudeLaunch {
   readonly mcpConfigPath?: string;
+  readonly mcpServerNames?: ReadonlyArray<string>;
   readonly disallowedTools?: ReadonlyArray<string>;
   readonly appendText?: string;
   readonly nativeAgentOff: boolean;
@@ -42,6 +43,20 @@ export const forkExtraArgsOption = (
     ...(launch?.mcpConfigPath === undefined ? [] : [["mcp-config", launch.mcpConfigPath] as const]),
   ]);
   return Object.keys(next).length === 0 ? {} : { extraArgs: next };
+};
+
+/** A server named in the instance MCP files keeps that entry, so T3 does not register it twice. */
+export const forkUserMcpServersOption = <A>(
+  mcpServers: Readonly<Record<string, A>> | undefined,
+  launch: ForkClaudeLaunch | undefined,
+): { readonly mcpServers?: Record<string, A> } => {
+  if (mcpServers === undefined) return {};
+  const fileNames = new Set(launch?.mcpServerNames ?? []);
+  return {
+    mcpServers: Object.fromEntries(
+      Object.entries(mcpServers).filter(([name]) => !fileNames.has(name)),
+    ),
+  };
 };
 
 export const forkDisallowedToolsOption = (
@@ -82,7 +97,7 @@ export const makeForkClaudeLaunchResolver = Effect.fn("fork.makeClaudeLaunchReso
             }),
           );
         }
-        const mcpConfigPath =
+        const mcpConfig =
           mcpFiles.length === 0
             ? undefined
             : yield* writeMergedMcpConfig({
@@ -97,7 +112,9 @@ export const makeForkClaudeLaunchResolver = Effect.fn("fork.makeClaudeLaunchReso
           ...new Set([...launchDisallowed, ...(request.agent?.disallowedTools ?? [])]),
         ];
         return {
-          ...(mcpConfigPath === undefined ? {} : { mcpConfigPath }),
+          ...(mcpConfig === undefined
+            ? {}
+            : { mcpConfigPath: mcpConfig.path, mcpServerNames: mcpConfig.serverNames }),
           ...(disallowedTools.length === 0 ? {} : { disallowedTools }),
           ...(request.agent === undefined ? {} : { appendText: request.agent.appendText }),
           nativeAgentOff: launchDisallowed.includes("Agent"),

@@ -56,7 +56,7 @@ describe("writeMergedMcpConfig", () => {
           homeDirectory: dir,
           outputPath: output,
         });
-        expect(written).toBe(output);
+        expect(written).toEqual({ path: output, serverNames: ["alpha", "beta"] });
         expect(JSON.parse(yield* fs.readFileString(output))).toEqual({
           mcpServers: { alpha: { command: "a2" }, beta: { command: "b1" } },
         });

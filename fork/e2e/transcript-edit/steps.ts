@@ -299,6 +299,8 @@ export const runSteps = async (ctx: StepContext) => {
 
   await step("import the fixture project from the welcome page", async () => {
     await page.goto(`${ctx.webUrl}/welcome`);
+    // The welcome page reads agent history only after this button.
+    await page.getByRole("button", { name: "Find my projects" }).click();
     await page
       .getByRole("checkbox", { name: /Import .*projects? and their threads/ })
       .first()

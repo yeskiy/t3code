@@ -143,6 +143,47 @@ describe("guardHttpResponseWriteErrors", () => {
 });
 
 describe("keepIdleConnections", () => {
+  // fork: Bun-based clients (Claude Code) pool idle sockets for 5 minutes.
+  it("keeps an idle connection longer than a Bun client pool keeps it", () => {
+    const server = HttpResponseErrorGuard.keepIdleConnections(NodeHttp.createServer());
+    expect(server.keepAliveTimeout).toBeGreaterThan(300_000);
+  });
+
+  // fork: an idle keep-alive socket must outlive the header and request timers.
+  it("reuses an idle connection after the header and request timeouts pass", async () => {
+    const server = HttpResponseErrorGuard.keepIdleConnections(
+      NodeHttp.createServer({ connectionsCheckingInterval: 20 }),
+    );
+    server.headersTimeout = 100;
+    server.requestTimeout = 100;
+    server.on("request", (_request, response) => response.end("ok"));
+    const port = await listen(server);
+    const agent = new NodeHttp.Agent({ keepAlive: true, maxSockets: 1 });
+    const get = () =>
+      new Promise<boolean>((resolve, reject) => {
+        const request = NodeHttp.get({ host: "127.0.0.1", port, agent }, (response) => {
+          response.resume();
+          response.on("end", () => resolve(request.reusedSocket));
+        });
+        requests.push(request);
+        request.on("error", reject);
+      });
+
+    await expect(get()).resolves.toBe(false);
+    // The server closes a request with unfinished headers once both timeouts pass.
+    await new Promise<void>((resolve) => {
+      const stalled = NodeNet.connect(port, "127.0.0.1", () => {
+        stalled.write("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n");
+      });
+      sockets.push(stalled);
+      stalled.resume();
+      stalled.once("error", () => stalled.destroy());
+      stalled.once("close", () => resolve());
+    });
+    await expect(get()).resolves.toBe(true);
+    agent.destroy();
+  });
+
   it("closes a connection whose response finishes after the server stopped listening", async () => {
     const server = HttpResponseErrorGuard.keepIdleConnections(NodeHttp.createServer());
     const body = "x".repeat(1_000_000);

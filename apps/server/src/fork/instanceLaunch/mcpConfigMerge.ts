@@ -46,7 +46,7 @@ export const mergeMcpServers = (
     ),
   );
 
-/** Writes the merged file only when its content changes, and returns its path. */
+/** Writes the merged file only when its content changes, and returns its path and server names. */
 export const writeMergedMcpConfig = Effect.fn("fork.writeMergedMcpConfig")(function* (input: {
   readonly files: ReadonlyArray<string>;
   readonly homeDirectory: string;
@@ -70,7 +70,8 @@ export const writeMergedMcpConfig = Effect.fn("fork.writeMergedMcpConfig")(funct
       ),
     );
   });
-  const encoded = yield* encodePrettyJson({ mcpServers: yield* mergeMcpServers(documents) }).pipe(
+  const servers = yield* mergeMcpServers(documents);
+  const encoded = yield* encodePrettyJson({ mcpServers: servers }).pipe(
     Effect.mapError(
       () => new ForkMcpConfigError({ path: input.outputPath, reason: "cannot be written" }),
     ),
@@ -87,5 +88,5 @@ export const writeMergedMcpConfig = Effect.fn("fork.writeMergedMcpConfig")(funct
       ),
     );
   }
-  return input.outputPath;
+  return { path: input.outputPath, serverNames: Object.keys(servers) };
 });

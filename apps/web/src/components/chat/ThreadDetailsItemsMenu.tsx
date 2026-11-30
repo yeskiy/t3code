@@ -6,7 +6,9 @@ import {
 } from "../../hooks/useSettings";
 import { MenuCheckboxItem, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from "../ui/menu";
 import {
+  isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
+  resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
   setThreadDetailsItem,
@@ -18,6 +20,7 @@ import { useForkThreadDetailsItems } from "~/fork/artifacts/forkThreadDetailsIte
 export function ThreadDetailsItemsMenuItems() {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const items = useForkThreadDetailsItems(THREAD_DETAILS_ITEMS); // fork: artifacts panel
+  const order = useClientSettings(resolveThreadDetailsOrder);
   const m = useMessages();
   return (
     <>
@@ -41,7 +44,9 @@ export function ThreadDetailsItemsMenuItems() {
       </MenuGroup>
       <MenuSeparator />
       <MenuItem
-        disabled={isDefaultThreadDetailsVisibility(visibility, items)}
+        disabled={
+          isDefaultThreadDetailsVisibility(visibility, items) && isDefaultThreadDetailsOrder(order)
+        }
         onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}
       >
         <T>Reset to default</T>

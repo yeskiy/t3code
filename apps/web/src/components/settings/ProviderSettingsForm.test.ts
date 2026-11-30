@@ -56,7 +56,10 @@ describe("ProviderSettingsForm helpers", () => {
     const antigravity = providerClients.get(ProviderDriverKind.make("antigravity"));
     expect(antigravity).toBeDefined();
     const keysFor = (value?: unknown) =>
-      deriveProviderSettingsFields(antigravity!, value).map((field) => field.key);
+      deriveProviderSettingsFields(antigravity!, value)
+        .map((field) => field.key)
+        // fork: the synced-skills field shows for every sign-in method.
+        .filter((key) => key !== "claudeSyncedSkillsInstance");
 
     expect(keysFor({})).toEqual(["authMethod", "binaryPath"]);
     expect(

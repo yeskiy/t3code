@@ -24,6 +24,7 @@ import * as ServerConfig from "../../config.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as EventStore from "../../orchestration-v2/EventStore.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import * as ProjectionMaintenance from "../../orchestration-v2/ProjectionMaintenance.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -57,6 +58,7 @@ const persistence = Layer.mergeAll(
   EventSink.layer.pipe(Layer.provide(stores)),
   ProviderSessionRuntime.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
   IdAllocator.layer,
+  ProjectionMaintenance.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
 );
 
 const sessionText = (id: string, cwd: string, text: string) =>
@@ -237,6 +239,10 @@ const makeHarness = Effect.fn(function* (options: { readonly workOnlyInOther?: b
         Layer.succeed(IdAllocator.IdAllocatorV2, yield* IdAllocator.IdAllocatorV2),
         Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({}),
         Layer.succeed(
+          ProjectionMaintenance.ProjectionMaintenanceV2,
+          yield* ProjectionMaintenance.ProjectionMaintenanceV2,
+        ),
+        Layer.succeed(
           ThreadCommandExecutor.ThreadCommandExecutor,
           yield* ThreadCommandExecutor.make,
         ),
@@ -370,6 +376,45 @@ describe("ForkAgentSessionImport", () => {
         });
         expect(conflict.results[0]).toMatchObject({ status: "skipped", threadId });
         expect(conflict.results[0]?.reason).toContain(`belongs to project ${REPO_PROJECT}`);
+      }),
+    ),
+  );
+
+  it.effect("re-import brings back a deleted import thread as imported", () =>
+    provided(
+      Effect.gen(function* () {
+        const h = yield* makeHarness();
+        yield* writeSession({
+          home: h.personalHome,
+          id: OLD_ID,
+          cwd: h.repo,
+          text: "Fix the login bug",
+          ageDays: 90,
+        });
+        yield* h.service.importSessions({ providerInstanceId: PERSONAL, sessionIds: [OLD_ID] });
+        const threadId = ThreadId.make(`import:${PERSONAL}:${OLD_ID}`);
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const thread = yield* projections.getThread(threadId);
+        const deletedAt = DateTime.makeUnsafe(timestamp);
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              id: EventId.make(`${threadId}:deleted`),
+              type: "thread.deleted",
+              threadId,
+              providerInstanceId: thread.providerInstanceId,
+              occurredAt: deletedAt,
+              payload: { ...thread, deletedAt, updatedAt: deletedAt },
+            },
+          ],
+        });
+
+        const again = yield* h.service.importSessions({
+          providerInstanceId: PERSONAL,
+          sessionIds: [OLD_ID],
+        });
+        expect(again.results[0]).toMatchObject({ status: "imported", threadId });
+        expect((yield* projections.getThread(threadId)).deletedAt).toBeNull();
       }),
     ),
   );
