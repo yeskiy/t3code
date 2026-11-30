@@ -1364,7 +1364,8 @@ async function renderRunningThread(name: string) {
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   const running = { ...thread.runs[0]!, status: "running" as const, completedAt: null };
   await act(() => emitThreadEvent(thread.id, { type: "run.updated", payload: running }));
-  await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
+  // fork: turn-scoped Stop labels the button for a running turn "Stop turn"
+  await expect.element(page.getByRole("button", { name: "Stop turn" })).toBeVisible();
   return {
     editor: page.getByTestId("composer-editor"),
     [Symbol.asyncDispose]: async () => {
