@@ -123,7 +123,7 @@ Fork releases use the version format `0.1.<P>-fork.<N>` on the `latest` (stable)
 
 ## Upstream workflows to disable on `yeskiy/t3code`
 
-Upstream workflows stay unchanged in git so merges stay clean. Disable all 27 upstream workflows on `yeskiy/t3code` so only `.github/workflows/fork-build.yml` stays active:
+Upstream workflows stay unchanged in git so merges stay clean. Disable all 29 upstream workflows on `yeskiy/t3code` so only `.github/workflows/fork-build.yml` stays active:
 
 | Workflow file                       | Runner                                                        | Reason to disable                                              |
 | ----------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -135,7 +135,9 @@ Upstream workflows stay unchanged in git so merges stay clean. Disable all 27 up
 | `mobile-dev-client.yml`             | `blacksmith-32vcpu-ubuntu-2404`, `blacksmith-12vcpu-macos-27` | Uses Blacksmith runners                                        |
 | `mobile-eas-preview.yml`            | `blacksmith-*` (`ubuntu-2404`, `macos-27`)                    | Uses Blacksmith runners and upstream EAS secrets               |
 | `mobile-eas-preview-fork.yml`       | `blacksmith-*` (`ubuntu-2404`, `macos-27`)                    | Uses Blacksmith runners and upstream EAS secrets               |
+| `mobile-eas-preview-build.yml`      | `blacksmith-*` (`ubuntu-2404`, `macos-27`)                    | Reusable workflow called by `mobile-eas-preview.yml`           |
 | `mobile-eas-production.yml`         | `blacksmith-*` (`ubuntu-2404`, `macos-27`)                    | Uses Blacksmith runners and upstream EAS secrets               |
+| `mobile-eas-production-build.yml`   | `blacksmith-*` (`ubuntu-2404`, `macos-27`)                    | Reusable workflow called by `mobile-eas-production.yml`        |
 | `mobile-fingerprint-check.yml`      | `blacksmith-8vcpu-ubuntu-2404`                                | Uses Blacksmith runner                                         |
 | `mobile-showcase-screenshots.yml`   | `blacksmith-12vcpu-macos-27`, `blacksmith-16vcpu-ubuntu-2404` | Uses Blacksmith runners                                        |
 | `publish-aur.yml`                   | `blacksmith-8vcpu-ubuntu-2404`                                | Uses Blacksmith runner and upstream AUR secrets                |
