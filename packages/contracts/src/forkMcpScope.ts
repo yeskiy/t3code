@@ -57,7 +57,8 @@ export const FORK_MCP_TOOL_GROUPS: ReadonlyArray<ForkMcpToolGroupDefinition> = [
   {
     id: "threads",
     label: "Threads and attachments",
-    description: "List, read, start, message, queue, organize, and transfer T3 threads.",
+    description:
+      "List, read, start, message, queue, organize, transfer, hand off, and import T3 threads.",
     tools: [
       "create_threads",
       "t3_thread_launch",
@@ -78,6 +79,8 @@ export const FORK_MCP_TOOL_GROUPS: ReadonlyArray<ForkMcpToolGroupDefinition> = [
       "t3_thread_send_attachments",
       "t3_session_import_list",
       "t3_session_import",
+      "t3_thread_handoff",
+      "t3_thread_import",
     ],
   },
   {
@@ -192,7 +195,8 @@ export const FORK_MCP_TOOL_GROUPS: ReadonlyArray<ForkMcpToolGroupDefinition> = [
   {
     id: "environments",
     label: "Environments",
-    description: "Read and change environment settings, manage linked machines, and send feedback.",
+    description:
+      "Read and change environment settings and MCP servers, manage linked machines, and send feedback.",
     tools: [
       "t3_environment_read",
       "t3_environment_preferences_update",
@@ -200,6 +204,8 @@ export const FORK_MCP_TOOL_GROUPS: ReadonlyArray<ForkMcpToolGroupDefinition> = [
       "t3_environment_link",
       "t3_environment_unlink",
       "t3_feedback",
+      "t3_mcp_servers_read",
+      "t3_mcp_server_update",
     ],
   },
   {
