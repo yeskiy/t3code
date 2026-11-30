@@ -376,6 +376,45 @@ describe("ForkAgentSessionImport", () => {
     ),
   );
 
+  it.effect("re-import brings back a deleted import thread as imported", () =>
+    provided(
+      Effect.gen(function* () {
+        const h = yield* makeHarness();
+        yield* writeSession({
+          home: h.personalHome,
+          id: OLD_ID,
+          cwd: h.repo,
+          text: "Fix the login bug",
+          ageDays: 90,
+        });
+        yield* h.service.importSessions({ providerInstanceId: PERSONAL, sessionIds: [OLD_ID] });
+        const threadId = ThreadId.make(`import:${PERSONAL}:${OLD_ID}`);
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const thread = yield* projections.getThread(threadId);
+        const deletedAt = DateTime.makeUnsafe(timestamp);
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              id: EventId.make(`${threadId}:deleted`),
+              type: "thread.deleted",
+              threadId,
+              providerInstanceId: thread.providerInstanceId,
+              occurredAt: deletedAt,
+              payload: { ...thread, deletedAt, updatedAt: deletedAt },
+            },
+          ],
+        });
+
+        const again = yield* h.service.importSessions({
+          providerInstanceId: PERSONAL,
+          sessionIds: [OLD_ID],
+        });
+        expect(again.results[0]).toMatchObject({ status: "imported", threadId });
+        expect((yield* projections.getThread(threadId)).deletedAt).toBeNull();
+      }),
+    ),
+  );
+
   it.effect("skips a session another thread owns and imports a copy with asCopy", () =>
     provided(
       Effect.gen(function* () {
