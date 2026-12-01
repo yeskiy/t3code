@@ -3453,6 +3453,8 @@ Write content.
               resolveCommit: ({ cwd }) => Effect.fail(notARepository(cwd)),
             }),
           ),
+          // fork: agent definitions
+          Layer.provide(forkDelegationAgentsLayerEmpty),
           Layer.provide(dependencies),
         );
         yield* Effect.gen(function* () {

@@ -1822,7 +1822,7 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
       : yield* makeAcpAdapterV2({
           instanceId,
           flavor: {
-            ...testFlavor,
+            ...(testFlavor ?? baseFlavor),
             ...(finalizeGate === undefined
               ? {}
               : {

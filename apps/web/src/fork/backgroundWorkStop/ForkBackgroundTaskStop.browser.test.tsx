@@ -101,7 +101,6 @@ describe("Background work Stop per item", () => {
     await using screen = await render(
       <ThreadNow
         attention={null}
-        syncPhase={null}
         goal={null}
         work={backgroundWorkNowItem({
           environmentId,
