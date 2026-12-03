@@ -63,19 +63,28 @@ const ENVIRONMENT = EnvironmentId.make("env-1");
 const THREAD_KEY = "env-1:thread-1";
 const PAG = "/tmp/t3-guard/@pag";
 const PERSONAL_PROJECT = { workspaceRoot: "/tmp/t3-guard/@yhive" };
+const PAG_PROJECT = { workspaceRoot: `${PAG}/analytics` };
 
-function Harness(props: { readonly instanceId: string; readonly onSend: () => void }) {
+function Harness(props: {
+  readonly instanceId: string;
+  readonly onSend: () => void;
+  readonly composerInstanceId?: string;
+  readonly project?: { readonly workspaceRoot: string };
+}) {
   const context = {
     environmentId: ENVIRONMENT,
     threadKey: THREAD_KEY,
     threadId: "thread-1",
-    instanceId: props.instanceId,
-    project: PERSONAL_PROJECT,
+    project: props.project ?? PERSONAL_PROJECT,
   };
-  const send = useForkWorkspaceGuardSend(() => props.onSend(), context);
+  const composerInstanceId = props.composerInstanceId ?? props.instanceId;
+  const send = useForkWorkspaceGuardSend(() => props.onSend(), {
+    ...context,
+    resolveInstanceId: () => composerInstanceId,
+  });
   return (
     <RegistryContext value={appAtomRegistry}>
-      <ForkWorkspaceGuardBadge {...context} />
+      <ForkWorkspaceGuardBadge {...context} instanceId={composerInstanceId} />
       <button type="button" onClick={() => send()}>
         Send
       </button>
@@ -170,5 +179,77 @@ describe("ForkWorkspaceGuard", () => {
     await userEvent.click(page.getByRole("button", { name: "Send", exact: true }));
     expect(onSend).toHaveBeenCalledTimes(1);
     await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("sends without a dialog when the composer picks an allowed instance on a Work thread", async () => {
+    reset();
+    const onSend = vi.fn();
+    await using _screen = await render(
+      <Harness instanceId="claudeWork" composerInstanceId="claudeAgent" onSend={onSend} />,
+      { router: false },
+    );
+    await expect.element(page.getByText("Personal", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Work: blocked here")).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Send", exact: true }));
+    expect(onSend).toHaveBeenCalledTimes(1);
+    await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+    expect(store.state.patches).toEqual([]);
+  });
+
+  it("asks about the composer instance and adds the exception for it", async () => {
+    reset();
+    const onSend = vi.fn();
+    await using _screen = await render(
+      <Harness instanceId="claudeAgent" composerInstanceId="claudeWork" onSend={onSend} />,
+      { router: false },
+    );
+    await userEvent.click(page.getByRole("button", { name: "Send", exact: true }));
+    await expect
+      .element(page.getByRole("heading", { name: "Run this thread on Work outside @pag?" }))
+      .toBeVisible();
+    expect(onSend).not.toHaveBeenCalled();
+    await userEvent.click(page.getByRole("button", { name: "Add exception and send" }));
+    expect(store.state.patches).toEqual([
+      { forkWorkspaceGuardExceptions: { "thread-1": ["claudeWork"] } },
+    ]);
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends without a dialog when a Personal thread in @pag picks Work", async () => {
+    reset();
+    const onSend = vi.fn();
+    await using _screen = await render(
+      <Harness
+        instanceId="claudeAgent"
+        composerInstanceId="claudeWork"
+        project={PAG_PROJECT}
+        onSend={onSend}
+      />,
+      { router: false },
+    );
+    await expect.element(page.getByText("Work", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Personal: denied here")).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Send", exact: true }));
+    expect(onSend).toHaveBeenCalledTimes(1);
+    await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("leaves a Personal send in @pag to the server deny rule, without a dialog", async () => {
+    reset();
+    const onSend = vi.fn();
+    await using _screen = await render(
+      <Harness
+        instanceId="claudeWork"
+        composerInstanceId="claudeAgent"
+        project={PAG_PROJECT}
+        onSend={onSend}
+      />,
+      { router: false },
+    );
+    await expect.element(page.getByText("Personal: denied here")).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Send", exact: true }));
+    expect(onSend).toHaveBeenCalledTimes(1);
+    await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+    expect(store.state.patches).toEqual([]);
   });
 });

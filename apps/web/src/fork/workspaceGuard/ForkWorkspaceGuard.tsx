@@ -86,17 +86,21 @@ function useSetException(environmentId: EnvironmentId, settings: ForkWorkspaceGu
 /** Wraps the composer send: a send the soft rule refuses opens the exception dialog instead. */
 export function useForkWorkspaceGuardSend<Rest extends ReadonlyArray<unknown>>(
   send: (event?: { preventDefault: () => void }, ...rest: Rest) => void,
-  context: GuardContext,
+  context: Omit<GuardContext, "instanceId"> & {
+    /** Called at send time: the instance this send runs on. */
+    readonly resolveInstanceId: () => string | null;
+  },
 ) {
   const settings = useGuardSettings(context.environmentId);
   return (event?: { preventDefault: () => void }, ...rest: Rest) => {
-    const verdict = forkThreadGuardVerdict({ settings, ...context });
+    const instanceId = context.resolveInstanceId();
+    const verdict = forkThreadGuardVerdict({ settings, ...context, instanceId });
     if (
       verdict?.type !== "refused" ||
       verdict.rule !== "allow" ||
       context.threadKey === null ||
       context.threadId === null ||
-      context.instanceId === null
+      instanceId === null
     ) {
       send(event, ...rest);
       return;
@@ -105,7 +109,7 @@ export function useForkWorkspaceGuardSend<Rest extends ReadonlyArray<unknown>>(
     appAtomRegistry.set(guardDialogAtom, {
       threadKey: context.threadKey,
       threadId: context.threadId,
-      instanceId: context.instanceId,
+      instanceId,
       workspace: verdict.workspace,
       resend: () => send(undefined, ...rest),
     });

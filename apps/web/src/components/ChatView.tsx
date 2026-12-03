@@ -1488,7 +1488,8 @@ export default function ChatView(props: ChatViewProps) {
     activeProject?.id ?? null,
   );
   const activeThreadModelInstanceId = activeThread?.modelSelection.instanceId;
-  const { selectedProviderEntry, requestedDriverKind } = resolveComposerProviderSelection({
+  // fork: shared with the workspace guard instance below
+  const providerSelectionInput = {
     entries: providerInstanceEntries,
     candidateInstanceIds: [
       selectedProviderByThreadId,
@@ -1498,9 +1499,17 @@ export default function ChatView(props: ChatViewProps) {
     ],
     lockedProvider,
     lockedInstanceId: activeRuntime?.providerInstanceId ?? activeThreadModelInstanceId,
-  });
+  };
+  const { selectedProviderEntry, requestedDriverKind } =
+    resolveComposerProviderSelection(providerSelectionInput);
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
+  // fork: the workspace guard checks the instance the model picker sends on, without the handoff lock
+  const forkComposerInstanceId =
+    resolveComposerProviderSelection({
+      ...providerSelectionInput,
+      lockedProvider: modelPickerLockedProvider,
+    }).selectedProviderEntry?.instanceId ?? null;
   const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
   const activeUsageModel =
     [
@@ -3345,7 +3354,9 @@ export default function ChatView(props: ChatViewProps) {
     environmentId,
     threadKey: routeThreadKey,
     threadId: activeThread?.id ?? null,
-    instanceId: activeProviderInstanceId,
+    resolveInstanceId: () =>
+      composerRef.current?.getSendContext().selectedModelSelection.instanceId ??
+      forkComposerInstanceId,
     project: activeProject ?? null,
   });
   const onComposerSendStable = useStableCallback(forkGuardedSend);
@@ -3734,7 +3745,7 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
-              forkGuardInstanceId={activeProviderInstanceId} // fork: instance workspace guard badge
+              forkGuardInstanceId={forkComposerInstanceId} // fork: instance workspace guard badge
             />
           </header>
         )}

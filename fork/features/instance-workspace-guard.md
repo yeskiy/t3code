@@ -65,26 +65,28 @@ A refusal names the instance, the workspace, and the rule. A soft-rule refusal a
 | Exception dialog       | `ForkWorkspaceGuard.tsx` (`ForkWorkspaceGuardDialogHost`) | A send that the soft rule refuses opens "Run this thread on Work outside @pag?". Confirm adds the exception and then sends. Cancel sends nothing                                                       |
 | Composer instance name | `ForkWorkspaceGuard.tsx` (`ForkComposerInstanceName`)     | Shows the instance display name beside the model picker when the model alone does not tell the instance                                                                                                |
 
-The client check uses the same contract function as the server. The server stays the authority. For example, only the server resolves T3 worktrees to their project.
+The badge and the dialog check the instance that the model picker selects, because the next send runs on it. A thread that can switch providers through a handoff can send on another instance than its current runtime. The dialog reads the instance when the owner sends, and adds the exception for that instance.
+
+The client check uses the same contract function as the server. The server stays the authority. For example, only the server resolves T3 worktrees to their project. The server checks the instance of the run that starts, also after a provider switch.
 
 ## Upstream hooks (`// fork:`)
 
-| File                                                           | Change                                                                              |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `packages/contracts/src/providerInstance.ts`                   | Spread `ForkWorkspaceGuardFields` into `ProviderInstanceConfig`                     |
-| `packages/contracts/src/settings.ts`                           | `forkWorkspaceGuardExceptions` on `ServerSettings` and `ServerSettingsPatch`        |
-| `packages/contracts/src/index.ts`                              | Re-export `./forkWorkspaceGuard.ts`                                                 |
-| `packages/shared/src/serverSettings.ts`                        | Merge `forkWorkspaceGuardExceptions` per thread, `null` removes an entry            |
-| `apps/server/src/orchestration-v2/ProviderTurnStartService.ts` | Check the guard after the run state loads, settle the run as failed on refusal      |
-| `apps/server/src/orchestration-v2/ThreadLaunchService.ts`      | Check the guard after the instance enablement check, for a launch without a receipt |
-| `apps/server/src/mcp/OrchestratorMcpService.ts`                | Check the guard in `delegateTask` and `createThreads`                               |
-| `apps/server/src/mcp/toolkits/project/handlers.ts`             | Keep the refusal text for `t3_thread_launch`                                        |
-| `apps/server/src/ws.ts`                                        | Keep the refusal text for the launch RPC                                            |
-| `apps/server/src/project/AgentSessionImporter.ts`              | Skip a session that the guard refuses                                               |
-| `apps/server/src/provider/ProviderInstanceRegistry.ts`         | Exclude `workspaceGuard` from the runtime comparison                                |
-| `apps/web/src/components/ChatView.tsx`                         | Wrap the composer send, mount the dialog host, pass the instance to the header      |
-| `apps/web/src/components/chat/ChatHeader.tsx`                  | Render the instance badge                                                           |
-| `apps/web/src/components/chat/ComposerControlsBar.tsx`         | Render the instance name beside the model picker                                    |
+| File                                                           | Change                                                                                  |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `packages/contracts/src/providerInstance.ts`                   | Spread `ForkWorkspaceGuardFields` into `ProviderInstanceConfig`                         |
+| `packages/contracts/src/settings.ts`                           | `forkWorkspaceGuardExceptions` on `ServerSettings` and `ServerSettingsPatch`            |
+| `packages/contracts/src/index.ts`                              | Re-export `./forkWorkspaceGuard.ts`                                                     |
+| `packages/shared/src/serverSettings.ts`                        | Merge `forkWorkspaceGuardExceptions` per thread, `null` removes an entry                |
+| `apps/server/src/orchestration-v2/ProviderTurnStartService.ts` | Check the guard after the run state loads, settle the run as failed on refusal          |
+| `apps/server/src/orchestration-v2/ThreadLaunchService.ts`      | Check the guard after the instance enablement check, for a launch without a receipt     |
+| `apps/server/src/mcp/OrchestratorMcpService.ts`                | Check the guard in `delegateTask` and `createThreads`                                   |
+| `apps/server/src/mcp/toolkits/project/handlers.ts`             | Keep the refusal text for `t3_thread_launch`                                            |
+| `apps/server/src/ws.ts`                                        | Keep the refusal text for the launch RPC                                                |
+| `apps/server/src/project/AgentSessionImporter.ts`              | Skip a session that the guard refuses                                                   |
+| `apps/server/src/provider/ProviderInstanceRegistry.ts`         | Exclude `workspaceGuard` from the runtime comparison                                    |
+| `apps/web/src/components/ChatView.tsx`                         | Wrap the composer send, mount the dialog host, pass the composer instance to the header |
+| `apps/web/src/components/chat/ChatHeader.tsx`                  | Render the instance badge                                                               |
+| `apps/web/src/components/chat/ComposerControlsBar.tsx`         | Render the instance name beside the model picker                                        |
 
 ## Limits
 

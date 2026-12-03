@@ -2525,6 +2525,37 @@ effectIt.effect.each([
   }),
 );
 
+effectIt.effect.each([
+  { name: "a deny root", guard: { deny: ["/tmp/guarded"] } },
+  { name: "allow roots elsewhere", guard: { allow: ["/tmp/work"] } },
+] as const)(
+  "checks the instance of the new run after a provider switch, not an earlier run with $name",
+  ({ guard }) =>
+    Effect.gen(function* () {
+      const harness = makeLocalCommandHarness({
+        text: "Hello",
+        previousNativeSession: true,
+        workspaceRoot: "/tmp/guarded/project",
+        settings: {
+          providerInstances: {
+            [ProviderInstanceId.make("antigravity-personal")]: {
+              driver: ProviderDriverKind.make("antigravity"),
+              workspaceGuard: guard,
+            },
+          },
+        },
+      });
+      // The harness dies when the run opens its native session, which happens after the guard.
+      yield* Effect.exit(harness.start);
+      expect(harness.open).toHaveBeenCalled();
+      expect(harness.projection().turnItems).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ title: "Workspace guard refused this run" }),
+        ]),
+      );
+    }),
+);
+
 effectIt.effect("refuses unsupported resume instead of manufacturing a user prompt", () =>
   Effect.gen(function* () {
     const harness = makeLocalCommandHarness({
