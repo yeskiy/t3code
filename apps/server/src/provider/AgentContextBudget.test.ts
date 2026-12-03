@@ -152,7 +152,7 @@ const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
 // Claude Code loads these tools up front instead of behind ToolSearch, outside this budget.
 it.effect(
   // fork: delegation tools also set anthropic/alwaysLoad
-  "only delegation tools, request_secret, and send_to_user ask Claude Code to load them up front",
+  "only delegation tools, t3_background_wait, request_secret, and send_to_user ask Claude Code to load them up front",
   () =>
     Effect.gen(function* () {
       const mcp = yield* McpServer.McpServer;
@@ -165,6 +165,7 @@ it.effect(
         ["delegate_task", { "anthropic/alwaysLoad": true }],
         ["task_status", { "anthropic/alwaysLoad": true }],
         ["task_cancel", { "anthropic/alwaysLoad": true }],
+        ["t3_background_wait", { "anthropic/alwaysLoad": true }],
         ["request_secret", { "anthropic/alwaysLoad": true }],
         ["send_to_user", { "anthropic/alwaysLoad": true }],
       ]);

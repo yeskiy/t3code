@@ -13,11 +13,6 @@ import { parse as parseYamlDocument } from "yaml";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 
 import { claudeAccountConfigPath, readClaudeOauthAccount } from "../claudeResetCredits.ts";
-// fork: claude.ai synced skills support
-import {
-  CLAUDE_SYNCED_SKILL_PREFIX,
-  discoverClaudeSyncedSkillRoots,
-} from "../../fork/syncedSkills/ClaudeSyncedSkills.ts";
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 
 type ClaudeSkillScope = "user" | "project";
@@ -26,7 +21,7 @@ type ClaudeSkillRoot = {
   readonly directory: string;
   readonly scope: ClaudeSkillScope;
   readonly prefix?: string;
-  readonly syncedSkill?: boolean; // fork: claude.ai synced skill root
+  readonly synced?: boolean;
 };
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
@@ -248,7 +243,7 @@ const SkillSettings = fromLenientJson(
     skillOverrides: Schema.optional(Schema.Record(Schema.String, SkillOverrideValue)),
     enabledPlugins: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
     syncClaudeAiPlugins: Schema.optional(Schema.Unknown),
-    syncClaudeAiSkills: Schema.optional(Schema.Unknown), // fork: claude.ai synced skills
+    syncClaudeAiSkills: Schema.optional(Schema.Unknown),
   }),
 );
 const decodeSkillSettings = Schema.decodeUnknownEffect(SkillSettings);
@@ -283,8 +278,7 @@ const readSkillSettings = Effect.fn("readSkillSettings")(function* (
   const managedPluginNames = new Set<string>();
   const managedPaths = new Set(claudeManagedSettingsPaths(path, platform, environment));
   let syncedPluginsHidden = false;
-  // fork: track syncClaudeAiSkills: false across user, local, and managed settings
-  const syncedSkillsHiddenState = { hidden: false };
+  let syncedSkillsHidden = false;
   const repositoryRoot = cwd === undefined ? undefined : yield* findRepositoryRoot(cwd);
   const projectSettingsPath =
     cwd === undefined ? undefined : path.join(cwd, ".claude", "settings.json");
@@ -331,9 +325,8 @@ const readSkillSettings = Effect.fn("readSkillSettings")(function* (
     if (parsed?.syncClaudeAiPlugins === false && settingsPath !== projectSettingsPath) {
       syncedPluginsHidden = true;
     }
-    // fork: same precedence rule for syncClaudeAiSkills
     if (parsed?.syncClaudeAiSkills === false && settingsPath !== projectSettingsPath) {
-      syncedSkillsHiddenState.hidden = true;
+      syncedSkillsHidden = true;
     }
   }
 
@@ -342,7 +335,7 @@ const readSkillSettings = Effect.fn("readSkillSettings")(function* (
     enabledPlugins,
     managedPluginNames,
     syncedPluginsHidden,
-    syncedSkillsHidden: syncedSkillsHiddenState.hidden, // fork: claude.ai synced skills
+    syncedSkillsHidden,
   };
 });
 
@@ -737,6 +730,32 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
   return roots;
 });
 
+const SYNCED_SKILL_PREFIX = "anthropic-skills";
+
+const discoverSyncedSkillRoot = Effect.fn("discoverSyncedSkillRoot")(function* (
+  config: Pick<ClaudeSettings, "homePath">,
+  configDirPath: string,
+  environment: NodeJS.ProcessEnv,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bucket = yield* resolveSyncedPluginBucket(config, configDirPath, environment);
+  if (bucket === undefined) return [];
+  const syncedPath = path.join(configDirPath, "skills", "synced");
+  const hasBucketMarker = yield* fileSystem
+    .exists(path.join(syncedPath, `.bucket-${bucket}`))
+    .pipe(Effect.orElseSucceed(() => false));
+  if (!hasBucketMarker) return [];
+  return [
+    {
+      directory: path.join(syncedPath, bucket),
+      scope: "user" as const,
+      prefix: SYNCED_SKILL_PREFIX,
+      synced: true,
+    },
+  ];
+});
+
 const resolveClaudeConfigDirPath = Effect.fn("resolveClaudeConfigDirPath")(function* (
   config: Pick<ClaudeSettings, "homePath">,
   environment: NodeJS.ProcessEnv,
@@ -885,7 +904,7 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
     enabledPlugins,
     managedPluginNames,
     syncedPluginsHidden,
-    syncedSkillsHidden, // fork: claude.ai synced skills
+    syncedSkillsHidden,
   } = yield* readSkillSettings(configDirPath, cwd, env);
   const managedDirectory = claudeManagedDirectory(path, yield* HostProcess.Platform, env);
   // Most installs have no synced folder; skip reading `.claude.json` for them.
@@ -894,16 +913,9 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
     (yield* fileSystem
       .exists(path.join(configDirPath, "plugins", "synced"))
       .pipe(Effect.orElseSucceed(() => false)));
-  // fork: check for claude.ai synced skills folder
-  const hasSyncedSkills =
-    !syncedSkillsHidden &&
-    (yield* fileSystem
-      .exists(path.join(configDirPath, "skills", "synced"))
-      .pipe(Effect.orElseSucceed(() => false)));
-  const syncedBucket =
-    hasSyncedPlugins || hasSyncedSkills
-      ? yield* resolveSyncedPluginBucket(config, configDirPath, env)
-      : undefined;
+  const syncedBucket = hasSyncedPlugins
+    ? yield* resolveSyncedPluginBucket(config, configDirPath, env)
+    : undefined;
   // Claude applies its settings `env` over the inherited environment.
   const inlinePluginDirectories =
     (yield* readClaudeSettingsEnv(config, cwd, env)).CLAUDE_CODE_PLUGIN_DIRS ??
@@ -928,24 +940,17 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
         directory: path.join(path.resolve(cwd ?? ".", directory), ".claude", "skills"),
         scope: "project" as const,
       })),
+    // Ahead of plugins: Claude Code reserves `anthropic-skills:` names for synced skills.
+    ...(syncedSkillsHidden ? [] : yield* discoverSyncedSkillRoot(config, configDirPath, env)),
     ...inlinePlugins.roots,
     ...(yield* discoverPluginSkillRoots(
       configDirPath,
       cwd,
       enabledPlugins,
       inlinePlugins.names,
-      hasSyncedPlugins ? syncedBucket : undefined,
+      syncedBucket,
       env,
     )),
-    // fork: discover claude.ai synced skills for this account bucket
-    ...(hasSyncedSkills
-      ? (yield* discoverClaudeSyncedSkillRoots(configDirPath, syncedBucket)).map((directory) => ({
-          directory,
-          scope: "user" as const,
-          prefix: CLAUDE_SYNCED_SKILL_PREFIX,
-          syncedSkill: true,
-        }))
-      : []),
   ];
 
   const skillsByName = new Map<string, ServerProviderSkill>();
@@ -980,31 +985,38 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
       const directoryName = entry.trim();
       if (!directoryName) continue;
       // fork: Claude Code skips synced skill entries whose folder name contains ':'
-      if (root.syncedSkill && directoryName.includes(":")) continue;
+      if (root.synced && directoryName.includes(":")) continue;
       let name = directoryName;
-      if (root.prefix) {
+      if (!root.prefix) {
+        // Claude Code refuses local skills that claim the synced namespace by folder or name.
+        const names = [directoryName, frontmatter.kind === "parsed" ? frontmatter.name : undefined];
+        const reserved = (n?: string) =>
+          n?.toLowerCase() === SYNCED_SKILL_PREFIX ||
+          n?.toLowerCase().startsWith(`${SYNCED_SKILL_PREFIX}:`);
+        if (names.some(reserved)) continue;
+      } else {
         // Native folder skills use their folder; only a single SKILL.md uses its name field.
         const declaredName = singleSkill && frontmatter.kind === "parsed" ? frontmatter.name : "";
         const unprefixedName = declaredName?.startsWith(`${root.prefix}:`)
           ? declaredName.slice(root.prefix.length + 1)
           : declaredName;
-        name = `${root.prefix}:${(unprefixedName || entry).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+        name = `${root.prefix}:${root.synced ? entry : (unprefixedName || entry).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
         // Advertise only exact native names the shared composer grammar can invoke.
         const [mention] = `$${name}`.matchAll(SKILL_MENTION_PATTERN);
         if (mention?.[2] !== name) continue;
       }
 
       // fork: an existing skill with the same bare name wins over a synced skill
-      if (skillsByName.has(name) || (root.syncedSkill && skillsByName.has(directoryName))) {
+      if (skillsByName.has(name) || (root.synced && skillsByName.has(directoryName))) {
         continue;
       }
 
-      // fork: apply skillOverrides to synced skills by full or bare name
-      const override = root.syncedSkill
-        ? (skillOverrides.get(name) ?? skillOverrides.get(directoryName))
-        : root.prefix
-          ? undefined
-          : skillOverrides.get(name);
+      // Plugin skills ignore skillOverrides; synced skills honor their prefixed or bare name.
+      const override = !root.prefix
+        ? skillOverrides.get(name)
+        : root.synced
+          ? (skillOverrides.get(name) ?? skillOverrides.get(directoryName))
+          : undefined;
       const userInvocationOnly =
         (frontmatter.kind === "parsed" && frontmatter.userInvocationOnly === true) ||
         override?.userInvocationOnly === true;
