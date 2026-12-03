@@ -1802,10 +1802,10 @@ export default function DiffPanel({
                     const repositoryFile = repositoryFileTarget(filePath);
                     // fork: wire in-app T3 viewer callback for the alternate open menu entry.
                     const inAppWorkspacePath =
-                      repositoryFile?.insideThreadFolder === false || routeThreadRef === null
+                      repositoryFile?.threadPath === null || routeThreadRef === null
                         ? null
                         : resolveDiffPathForWorkspace({
-                            filePath,
+                            filePath: repositoryFile?.threadPath ?? filePath,
                             workspaceRoot: activeCwd,
                             repositoryRoot: repositoryFile ? undefined : diffPathRepositoryRoot,
                           });

@@ -90,6 +90,17 @@ it.effect(
       );
       const installLayer = Layer.mock(AntigravityInstallation.AntigravityInstallation)({
         managedDirectory: tempDir,
+        state: Effect.succeed({
+          driver: ProviderDriverKind.make("antigravity"),
+          operationId: null,
+          phase: "idle",
+          downloadedBytes: 0,
+          totalBytes: null,
+          version: null,
+          installedVersion: null,
+          canRemove: false,
+          message: null,
+        }),
         resolve: () => Effect.die("unused"),
         acquire: () => Effect.die("unused"),
         compatibility: () => Effect.undefined,

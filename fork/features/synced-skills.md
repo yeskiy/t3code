@@ -1,10 +1,10 @@
 # Claude.ai synced skills
 
-Support skills synced by Claude Code from claude.ai (`<CLAUDE_CONFIG_DIR>/skills/synced/<bucket>/<skill>/SKILL.md`) in Claude sessions and share them into Antigravity and Codex sessions.
+Share skills synced by Claude Code from claude.ai (`<CLAUDE_CONFIG_DIR>/skills/synced/<bucket>/<skill>/SKILL.md`) into Antigravity and Codex sessions, and add two Claude Code precedence rules to the Claude skill picker.
 
 ## Problem
 
-Claude Code 2.1.331 syncs enabled claude.ai skills per account into `<CLAUDE_CONFIG_DIR>/skills/synced/<orgUuid>_<accountUuid>/`, alongside a `.bucket-<bucket>` marker and `manifest.json`. Upstream T3 Code only discovers synced plugins (`plugins/synced`), so synced skills are missing from Claude's `/` picker and are unavailable to Antigravity and Codex instances.
+Claude Code 2.1.331 syncs enabled claude.ai skills per account into `<CLAUDE_CONFIG_DIR>/skills/synced/<orgUuid>_<accountUuid>/`, alongside a `.bucket-<bucket>` marker and `manifest.json`. Upstream T3 Code discovers synced skills for Claude's `/` picker (`discoverSyncedSkillRoot` in `ClaudeSkills.ts`), but Antigravity and Codex instances do not get them. Upstream also lists a synced skill whose folder name contains `:`, and lists a synced skill next to a local skill with the same bare name. Claude Code hides both.
 
 ## Claude Code naming and precedence
 
@@ -41,7 +41,7 @@ Both `AntigravitySettings` and `CodexSettings` add `claudeSyncedSkillsInstance` 
 
 - `packages/contracts/src/settings.ts`
 - `packages/contracts/src/settings.test.ts`
-- `apps/server/src/provider/Drivers/ClaudeSkills.ts`
+- `apps/server/src/provider/Drivers/ClaudeSkills.ts` (the `:` folder skip and the bare-name precedence rule only)
 - `apps/server/src/provider/Drivers/ClaudeSkills.test.ts`
 - `apps/server/src/provider/antigravityAuthSupport.ts`
 - `apps/server/src/provider/antigravityAuthSupport.test.ts`
