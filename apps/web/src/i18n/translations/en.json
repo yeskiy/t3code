@@ -22457,5 +22457,8 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "c533095530a185b9": "Artifacts are available once a thread starts.",
+  "1edaa622df0b3f36": "Available once a thread starts.",
+  "bbb056dfb2f5537f": "Artifacts"
 }
