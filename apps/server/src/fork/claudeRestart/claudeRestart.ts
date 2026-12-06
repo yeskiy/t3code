@@ -37,7 +37,7 @@ export const claudeWorkspaceUpdate = <M>(input: {
 const keyField = (key: string, field: string) =>
   JSON.stringify((JSON.parse(key) as Record<string, unknown>)[field]);
 
-/** Names the first part of the query key that changed, in the order a user acts on it. */
+/** Names the first part of the query key that changed. A folder change alone keeps the process. */
 export const claudeRestartReason = (input: {
   readonly sameSession: boolean;
   readonly previousKey: string;
@@ -47,12 +47,12 @@ export const claudeRestartReason = (input: {
   if (input.previousKey === input.nextKey) return "model";
   const changed = (field: string) =>
     keyField(input.previousKey, field) !== keyField(input.nextKey, field);
-  return changed("workspace")
-    ? "workspace"
-    : changed("mcpServers")
-      ? "mcp"
-      : changed("runtimePolicy")
-        ? "permissions"
+  return changed("mcpServers")
+    ? "mcp"
+    : changed("runtimePolicy")
+      ? "permissions"
+      : changed("workspace")
+        ? "workspace"
         : "other";
 };
 

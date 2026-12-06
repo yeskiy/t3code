@@ -8430,7 +8430,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
   );
 
-  // fork: a folder inside cwd keeps the process; a new extra root or model names the blockers.
+  // fork: a changed folder list keeps the process; a model change names the blockers.
   it.effect(
     "keeps a process with background work for a new folder inside cwd and names blockers for a restart",
     () =>
@@ -8497,8 +8497,13 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.deepEqual(folderNote(2), []);
         assert.lengthOf(harness.offeredMessages, 3);
 
+        yield* harness.runtime.startTurn(
+          turn(4, policy({ ...inner, extraRoots: ["/repos/shared"] })),
+        );
+        yield* settle;
+        assert.strictEqual(harness.getOpenedOptions(), originalOptions);
+
         const refusals = [
-          [4, policy({ ...inner, extraRoots: ["/repos/shared"] }), undefined, "workspace"],
           [5, policy(inner), CLAUDE_TEST_RESTART_MODEL_SELECTION, "model"],
         ] as const;
         yield* Effect.forEach(refusals, ([ordinal, runtimePolicy, selection, reason]) =>
@@ -16552,7 +16557,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
 
       yield* harness.offerAndWait(wakeNotification);
       assert.lengthOf(harness.continuationRequests, 0);
-      assert.isFalse(yield* harness.hasPendingBackgroundWork);
+      assert.isTrue(yield* harness.hasPendingBackgroundWork);
 
       yield* Queue.offer(harness.sdkMessages, wakeAssistant);
       yield* harness.awaitContinuation(1);
@@ -16565,6 +16570,8 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       assert.lengthOf(harness.continuationRequests, 1);
       assert.lengthOf(harness.terminalEvents(), 1);
       assert.isTrue(yield* harness.hasPendingBackgroundWork);
+      yield* harness.continuationRequests[0]!.onRunEndedWithoutStarting!();
+      assert.isFalse(yield* harness.hasPendingBackgroundWork);
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -16737,9 +16744,12 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           yield* harness.offerAndWait(emptyRoster);
         yield* harness.offerAndWait(wakeNotification);
         if (emptyLevel === "after") yield* harness.offerAndWait(emptyRoster);
-        // Query replacement reads the internal roster, which the exit already cleared.
-        assert.isFalse(yield* harness.hasPendingBackgroundWork);
+        assert.isTrue(
+          yield* harness.hasPendingBackgroundWork,
+          "the completed command still owns a pending native notice turn",
+        );
         yield* harness.offerAndWait(wakeTurnInit);
+        assert.isTrue(yield* harness.hasPendingBackgroundWork);
         yield* harness.runtime.startTurn(
           makeClaudeTestTurnInput({
             threadId: harness.threadId,
@@ -16836,6 +16846,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             [],
           );
         }
+        assert.isFalse(yield* harness.hasPendingBackgroundWork);
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -17312,15 +17323,13 @@ describe("ClaudeAdapterV2 background wake turns", () => {
 
       assert.deepInclude(harness.liveSelectionChanges, { model: "claude-sonnet-4-6" });
       assert.lengthOf(harness.continuationRequests, 0);
-      assert.isTrue(yield* harness.hasPendingBackgroundWork);
+      assert.isFalse(yield* harness.hasPendingBackgroundWork);
 
       // A root user frame the CLI produced on its own still marks a wake.
       yield* harness.offerAndWait(
         idleUserFrame("00000000-0000-4000-8000-000000000b02", "A background task finished.", false),
       );
       assert.isTrue(yield* harness.hasPendingBackgroundWork);
-      yield* harness.continuationRequests[0]!.onRunEndedWithoutStarting!();
-      assert.isFalse(yield* harness.hasPendingBackgroundWork);
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -19681,9 +19690,10 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       const refused = yield* switchTurn("attempt-claude-model-change-running-subagent-b").pipe(
         Effect.flip,
       );
-      assert.equal(
+      // fork: the message names the reason and the running subagent
+      assert.match(
         makeProviderFailure({ cause: refused, class: "provider_error" }).message,
-        new ClaudeAdapterV2.ClaudeBackgroundWorkBlocksQueryReplacementError().message,
+        /^Claude must restart because the model or its settings changed. These background tasks would end: .+ \(agent\)\./u,
       );
       assert.lengthOf(processQueues, 1);
 

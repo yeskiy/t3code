@@ -10,7 +10,7 @@ import {
 } from "~/components/ComposerPromptEditorTiptap";
 import { ComposerBanner } from "~/components/chat/ComposerBanner";
 import { ComposerControl } from "~/components/chat/ComposerControl";
-import { ComposerSurface } from "~/components/chat/ComposerSurface";
+import { ComposerSurface, composerMainSurfaceClassName } from "~/components/chat/ComposerSurface";
 import { render } from "../../../test/render";
 
 function setupDocumentState(options: { dark: boolean; sharpText: boolean }): Disposable {
@@ -122,7 +122,10 @@ function ComposerHarness(props: {
                 </ComposerBanner.Dock>
               ) : null}
               <div className="relative">
-                <ComposerSurface.Main>
+                <div
+                  data-chat-composer-main-surface="true"
+                  className={composerMainSurfaceClassName()}
+                >
                   <div
                     data-chat-composer-surface="true"
                     className="rounded-2xl transition-[background-color] duration-200"
@@ -168,7 +171,7 @@ function ComposerHarness(props: {
                       </div>
                     </div>
                   </div>
-                </ComposerSurface.Main>
+                </div>
               </div>
             </form>
           </div>

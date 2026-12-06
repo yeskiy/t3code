@@ -1,4 +1,9 @@
-import { EnvironmentId, ThreadId, type AuthSessionState } from "@t3tools/contracts";
+import {
+  AuthFilesystemReadScope,
+  EnvironmentId,
+  ThreadId,
+  type AuthSessionState,
+} from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -173,6 +178,11 @@ it.each(["workspace-file"] as const)(
     expect(state.clipboard).not.toHaveBeenCalled();
   },
 );
+
+const granted: Pick<AuthSessionState, "authenticated" | "scopes"> = {
+  authenticated: true,
+  scopes: [AuthFilesystemReadScope],
+};
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();

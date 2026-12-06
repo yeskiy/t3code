@@ -51,6 +51,7 @@ it.effect("CheckpointRollbackService opts into the fallback and projects dropped
       driver: "claudeAgent",
       providerSessionId,
       providerInstanceId,
+      nativeThreadRef: { nativeId: "native:rollback-dropped-prompts" },
     };
     const thread = {
       id: threadId,

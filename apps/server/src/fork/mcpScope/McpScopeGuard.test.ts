@@ -71,6 +71,8 @@ import { Workflows } from "../../workflows/Workflows.ts";
 import { TaskFolders } from "../../workspace/TaskFolders.ts";
 import { applyForkMcpSessionCapabilities } from "./McpScopeGuard.ts";
 import { ForkAgentSessionImport } from "../agentSessionImport/ForkAgentSessionImport.ts"; // fork: agent session import tools
+import * as McpSignIn from "../../mcpApps/McpSignIn.ts";
+import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 
 const environmentId = EnvironmentId.make("env-fork-mcp-scope-test");
 
@@ -120,6 +122,8 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ThreadSearch)({}),
   Layer.mock(VcsStatusBroadcaster)({}),
   Layer.mock(Workflows)({}),
+  Layer.mock(McpSignIn.McpSignIn)({}),
+  Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
   // fork: agent definitions
   forkDelegationAgentsLayerEmpty,
   Layer.mock(ForkAgentSessionImport)({}), // fork: agent session import tools

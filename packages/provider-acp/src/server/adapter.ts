@@ -10841,7 +10841,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                           providerTurnId: context.providerTurnId,
                           message: { ...context.input.message, text, attachments: [] },
                         },
-                        true,
+                        false,
                         {
                           claim: (turn) => {
                             if (!isHoldStillExpired() || turn.postSettleHoldWoken) return false;

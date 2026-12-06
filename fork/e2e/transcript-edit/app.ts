@@ -134,7 +134,8 @@ export const startApp = async (input: {
       const match = /https?:\/\/[^\s]+\/pair#[^\s]+/.exec(text());
       return match === null ? null : match[0];
     });
-    const webUrl = `http://localhost:${ports.web}`;
+    // The session cookie belongs to the origin of the pairing link.
+    const webUrl = new URL(pairUrl).origin;
     await waitFor("the web app to answer", 120_000, () => {
       const probe = NodeChildProcess.spawnSync(
         process.execPath,

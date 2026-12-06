@@ -11,14 +11,14 @@ A Claude thread failed every turn with `ClaudeBackgroundWorkBlocksQueryReplaceme
 
 ### Query key and folder list (`apps/server/src/fork/claudeRestart/claudeRestart.ts`)
 
-- `claudeEffectiveQueryPolicyKey` keys the workspace on `claudeWorkspaceQueryKey`: the sorted `extraRoots`, or nothing when there are none. Only roots outside `cwd` reach the launch (`additionalDirectories`), so a new folder inside `cwd` keeps the process. A new extra root still asks for a new process.
+- `claudeEffectiveQueryPolicyKey` keys the workspace on `claudeWorkspaceQueryKey`: the sorted `extraRoots`, or nothing when there are none. Only roots outside `cwd` reach the launch (`additionalDirectories`), so a new folder inside `cwd` keeps the process. A new extra root asks for a new process. While the process runs background work, upstream `ClaudeAdapterV2.ts` keeps it for a change of the folder list alone (upstream PR #40492), and a later process gets the new extra root.
 - `ClaudeLiveQueryContext.workspaceInstructions` holds the `<workspace_folders>` text that the process knows. At launch it is the system prompt text.
 - A turn can reuse the process when the text changed. Then `claudeWorkspaceUpdate` adds an app context entry `workspace_folders` to the user message through `withClaudeAppContext`. The model sees `<external_workspace_folders>` with the new list. The known text changes only when the message is offered. A slash command or a resume turn does not carry it, so the next turn carries it.
 
 ### Restart reason and blockers
 
 - `ClaudeBackgroundWorkBlocksQueryReplacementError` has optional `reason` (`workspace`, `model`, `permissions`, `mcp`, `other`) and `blocking` (task id, kind `command` or `agent`, description) fields.
-- `claudeRestartReason` compares the old and new query keys. It checks in this order: native session or resume (`other`), same key (`model`), `workspace`, `mcpServers` (`mcp`), `runtimePolicy` (`permissions`). A same key means a model or model setting change.
+- `claudeRestartReason` compares the old and new query keys. It checks in this order: native session or resume (`other`), same key (`model`), `mcpServers` (`mcp`), `runtimePolicy` (`permissions`), `workspace`. A change of the folder list alone does not block, so `workspace` comes last. A same key means a model or model setting change.
 - `claudeRestartBlockingItems` reads the native thread roster (`pendingBackgroundTasksByNativeThread`) and the running subagents of this process (`sessionSubagentsByTaskId`).
 - `claudeRestartBlockedMessage` (`packages/contracts/src/forkClaudeRestart.ts`) builds the text, for example: "Claude must restart because the model or its settings changed. These background tasks would end: npx vite preview --port 5318 (command). Wait for them to finish, or stop them, then send the message again." It lists five items, then a count.
 

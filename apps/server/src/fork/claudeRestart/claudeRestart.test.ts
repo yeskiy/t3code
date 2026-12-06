@@ -48,6 +48,7 @@ describe("fork Claude restart", () => {
     assert.equal(reason(base), "model");
     assert.equal(reason(keyFor({ folders, extraRoots: ["/repos/shared"] })), "workspace");
     assert.equal(reason(keyFor(undefined, {})), "mcp");
+    assert.equal(reason(keyFor({ folders, extraRoots: ["/repos/shared"] }, {})), "mcp");
     assert.equal(
       reason(
         ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(
