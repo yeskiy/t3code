@@ -56,7 +56,7 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
       Schema.annotateKey({
         title: "Default agent",
         description:
-          "OpenCode agent for normal turns. Plan mode still uses plan. Run `opencode agent list` to see the agent names.",
+          "OpenCode agent for normal turns. Plan mode still uses plan. Run `opencode debug agents` to see the agent names (use a primary agent).",
         providerSettingsForm: {
           placeholder: "build",
           clearWhenEmpty: "omit",

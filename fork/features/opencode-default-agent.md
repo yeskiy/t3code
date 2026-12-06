@@ -8,13 +8,13 @@ T3 Code switches the OpenCode session to the `build` agent at the start of every
 
 ## Setting
 
-| Property            | Value                                                                  |
-| ------------------- | ---------------------------------------------------------------------- |
-| Field               | `providerInstances.<id>.config.defaultAgent`                           |
-| Type                | String. The value is trimmed.                                          |
-| Default when absent | Empty, which keeps the `build` agent                                   |
-| Settings UI         | **Settings > Providers > [OpenCode instance] > Default agent**         |
-| Agent names         | Run `opencode agent list`, or look in `~/.config/opencode/agents/*.md` |
+| Property            | Value                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| Field               | `providerInstances.<id>.config.defaultAgent`                                          |
+| Type                | String. The value is trimmed.                                                         |
+| Default when absent | Empty, which keeps the `build` agent                                                  |
+| Settings UI         | **Settings > Providers > [OpenCode instance] > Default agent**                        |
+| Agent names         | Run `opencode debug agents` (OpenCode 2), or look in `~/.config/opencode/agents/*.md` |
 
 The field is a text field. The provider settings form has static select options only, and the provider status does not list OpenCode agents. A live select needs a new contract field, a status probe, and a new form control.
 
