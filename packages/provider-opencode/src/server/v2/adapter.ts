@@ -824,8 +824,12 @@ const sameModel = (left: ModelRef, right: ModelRef | undefined) =>
   left.id === right?.id &&
   (left.variant ?? "default") === (right?.variant ?? "default");
 
-const agentFor = (input: ProviderAdapter.ProviderAdapterV2TurnInput) =>
-  input.runtimePolicy.interactionMode === "plan" ? "plan" : "build";
+// fork: normal turns use the instance's default agent when one is set.
+const agentFor = (input: ProviderAdapter.ProviderAdapterV2TurnInput, defaultAgent?: string) =>
+  input.runtimePolicy.interactionMode === "plan" ? "plan" : (defaultAgent ?? "build");
+
+const missingAgentNotice = (agent: string) =>
+  `OpenCode has no agent named "${agent}". This turn uses the build agent. Check the Default agent setting of this OpenCode instance.`;
 
 const commandOf = (text: string) => {
   const match = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(text.trim());
@@ -865,7 +869,12 @@ const turnTokenUsage = (turn: ActiveTurn, status: OrchestrationV2ProviderTurn["s
       };
 };
 
-export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: ProviderInstanceId) {
+export const make = Effect.fn("OpenCode2Adapter.make")(function* (
+  instanceId: ProviderInstanceId,
+  // fork: instance settings the adapter reads.
+  options: { readonly defaultAgent?: string | undefined } = {},
+) {
+  const defaultAgent = options.defaultAgent || undefined;
   const server = yield* OpenCode2Server.OpenCode2Server;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const host = yield* ProviderHost.ProviderHost;
@@ -4177,33 +4186,38 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
     yield* readModels(session.cwd);
 
     const agentRules = new Map<string, ReadonlyMap<string, ReadonlyArray<Rule>>>();
+    // fork: the agent list is read apart from path rules, so the default agent check can use it.
+    const agentsIn = Effect.fnUntraced(function* (directory: string) {
+      const cached = agentRules.get(directory);
+      if (cached !== undefined) return cached;
+      // A fresh server lists no agents for its first moments, like its models.
+      const listed = yield* client.agent.list({ location: { directory } }).pipe(
+        Effect.repeat({
+          until: (list) => list.data.length > 0,
+          schedule: Schedule.spaced("250 millis"),
+        }),
+        Effect.timeout("5 seconds"),
+        Effect.tapCause((cause) =>
+          Effect.logWarning(
+            "Could not list OpenCode agents; their path rules are skipped.",
+            cause,
+          ).pipe(Effect.annotateLogs({ errorTag: causeErrorTag(cause) })),
+        ),
+        Effect.option,
+      );
+      if (listed._tag === "None") return undefined;
+      const known: ReadonlyMap<string, ReadonlyArray<Rule>> = new Map(
+        listed.value.data.map((agent) => [agent.id, agentPaths(agent.permissions)]),
+      );
+      agentRules.set(directory, known);
+      return known;
+    });
     const pathsFor = Effect.fnUntraced(function* (
       directory: string,
       agents: ReadonlyArray<string>,
     ) {
-      let known = agentRules.get(directory);
-      if (known === undefined) {
-        // A fresh server lists no agents for its first moments, like its models.
-        const listed = yield* client.agent.list({ location: { directory } }).pipe(
-          Effect.repeat({
-            until: (list) => list.data.length > 0,
-            schedule: Schedule.spaced("250 millis"),
-          }),
-          Effect.timeout("5 seconds"),
-          Effect.tapCause((cause) =>
-            Effect.logWarning(
-              "Could not list OpenCode agents; their path rules are skipped.",
-              cause,
-            ).pipe(Effect.annotateLogs({ errorTag: causeErrorTag(cause) })),
-          ),
-          Effect.option,
-        );
-        if (listed._tag === "None") return [];
-        known = new Map(
-          listed.value.data.map((agent) => [agent.id, agentPaths(agent.permissions)]),
-        );
-        agentRules.set(directory, known);
-      }
+      const known = yield* agentsIn(directory);
+      if (known === undefined) return [];
       const paths = new Map<string, Rule>();
       for (const agent of agents) {
         for (const entry of known.get(agent) ?? []) {
@@ -4261,6 +4275,64 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         state.rules = rules;
       }
       state.policy = policy;
+    });
+
+    const switchTo = (state: ThreadState, agent: string) =>
+      agent === state.agent
+        ? Effect.void
+        : client.session
+            .switchAgent({
+              sessionID: Session.ID.make(state.sessionId),
+              agent: Agent.ID.make(agent),
+            })
+            .pipe(Effect.andThen(Effect.sync(() => void (state.agent = agent))));
+
+    // fork: returns the default agent that OpenCode does not have, after a switch to build.
+    const switchToTurnAgent = Effect.fnUntraced(function* (
+      state: ThreadState,
+      turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
+    ) {
+      const wanted = agentFor(turnInput, defaultAgent);
+      if (wanted !== defaultAgent) {
+        yield* switchTo(state, wanted);
+        return undefined;
+      }
+      // An agent list that did not load leaves the decision to OpenCode's reply.
+      const listed = (yield* agentsIn(state.directory))?.has(wanted) !== false;
+      const accepted =
+        listed &&
+        (yield* switchTo(state, wanted).pipe(
+          Effect.as(true),
+          Effect.catchTags({ InvalidRequestError: () => Effect.succeed(false) }),
+        ));
+      if (accepted) return undefined;
+      yield* Effect.logWarning("OpenCode has no agent with this name. The turn uses build.").pipe(
+        Effect.annotateLogs({ agent: wanted }),
+      );
+      yield* switchTo(state, "build");
+      return wanted;
+    });
+
+    const emitMissingAgent = Effect.fnUntraced(function* (
+      state: ThreadState,
+      turn: ActiveTurn,
+      agent: string,
+    ) {
+      const nativeId = `${turn.providerTurn.id}:default-agent`;
+      const now = yield* DateTime.now;
+      const message = missingAgentNotice(agent);
+      yield* emitNode(state, turn, nativeId, "system", "completed", now, now);
+      yield* emit({
+        type: "turn_item.updated",
+        driver,
+        turnItem: {
+          ...itemBase(state, turn, nativeId, "completed", now, now, now),
+          title: message,
+          type: "system_notice",
+          message,
+          level: "warning",
+        },
+      });
     });
 
     const writeTitle = Effect.fnUntraced(function* (state: ThreadState, title: string) {
@@ -5157,7 +5229,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           const directory = threadInput.runtimePolicy.cwd ?? host.paths.cwd;
           const policy = threadInput.runtimePolicy;
           const permissions = yield* rulesFor(
-            { directory, agent: "build", grants: [] },
+            // fork: the default agent's own path allows go into the first rules.
+            { directory, agent: defaultAgent ?? "build", grants: [] },
             policy,
             threadInput.threadId,
           );
@@ -5335,14 +5408,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                 });
               }
               // Switch to the plan agent before writing rules to retain its own path allows.
-              const agent = agentFor(turnInput);
-              if (agent !== state.agent) {
-                yield* client.session.switchAgent({
-                  sessionID: Session.ID.make(sessionId),
-                  agent: Agent.ID.make(agent),
-                });
-                state.agent = agent;
-              }
+              // fork: a missing default agent falls back to build for this turn.
+              const missingAgent = yield* switchToTurnAgent(state, turnInput);
               // Refresh stale mode rules; running subagent updates are best effort because they outlive this turn.
               yield* writeRules(state, turnInput.runtimePolicy);
               // A root thread's seed or generated title is left to OpenCode, which titles the session itself.
@@ -5372,6 +5439,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               yield* prepareTurn(sessionId, state, turnInput);
               const turn = yield* begin;
               turn.unsent = true;
+              // fork: show the default agent fallback in the thread.
+              if (missingAgent !== undefined) yield* emitMissingAgent(state, turn, missingAgent);
               yield* lock.withPermit(takeRunningWake(state));
               return { state, sessionId, turn };
             }),

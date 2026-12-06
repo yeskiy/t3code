@@ -50,13 +50,26 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    // fork: the OpenCode agent for normal turns. Empty keeps "build".
+    defaultAgent: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Default agent",
+        description:
+          "OpenCode agent for normal turns. Plan mode still uses plan. Run `opencode agent list` to see the agent names.",
+        providerSettingsForm: {
+          placeholder: "build",
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
   },
   {
-    order: ["binaryPath", "serverUrl", "serverPassword"],
+    order: ["binaryPath", "serverUrl", "serverPassword", "defaultAgent"],
   },
 );
 export type OpenCodeSettings = typeof OpenCodeSettings.Type;
