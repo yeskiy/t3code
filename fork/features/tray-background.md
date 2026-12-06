@@ -50,13 +50,10 @@ When turned off at startup, `DesktopTray.install` returns early and creates no t
 
 ## Hours-Long Claude Background Commands
 
-This feature ports two open upstream bug-fix PRs so a Claude background command (`Bash` with `run_in_background`) that runs for more than 4 hours still finishes and wakes its thread:
+A Claude background command (`Bash` with `run_in_background`) that runs for more than 4 hours still finishes and wakes its thread:
 
-1. **Upstream PR #29354** (`fix(server): keep Claude background work alive past idle pin limit`, authors Lakshmi Tanmay `voltcrash` and `maria-rcks`):
-   - In `ProviderSessionManager.ts`, sessions with process-bound background work (`backgroundTasksEndWithProcess === true`, which `ClaudeAdapterV2` sets) stay pinned past `DEFAULT_MAX_IDLE_PIN_MS` (4 hours).
-   - Uses `Effect.repeat` instead of recursion so long pins use constant memory.
-   - Once pending background work ends, the session releases normally after `idleTimeoutMs`.
-2. **Upstream PR #36029** (`fix(server): an idle Claude thread now wakes when its background command finishes`, author Alan Yang `syanga`):
+1. Upstream `ProviderSessionManager.ts` keeps a session with process-bound background work pinned past `DEFAULT_MAX_IDLE_PIN_MS` (4 hours), as of upstream PR #49438. The fork adds no code for this part.
+2. **Upstream PR #36029** (`fix(server): an idle Claude thread now wakes when its background command finishes`, author Alan Yang `syanga`), ported by the fork:
    - In `ClaudeAdapterV2.ts`, `hasPendingBackgroundWork` also checks `owedWakeTasksForNativeThread` for remembered native threads.
    - Prevents the session manager from closing the Claude CLI process in the gap between `task_notification` clearing the roster and Claude starting its wake turn.
 
@@ -69,5 +66,4 @@ This feature ports two open upstream bug-fix PRs so a Claude background command 
 - Upstream hooks (all marked `// fork:`):
   - `apps/desktop/src/app/DesktopApp.ts` - Calls `DesktopTray.install` after `applicationMenu.configure`.
   - `apps/web/src/routes/__root.tsx` - Mounts `<ForkTrayMenuListener />`.
-  - `apps/server/src/orchestration-v2/ProviderSessionManager.ts` - Port of PR #29354.
   - `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` - Port of PR #36029.
