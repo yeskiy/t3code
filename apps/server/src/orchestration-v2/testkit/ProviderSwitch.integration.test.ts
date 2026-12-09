@@ -747,7 +747,9 @@ describe("orchestration v2 provider switching", () => {
             before.runs.map((run) => run.status),
             ["failed", "completed", "completed"],
           );
-          assert.isNull(before.runs[0]!.checkpointId);
+          // fork: a failed run whose session opened captures its own checkpoint (rewind fixes Part C).
+          const forkOwnCheckpoint = !scenario.failOpenSession;
+          assert.equal(before.runs[0]!.checkpointId !== null, forkOwnCheckpoint);
           assert.equal(
             before.providerTurns.some(
               (turn) => turn.providerThreadId === before.runs[0]!.providerThreadId,
@@ -758,12 +760,17 @@ describe("orchestration v2 provider switching", () => {
           assert.equal(handoff?.targetRunId, before.runs[1]!.id);
           assert.equal(handoff?.delivery?.status, "inline");
           const checkpoint = before.checkpoints.find(
-            (record) => record.appRunOrdinal === null && record.ordinalWithinScope === 1,
+            (record) =>
+              record.ordinalWithinScope === 1 &&
+              (forkOwnCheckpoint
+                ? record.runId === before.runs[0]!.id
+                : record.appRunOrdinal === null),
           )!;
-          assert.isTrue(
+          assert.equal(
             projectThreadProjectionForWire(before).checkpoints.find(
               (record) => record.id === checkpoint.id,
             )?.conversationOnly,
+            forkOwnCheckpoint ? undefined : true,
           );
           const rollback = (restoreFiles: boolean) =>
             orchestrator.dispatch({
@@ -778,7 +785,11 @@ describe("orchestration v2 provider switching", () => {
           const file = (yield* Path.Path).join(cwd, "README.md");
           yield* fs.writeFileString(file, "keep workspace edits");
           const denied = yield* Effect.flip(rollback(true));
-          assert.include(userFacingDispatchErrorMessage(denied), "no file checkpoint");
+          // fork: the failed run's own checkpoint has a file snapshot; only the shared folder stops it.
+          assert.include(
+            userFacingDispatchErrorMessage(denied),
+            forkOwnCheckpoint ? "isolated worktree" : "no file checkpoint",
+          );
           yield* rollback(false);
           yield* orchestrator.streamStoredEvents.pipe(
             Stream.filter(

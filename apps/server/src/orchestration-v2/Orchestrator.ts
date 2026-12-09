@@ -160,6 +160,7 @@ import {
 } from "./ContextHandoffService.ts";
 // fork: transcript edit
 import { forkVisibleTurnItems } from "../fork/transcriptEdit/visibleItems.ts";
+import { forkIsFailedRunHandoffBoundary } from "../fork/rewind/failedRunHandoffBoundary.ts";
 import { notificationTurnItem } from "@t3tools/provider-core/server/notification";
 import {
   cancelledBeforeStart,
@@ -16117,10 +16118,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: `Checkpoint ${command.checkpointId} was not found.`,
         });
       }
-      const intermediateBaseline = isIntermediateCheckpointBaseline(targetCheckpoint);
+      // fork: a failed run's own checkpoint before a handoff acts as the baseline; it can restore files.
+      const forkFailedRunBoundary = forkIsFailedRunHandoffBoundary(
+        targetCheckpoint,
+        providerThread,
+        projection.runs,
+      );
+      const intermediateBaseline =
+        isIntermediateCheckpointBaseline(targetCheckpoint) || forkFailedRunBoundary;
       const targetOrdinal = targetCheckpoint.appRunOrdinal ?? targetCheckpoint.ordinalWithinScope;
       if (intermediateBaseline) {
-        if (command.restoreFiles !== false) {
+        if (command.restoreFiles !== false && !forkFailedRunBoundary) {
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
             commandType: command.type,

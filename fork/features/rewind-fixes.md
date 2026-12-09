@@ -21,6 +21,10 @@ When a rewind target turn has no real Claude cursor (for example, an older faile
 
 `forkRunCapturesCheckpoint` includes `failed` alongside `completed`, `interrupted`, and `cancelled` in both `RunExecutionService` and `CheckpointCaptureService`. Failed runs now capture a checkpoint so the next user message keeps "Edit from here".
 
+- **Handoff boundary:** upstream lets the user edit the first prompt after a failed provider handoff through an intermediate baseline, a runless checkpoint that the next run records when the failed run has none. With Part C the failed run holds its own checkpoint, so no baseline exists. `forkIsFailedRunHandoffBoundary` (`fork/rewind/failedRunHandoffBoundary.ts`) marks that checkpoint as the boundary when the failed run is on another provider thread and the active provider thread starts with the next run.
+- **Effect:** `Orchestrator`, `ProjectionStore.getCheckpointRollbackContext`, and `CheckpointRollbackService` treat the boundary like the upstream baseline: the provider conversation goes back to its start and the inline handoff is sent again. Unlike the baseline, the failed run's checkpoint has a file snapshot, so a file rewind is also allowed.
+- **Shared code:** `findProviderHandoffAtRewindBoundary` in contracts does not require a predecessor without a checkpoint. `deriveAvailableRevertTurnCounts` in `ChatView.logic.ts` accepts the failed run's own checkpoint as well as a `conversationOnly` baseline.
+
 ### Part D: Real rollback failure reason
 
 `forkRollbackFailureClientMessage` maps known `CheckpointRollbackExecutionError` reasons (`rollback-target-invalid`, `active-provider-changed`, `provider-turn-unavailable`, `shared-workspace`, `ProviderAdapterRollbackThreadError`, and other unexpected failure tags) to plain messages while keeping the upstream message for a held Git index lock and raw Git output.
@@ -78,6 +82,13 @@ A recovery to a fresh Claude session keeps the same provider thread row and only
 | `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`                | Part H: same-session fallback, `placeClaudeRollback`, wake clear in `rollbackThread`, resume check in `resumeThread`, orphan error result in `bufferWakeMessage`, resume boundary in the query runner |
 | `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`                | Part H: `withReplacedClaudeSession` on the failed-resume recovery                                                                                                                                     |
 | `apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts` | Part H: the recovery records the replaced session                                                                                                                                                     |
+| `apps/server/src/fork/rewind/failedRunHandoffBoundary.ts`                     | Part C: `forkIsFailedRunHandoffBoundary`                                                                                                                                                              |
+| `apps/server/src/orchestration-v2/Orchestrator.ts`                            | Part C: the boundary acts as the baseline in `dispatchCheckpointRollback`                                                                                                                             |
+| `apps/server/src/orchestration-v2/ProjectionStore.ts`                         | Part C: the rewind handoff lookup accepts the failed run's own checkpoint                                                                                                                             |
+| `apps/server/src/orchestration-v2/CheckpointRollbackService.ts`               | Part C: the boundary acts as the baseline and keeps its file restore                                                                                                                                  |
+| `packages/contracts/src/orchestrationV2.ts`                                   | Part C: `findProviderHandoffAtRewindBoundary` allows a predecessor checkpoint                                                                                                                         |
+| `apps/web/src/components/ChatView.logic.ts`                                   | Part C: `deriveAvailableRevertTurnCounts` accepts the failed run's own checkpoint                                                                                                                     |
+| `apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts` | Part C: the first-prompt edit after a failed handoff uses the failed run's own checkpoint                                                                                                             |
 
 ## Turn off
 
@@ -85,7 +96,7 @@ A recovery to a fresh Claude session keeps the same provider thread row and only
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Part A | Remove `claudeTranscriptCursor` calls in `ClaudeAdapterV2.ts` (or drop once upstream merges PR #41126)                                       |
 | Part B | Remove `forkEarlierCursorFallback: true` from `CheckpointRollbackService.ts`                                                                 |
-| Part C | Restore the three-status check in `RunExecutionService.ts` and `CheckpointCaptureService.ts`                                                 |
+| Part C | Restore the three-status check in `RunExecutionService.ts` and `CheckpointCaptureService.ts`, then remove the Part C handoff boundary hooks  |
 | Part D | Remove `Layer.provide(layerForkRollbackFailureClientMessage)` from `runtimeLayer.ts`                                                         |
 | Part E | Remove `notifyForkRollbackDroppedPrompts` from `chatViewSend.ts` and `forkRollbackDroppedPrompts` from `CheckpointRollbackService.ts`        |
 | Part F | Remove `backfillFailedRunCheckpointsOnStartup` from `server.ts`                                                                              |

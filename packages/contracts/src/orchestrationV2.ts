@@ -1799,8 +1799,8 @@ export function findProviderHandoffAtRewindBoundary(
   handoffs: ReadonlyArray<OrchestrationV2ContextHandoff>,
 ): OrchestrationV2ContextHandoff | undefined {
   if (
+    // fork: a failed run can hold its own checkpoint (rewind fixes Part C), so it is not checked.
     predecessor?.status !== "failed" ||
-    predecessor.checkpointId !== null ||
     predecessor.providerThreadId === null ||
     predecessor.providerThreadId === providerThread.id ||
     providerThread.firstRunOrdinal !== predecessor.ordinal + 1

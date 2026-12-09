@@ -861,6 +861,45 @@ describe("deriveAvailableRevertTurnCounts", () => {
     },
   );
 
+  // fork: rewind fixes Part C
+  it("offers a file edit after a failed source run that holds its own checkpoint", () => {
+    const base = projection({ providerSessionId: ProviderSessionId.make("session") });
+    const [a, b, c] = [base.runs[0]!, base.runs[1]!, base.runs[2]!];
+    const handoffId = ContextHandoffId.make("handoff");
+    const state = {
+      ...base,
+      providerThreads: base.providerThreads.map((pt) => ({ ...pt, firstRunOrdinal: 2 })),
+      runs: [
+        { ...a, status: "failed", checkpointId: "own-a", providerThreadId: otherProviderThreadId },
+        { ...b, status: "completed", contextHandoffId: handoffId },
+        { ...c, status: "completed" },
+      ],
+      checkpoints: base.checkpoints.map((checkpoint) => ({
+        ...checkpoint,
+        id: CheckpointId.make(`own-${checkpoint.appRunOrdinal}`),
+        scopeId: CheckpointScopeId.make("root"),
+      })),
+      contextHandoffs: [
+        {
+          id: handoffId,
+          targetRunId: b.id,
+          toProviderThreadId: providerThreadId,
+          fromProviderThreadIds: [otherProviderThreadId],
+          coveredRunOrdinals: { from: 1, to: 1 },
+          strategy: "full_thread_summary",
+          status: "ready",
+          delivery: { nativeThreadId: "native", status: "inline", itemIds: [] },
+        },
+      ],
+    } as unknown as typeof base;
+    expect(deriveAvailableRevertTurnCounts(state).get(a.id)).toBe(1);
+    const checkpoint = findRevertCheckpoint(state, 1);
+    expect(checkpoint?.id).toBe("own-1");
+    expect(
+      rewindFileRestore({ projection: state, checkpoint, taskFolder: { projectIsWorktree: true } }),
+    ).toBe("files");
+  });
+
   it("offers the thread start and runs whose latest turn is on the active provider thread", () => {
     const available = deriveAvailableRevertTurnCounts(
       projection({ providerSessionId: ProviderSessionId.make("session") }),

@@ -217,9 +217,15 @@ export const layer: Layer.Layer<
         });
       }
 
-      const intermediateBaseline = isIntermediateCheckpointBaseline(checkpoint);
       const rewindHandoff = context.rewindHandoff;
-      if (intermediateBaseline && (restoreFiles || rewindHandoff?.delivery?.status !== "inline")) {
+      // fork: a failed run's own checkpoint at a handoff boundary acts as the baseline and keeps its files.
+      const forkFailedRunBoundary = checkpoint.runId !== null && rewindHandoff !== undefined;
+      const intermediateBaseline =
+        isIntermediateCheckpointBaseline(checkpoint) || forkFailedRunBoundary;
+      if (
+        intermediateBaseline &&
+        ((restoreFiles && !forkFailedRunBoundary) || rewindHandoff?.delivery?.status !== "inline")
+      ) {
         return yield* invalidTarget();
       }
       const targetOrdinal = checkpoint.appRunOrdinal ?? checkpoint.ordinalWithinScope;
