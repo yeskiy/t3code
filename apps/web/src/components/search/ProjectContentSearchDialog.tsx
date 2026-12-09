@@ -146,6 +146,10 @@ function OpenContentSearchDialog(props: {
   }
   const visibleMatches = matches.slice(0, visibleCount);
   const groups = groupMatches(visibleMatches);
+  const matchCounts = new Map<string, number>();
+  for (const { path } of matches) {
+    matchCounts.set(path, (matchCounts.get(path) ?? 0) + 1);
+  }
 
   const observeLoadMoreSentinel = (sentinel: HTMLElement | null) => {
     if (!sentinel) return;
@@ -172,7 +176,7 @@ function OpenContentSearchDialog(props: {
         useRightPanelStore.getState().openFile(target.threadRef, match.path, match.lineNumber),
     });
   };
-  const fileCount = new Set(matches.map((match) => match.path)).size;
+  const fileCount = matchCounts.size;
   const showSearchStatus =
     search.canReadFiles &&
     (search.hasQuery || search.isPending || search.error !== null || search.invalidRegex);
@@ -295,7 +299,7 @@ function OpenContentSearchDialog(props: {
                       </span>
                     ) : null}
                     <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 tabular-nums text-3xs text-muted-foreground">
-                      {group.matches.length}
+                      {matchCounts.get(group.path)}
                     </span>
                   </div>
                   {group.matches.map((match) => (

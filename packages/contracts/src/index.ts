@@ -1,4 +1,5 @@
 export * from "./baseSchemas.ts";
+export * from "./canonicalDigest.ts";
 export * from "./assistantCitations.ts";
 export * from "./composerContext.ts";
 export * from "./composerContextClipboard.ts";
@@ -97,3 +98,5 @@ export * from "./forkDelegationTargets.ts";
 export * from "./forkWorkspaceGuard.ts";
 // fork: transcript edit.
 export * from "./forkTranscriptEdit.ts";
+
+export * from "./readAloud.ts";
