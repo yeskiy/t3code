@@ -33,6 +33,19 @@ describe("resolveInstanceIdleTimeoutMs", () => {
     ).toBe(15 * 60_000);
   });
 
+  it("puts instance config before the runtime value, and the runtime value before the default", () => {
+    const base = {
+      runtimeIdleTimeoutMs: 5_000,
+      supportsNativeResume: true,
+      defaultIdleTimeoutMs: DEFAULT_IDLE_MS,
+      noNativeResumeIdleTimeoutMs: NO_RESUME_IDLE_MS,
+    };
+    expect(resolveInstanceIdleTimeoutMs({ ...base, instanceIdleTimeoutMinutes: 15 })).toBe(
+      15 * 60_000,
+    );
+    expect(resolveInstanceIdleTimeoutMs(base)).toBe(5_000);
+  });
+
   it("uses the native-resume default when no timeout is configured", () => {
     expect(
       resolveInstanceIdleTimeoutMs({

@@ -132,6 +132,7 @@ describe("T3 device instructions", () => {
       interactionMode: "default",
       hasT3Mcp: true,
       hasDeviceTools: false,
+      hasBrowserTools: false,
       forkAgentInstructions: agentText,
     } as const;
     const first = t3AcpPromptWithInstructions({ prompt: "Find callers.", state });
@@ -145,6 +146,7 @@ describe("T3 device instructions", () => {
       interactionMode: "default",
       hasT3Mcp: true,
       hasDeviceTools: false,
+      hasBrowserTools: false,
     } as const;
     assert.include(
       t3AcpPromptWithInstructions({

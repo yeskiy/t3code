@@ -122,6 +122,10 @@ import * as IssueTrackerConnections from "../src/issue/IssueTrackerConnections.t
 import * as Keybindings from "../src/keybindings.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
 import * as McpAppRequests from "../src/mcpApps/McpAppRequests.ts";
+// fork: services that the fork adds to the RPC handlers
+import * as ForkToolCallControl from "../src/fork/ForkToolCallControl.ts";
+import { forkDelegationAgentsLayerEmpty } from "../src/fork/delegationAgents/delegationHooks.ts";
+import { ForkTranscriptEdit } from "../src/fork/transcriptEdit/ForkTranscriptEdit.ts";
 import * as McpSignIn from "../src/mcpApps/McpSignIn.ts";
 import * as OtlpEndpointCheck from "../src/observability/OtlpEndpointCheck.ts";
 import * as CommandOutputHub from "../src/orchestration-v2/CommandOutputHub.ts";
@@ -1341,6 +1345,10 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(OtlpEndpointCheck.OtlpEndpointCheck)({}),
         Layer.mock(PairingGrantStore.PairingGrantStore)({}),
         Layer.mock(PeerLinks.PeerLinks)({}),
+        // fork: services that the fork adds to the RPC handlers
+        Layer.mock(ForkToolCallControl.ForkToolCallControl)({}),
+        forkDelegationAgentsLayerEmpty,
+        Layer.mock(ForkTranscriptEdit)({}),
         Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
         Layer.mock(PeerThreadRelay.PeerThreadRelay)({}),
         Layer.mock(PeerClientPairing.PeerClientPairing)({}),

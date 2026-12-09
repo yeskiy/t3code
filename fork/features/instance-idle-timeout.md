@@ -22,7 +22,8 @@ The optional `idleTimeoutMinutes` field lives on the provider instance envelope 
 1. `ProviderSessionManagerV2` resolves the idle timeout in `idleTimeoutFor(runtime)` with this priority order:
    1. `options.idleTimeoutMs` when tests pass an explicit layer option.
    2. `providerInstances[runtime.instanceId].idleTimeoutMinutes * 60_000` when the instance sets a value.
-   3. The upstream default: 2 minutes when `supportsNativeResume` is true, or 30 minutes otherwise.
+   3. `runtime.idleTimeoutMs` when the adapter sets its own value (Pi sets one to keep its prompt cache warm).
+   4. The upstream default: 2 minutes when `supportsNativeResume` is true, or 30 minutes otherwise.
 2. `ProviderSessionManagerV2` reads the setting live from `ServerSettingsService` on each idle schedule, defer recheck, and idle thread unload.
 3. `ProviderInstanceRegistry` excludes `idleTimeoutMinutes` from `runtimeEqual`, so changing the value in Settings does not close or restart live provider instances.
 4. Forced closes through `ProviderSessionManager.detach` (such as settling a thread) stay unchanged.

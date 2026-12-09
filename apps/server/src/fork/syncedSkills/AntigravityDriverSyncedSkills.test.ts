@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
 
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
@@ -90,6 +91,7 @@ it.effect(
       );
       const installLayer = Layer.mock(AntigravityInstallation.AntigravityInstallation)({
         managedDirectory: tempDir,
+        supported: true,
         state: Effect.succeed({
           driver: ProviderDriverKind.make("antigravity"),
           operationId: null,
@@ -104,6 +106,8 @@ it.effect(
         resolve: () => Effect.die("unused"),
         acquire: () => Effect.die("unused"),
         compatibility: () => Effect.undefined,
+        latestVersion: Effect.succeed(null),
+        latestVersionChanges: Stream.empty,
       });
 
       yield* Effect.gen(function* () {

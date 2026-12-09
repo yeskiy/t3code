@@ -13,6 +13,7 @@ export function readInstanceIdleTimeoutMinutes(
 export function resolveInstanceIdleTimeoutMs(input: {
   readonly optionsIdleTimeoutMs?: number | undefined;
   readonly instanceIdleTimeoutMinutes?: number | undefined;
+  readonly runtimeIdleTimeoutMs?: number | undefined;
   readonly supportsNativeResume: boolean;
   readonly defaultIdleTimeoutMs: number;
   readonly noNativeResumeIdleTimeoutMs: number;
@@ -24,6 +25,7 @@ export function resolveInstanceIdleTimeoutMs(input: {
   const resolved =
     input.optionsIdleTimeoutMs ??
     configuredMs ??
+    input.runtimeIdleTimeoutMs ??
     (input.supportsNativeResume ? input.defaultIdleTimeoutMs : input.noNativeResumeIdleTimeoutMs);
   return Math.max(1, resolved);
 }

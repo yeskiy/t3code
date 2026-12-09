@@ -36,6 +36,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
+import { forkDelegationAgentsLayerEmpty } from "../fork/delegationAgents/delegationHooks.ts"; // fork: agent definitions
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
@@ -2002,6 +2003,7 @@ it.effect.each([
         Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
         Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
         Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
+        Layer.provide(forkDelegationAgentsLayerEmpty), // fork: agent definitions
         Layer.provide(NodeCrypto.layer),
         Layer.provideMerge(layerLive),
       );

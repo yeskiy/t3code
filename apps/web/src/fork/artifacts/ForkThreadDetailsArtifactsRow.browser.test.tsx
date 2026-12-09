@@ -210,7 +210,7 @@ describe("Artifacts in Show in thread details", () => {
     using _fixture = setup();
     await using screen = await render(<ThreadDetailsItemsRow />);
 
-    const trigger = screen.getByRole("button", { name: "Thread details: 11 of 15 on" });
+    const trigger = screen.getByRole("button", { name: "Thread details: 12 of 16 on" });
     await expect.element(trigger).toBeVisible();
     await expect
       .element(screen.getByRole("button", { name: "Reset thread details to default" }))
@@ -226,7 +226,7 @@ describe("Artifacts in Show in thread details", () => {
 
     expect(getClientSettings().threadDetailsItems).toEqual({ artifacts: false });
     await expect
-      .element(screen.getByRole("button", { name: "Thread details: 10 of 15 on" }))
+      .element(screen.getByRole("button", { name: "Thread details: 11 of 16 on" }))
       .toBeVisible();
 
     await userEvent.keyboard("{Escape}");
@@ -237,7 +237,7 @@ describe("Artifacts in Show in thread details", () => {
 
     expect(getClientSettings().threadDetailsItems).toEqual({});
     await expect
-      .element(screen.getByRole("button", { name: "Thread details: 11 of 15 on" }))
+      .element(screen.getByRole("button", { name: "Thread details: 12 of 16 on" }))
       .toBeVisible();
   });
 
@@ -246,7 +246,7 @@ describe("Artifacts in Show in thread details", () => {
     setLocalStorageItem(FORK_ARTIFACTS_ENABLED_KEY, false, ForkArtifactsEnabled);
     await using screen = await render(<ThreadDetailsItemsRow />);
 
-    const trigger = screen.getByRole("button", { name: "Thread details: 10 of 14 on" });
+    const trigger = screen.getByRole("button", { name: "Thread details: 11 of 15 on" });
     await expect.element(trigger).toBeVisible();
     await expect
       .element(screen.getByRole("button", { name: "Reset thread details to default" }))
@@ -273,7 +273,7 @@ describe("Artifacts in Show in thread details", () => {
     const artifactsRow = page.getByRole("button", { name: /Artifacts\s*1/ });
     await expect.element(artifactsRow).toBeVisible();
 
-    await userEvent.click(page.getByRole("button", { name: "Thread details: 11 of 15 on" }));
+    await userEvent.click(page.getByRole("button", { name: "Thread details: 12 of 16 on" }));
     await userEvent.click(page.getByRole("menuitemcheckbox", { name: "Artifacts" }));
 
     await expect.element(artifactsRow).not.toBeInTheDocument();
