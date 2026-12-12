@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- fork test from before the upstream mock ban. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -434,7 +435,7 @@ const makeLayer = (dirs: Dirs, fake: Fake) =>
       Layer.mergeAll(
         sinkLayer,
         ThreadCommandExecutor.layer,
-        IdAllocator.layer,
+        IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
         Layer.mock(ProviderSessionManagerV2)({
           isLive: () => Effect.sync(() => fake.live),
           releaseUnlessBusy: (input) =>

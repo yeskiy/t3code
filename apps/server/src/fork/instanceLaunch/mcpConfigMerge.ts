@@ -11,7 +11,7 @@ const encodePrettyJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknow
 
 export class ForkMcpConfigError extends Schema.TaggedError<ForkMcpConfigError>()(
   "ForkMcpConfigError",
-  { path: Schema.String, reason: Schema.String },
+  { path: Schema.String, reason: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {
   override get message(): string {
     return `MCP config file ${this.path} ${this.reason}.`;
@@ -58,13 +58,15 @@ export const writeMergedMcpConfig = Effect.fn("fork.writeMergedMcpConfig")(funct
     const filePath = path.resolve(input.homeDirectory, expandHomePath(file, input.homeDirectory));
     return fileSystem.readFileString(filePath).pipe(
       Effect.mapError(
-        () => new ForkMcpConfigError({ path: filePath, reason: "is missing or cannot be read" }),
+        (cause) =>
+          new ForkMcpConfigError({ path: filePath, reason: "is missing or cannot be read", cause }),
       ),
       Effect.flatMap((text) =>
         decodeJsonUnknown(text).pipe(
           Effect.map((json) => ({ path: filePath, json })),
           Effect.mapError(
-            () => new ForkMcpConfigError({ path: filePath, reason: "is not valid JSON" }),
+            (cause) =>
+              new ForkMcpConfigError({ path: filePath, reason: "is not valid JSON", cause }),
           ),
         ),
       ),
@@ -73,7 +75,8 @@ export const writeMergedMcpConfig = Effect.fn("fork.writeMergedMcpConfig")(funct
   const servers = yield* mergeMcpServers(documents);
   const encoded = yield* encodePrettyJson({ mcpServers: servers }).pipe(
     Effect.mapError(
-      () => new ForkMcpConfigError({ path: input.outputPath, reason: "cannot be written" }),
+      (cause) =>
+        new ForkMcpConfigError({ path: input.outputPath, reason: "cannot be written", cause }),
     ),
   );
   const contents = `${encoded}\n`;
@@ -84,7 +87,8 @@ export const writeMergedMcpConfig = Effect.fn("fork.writeMergedMcpConfig")(funct
     yield* fileSystem.makeDirectory(path.dirname(input.outputPath), { recursive: true }).pipe(
       Effect.andThen(writeFileStringAtomically({ filePath: input.outputPath, contents })),
       Effect.mapError(
-        () => new ForkMcpConfigError({ path: input.outputPath, reason: "cannot be written" }),
+        (cause) =>
+          new ForkMcpConfigError({ path: input.outputPath, reason: "cannot be written", cause }),
       ),
     );
   }

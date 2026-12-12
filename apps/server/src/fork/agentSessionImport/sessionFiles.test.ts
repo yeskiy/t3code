@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - FileSystem cannot create a directory junction.
+/* oxlint-disable effecttsgo/node-builtin-import -- FileSystem cannot create a directory junction. */
 import * as NodeFS from "node:fs";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

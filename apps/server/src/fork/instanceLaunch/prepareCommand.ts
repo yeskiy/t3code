@@ -17,6 +17,7 @@ export class ForkPrepareCommandError extends Schema.TaggedError<ForkPrepareComma
     reason: Schema.Literals(["exit", "timeout", "spawn"]),
     exitCode: Schema.optional(Schema.Number),
     outputTail: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
@@ -66,7 +67,9 @@ export const runPrepareCommand = Effect.fn("fork.runPrepareCommand")(function* (
       return { exitCode: Number(yield* child.exitCode), output };
     }),
   ).pipe(
-    Effect.mapError(() => new ForkPrepareCommandError({ reason: "spawn", outputTail: "" })),
+    Effect.mapError(
+      (cause) => new ForkPrepareCommandError({ reason: "spawn", outputTail: "", cause }),
+    ),
     Effect.timeoutOption(input.timeout ?? FORK_PREPARE_TIMEOUT),
   );
   yield* Effect.logInfo("fork prepare command finished", {

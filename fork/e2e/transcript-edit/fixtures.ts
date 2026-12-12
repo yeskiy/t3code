@@ -1,3 +1,4 @@
+/* oxlint-disable effecttsgo/global-date, effecttsgo/node-builtin-import -- plain Node e2e script outside Effect. */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

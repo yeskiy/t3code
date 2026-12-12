@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- fork test from before the upstream mock ban. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -264,7 +265,11 @@ const makeHarness = Effect.fn(function* (options: { readonly workOnlyInOther?: b
 const provided = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.scoped,
-    Effect.provide(Layer.mergeAll(persistence, NodeServices.layer, SecureRandom.layerWebCrypto)),
+    Effect.provide(
+      persistence.pipe(
+        Layer.provideMerge(Layer.merge(NodeServices.layer, SecureRandom.layerWebCrypto)),
+      ),
+    ),
   );
 
 describe("ForkAgentSessionImport", () => {

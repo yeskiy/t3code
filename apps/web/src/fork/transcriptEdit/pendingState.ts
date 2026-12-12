@@ -91,9 +91,9 @@ export const forkTranscriptInsertTargetAtom = (
   return atom;
 };
 
-registerThreadOverlay((activeThreadKey) =>
+registerThreadOverlay((shown) =>
   insertTargets.forEach((atom, threadKey) => {
-    if (threadKey !== activeThreadKey && appAtomRegistry.get(atom) !== null) {
+    if (!shown(threadKey) && appAtomRegistry.get(atom) !== null) {
       appAtomRegistry.set(atom, null);
     }
   }),

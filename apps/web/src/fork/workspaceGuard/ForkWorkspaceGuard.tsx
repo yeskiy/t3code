@@ -51,9 +51,9 @@ const guardDialogAtom = Atom.make<DialogEntry | null>(null).pipe(
   Atom.withLabel("fork:workspace-guard-dialog"),
 );
 
-registerThreadOverlay((threadKey) => {
+registerThreadOverlay((shown) => {
   const entry = appAtomRegistry.get(guardDialogAtom);
-  if (entry !== null && entry.threadKey !== threadKey) appAtomRegistry.set(guardDialogAtom, null);
+  if (entry !== null && !shown(entry.threadKey)) appAtomRegistry.set(guardDialogAtom, null);
 });
 
 const closeDialog = () => appAtomRegistry.set(guardDialogAtom, null);

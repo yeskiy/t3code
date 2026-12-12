@@ -71,9 +71,9 @@ const backupsDialogAtom = Atom.make<BackupsDialogState | null>(null).pipe(
   Atom.withLabel("fork:transcript-edit:backups-dialog"),
 );
 
-registerThreadOverlay((threadKey) => {
+registerThreadOverlay((shown) => {
   const current = appAtomRegistry.get(backupsDialogAtom);
-  if (current !== null && current.threadKey !== threadKey) {
+  if (current !== null && !shown(current.threadKey)) {
     appAtomRegistry.set(backupsDialogAtom, null);
   }
 });

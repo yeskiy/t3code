@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ESNext", "esnext.disposable", "DOM"],
+    "paths": { "playwright": ["../../apps/web/node_modules/playwright/index.d.ts"] }
+  },
+  "include": ["**/*.ts"]
+}

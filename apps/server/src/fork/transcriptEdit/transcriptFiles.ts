@@ -302,6 +302,7 @@ export const readBackup = Effect.fn("fork.transcriptEdit.readBackup")(function* 
   const fs = yield* FileSystem.FileSystem;
   const filePath = yield* resolveBackupPath(input);
   return yield* fs.readFileString(filePath).pipe(
+    Effect.tapError((cause) => Effect.logWarning("fork transcript backup read failed", { cause })),
     Effect.mapError(
       () =>
         new ForkTranscriptEditError({

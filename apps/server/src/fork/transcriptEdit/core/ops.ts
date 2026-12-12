@@ -27,7 +27,7 @@ export type ApplyResult =
   | { ok: true; transcript: Transcript }
   | { ok: false; index: number; error: string };
 
-// @effect-diagnostics-next-line extendsNativeError:off -- Pure synchronous core error caught by tryApply outside Effect.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- Pure synchronous core error caught by tryApply outside Effect.
 export class OpError extends Error {}
 
 const fail = (message: string): never => {

@@ -25,9 +25,9 @@ const stopBackgroundConfirmAtom = Atom.make<{ readonly threadKey: string } | nul
   Atom.withLabel("fork:stop-background-confirm"),
 );
 
-registerThreadOverlay((threadKey) => {
+registerThreadOverlay((shown) => {
   const entry = appAtomRegistry.get(stopBackgroundConfirmAtom);
-  if (entry !== null && entry.threadKey !== threadKey) {
+  if (entry !== null && !shown(entry.threadKey)) {
     appAtomRegistry.set(stopBackgroundConfirmAtom, null);
   }
 });

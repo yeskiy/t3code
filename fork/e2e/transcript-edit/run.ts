@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable effecttsgo/global-date, effecttsgo/global-fetch, effecttsgo/global-timers, effecttsgo/node-builtin-import -- plain Node e2e script outside Effect. */
 // Usage: node fork/e2e/transcript-edit/run.ts [--headed] [--dir <folder>] [--port-offset <n>]
 // Starts the dev stack on a fresh home under the e2e folder, imports two fixture Claude
 // sessions, and drives the transcript editing checklist in Chromium. Nothing calls a model.

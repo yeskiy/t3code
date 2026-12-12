@@ -1,3 +1,4 @@
+/* oxlint-disable effecttsgo/global-date, effecttsgo/global-timers, effecttsgo/node-builtin-import -- plain Node e2e script outside Effect. */
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -89,7 +90,7 @@ export const startApp = async (input: {
 }): Promise<App> => {
   const logFile = NodePath.join(input.dirs.root, "dev.log");
   const out = NodeFS.openSync(logFile, "a");
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     CLAUDE_CONFIG_DIR: input.dirs.claude,
     CODEX_HOME: input.dirs.codex,

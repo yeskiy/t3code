@@ -88,7 +88,7 @@ export const make = Effect.fn("fork.ForkDelegationAgents.make")(function* (input
         const file = path.join(input.agentsDir, name);
         return fs.readFileString(file).pipe(
           Effect.mapError(
-            () => new ForkAgentError({ detail: `Agent file ${file} cannot be read.` }),
+            (cause) => new ForkAgentError({ detail: `Agent file ${file} cannot be read.`, cause }),
           ),
           Effect.flatMap((text) => parseAgentFile({ path: file, text })),
         );

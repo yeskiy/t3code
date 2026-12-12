@@ -17,8 +17,10 @@ import * as Schema from "effect/Schema";
 import { useContext } from "react";
 
 import type { MessagesTimelineRow } from "~/components/chat/MessagesTimeline.logic";
+import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import { registerThreadOverlay } from "~/components/chat/threadOverlayRetention";
 import { randomUUID } from "~/lib/utils";
+import { isThreadPoppedOut } from "~/threadPopoutStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   emptyHistory,
@@ -164,10 +166,17 @@ setForkTranscriptSelectModeReader((threadKey) => {
   return atom !== undefined && appAtomRegistry.get(atom).selectMode;
 });
 
-registerThreadOverlay((activeThreadKey) => {
-  activeThread.key = activeThreadKey;
+// The main window's thread is the shown thread that is not in a pop-out window.
+const isMainWindowThread = (threadKey: string) => {
+  const threadRef = parseScopedThreadKey(threadKey);
+  return threadRef === null || !isThreadPoppedOut(threadRef);
+};
+
+registerThreadOverlay((shown) => {
+  activeThread.key =
+    [...trackedSessions.keys()].find((key) => shown(key) && isMainWindowThread(key)) ?? null;
   trackedSessions.forEach((atom, threadKey) => {
-    if (threadKey === activeThreadKey) return;
+    if (shown(threadKey)) return;
     openRowByUnitByThread.delete(threadKey);
     const current = appAtomRegistry.get(atom);
     if (

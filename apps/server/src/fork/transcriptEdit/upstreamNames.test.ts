@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+/* oxlint-disable effecttsgo/node-builtin-import -- the test reads upstream source files synchronously. */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

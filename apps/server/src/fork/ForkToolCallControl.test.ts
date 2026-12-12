@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- fork test from before the upstream mock ban. */
 import { assert, describe, it } from "@effect/vitest";
 import {
   type OrchestrationV2ProviderThread,

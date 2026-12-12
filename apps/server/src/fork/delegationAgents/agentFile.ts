@@ -12,6 +12,7 @@ const NonBlankString = Schema.String.check(
 
 export class ForkAgentError extends Schema.TaggedError<ForkAgentError>()("ForkAgentError", {
   detail: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
     return this.detail;

@@ -35,7 +35,8 @@ export const readSkillText = Effect.fn("fork.readSkillText")(function* (input: {
     .readFileString(found.value)
     .pipe(
       Effect.mapError(
-        () => new ForkAgentError({ detail: `Skill file ${found.value} cannot be read.` }),
+        (cause) =>
+          new ForkAgentError({ detail: `Skill file ${found.value} cannot be read.`, cause }),
       ),
     );
   return text.replace(FRONTMATTER, "").trim();

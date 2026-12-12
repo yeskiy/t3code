@@ -55,10 +55,10 @@ const forkTranscriptSaveBarAtom = (threadKey: string) => {
 };
 
 // A thread switch closes the open overlays. A refusal stays, so the owner sees it on return.
-registerThreadOverlay((activeThreadKey) => {
+registerThreadOverlay((shown) => {
   trackedStates.forEach((atom, threadKey) => {
     const current = appAtomRegistry.get(atom);
-    if (threadKey === activeThreadKey || (current.popover === null && !current.review)) return;
+    if (shown(threadKey) || (current.popover === null && !current.review)) return;
     appAtomRegistry.set(atom, { ...current, popover: null, review: false, discard: false });
   });
 });
