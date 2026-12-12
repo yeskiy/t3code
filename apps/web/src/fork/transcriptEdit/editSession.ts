@@ -142,10 +142,19 @@ export const forkTranscriptEditSessionAtom = (
   return atom;
 };
 
-const activeThread: { key: string | null } = { key: null };
+const activeThread: { shown: (threadKey: string) => boolean } = { shown: () => false };
+
+// The main window's thread is the shown thread that is not in a pop-out window.
+const isMainWindowThread = (threadKey: string) => {
+  const threadRef = parseScopedThreadKey(threadKey);
+  return threadRef === null || !isThreadPoppedOut(threadRef);
+};
 
 setForkTranscriptShortcutReader(() => {
-  const atom = activeThread.key === null ? undefined : trackedSessions.get(activeThread.key);
+  const key = [...trackedSessions.keys()].find(
+    (threadKey) => activeThread.shown(threadKey) && isMainWindowThread(threadKey),
+  );
+  const atom = key === undefined ? undefined : trackedSessions.get(key);
   const session = atom === undefined ? emptyEditSession : appAtomRegistry.get(atom);
   return {
     forkTranscriptPending: session.history.steps.length > 0,
@@ -166,15 +175,8 @@ setForkTranscriptSelectModeReader((threadKey) => {
   return atom !== undefined && appAtomRegistry.get(atom).selectMode;
 });
 
-// The main window's thread is the shown thread that is not in a pop-out window.
-const isMainWindowThread = (threadKey: string) => {
-  const threadRef = parseScopedThreadKey(threadKey);
-  return threadRef === null || !isThreadPoppedOut(threadRef);
-};
-
 registerThreadOverlay((shown) => {
-  activeThread.key =
-    [...trackedSessions.keys()].find((key) => shown(key) && isMainWindowThread(key)) ?? null;
+  activeThread.shown = shown;
   trackedSessions.forEach((atom, threadKey) => {
     if (shown(threadKey)) return;
     openRowByUnitByThread.delete(threadKey);

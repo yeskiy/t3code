@@ -48,7 +48,6 @@ import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as ForkStopScope from "../fork/ForkStopScope.ts"; // fork: turn-scoped Stop
 // fork: agent definitions
 import { ForkDelegationAgents } from "../fork/delegationAgents/ForkDelegationAgents.ts";
-// fork: failed runs capture checkpoints too.
 import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as EventSink from "./EventSink.ts";

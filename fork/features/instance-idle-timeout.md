@@ -36,15 +36,14 @@ When a delegated child has its result and no unawaited background work, `Orchest
 
 ## Hook points
 
-| File                                                                   | Change                                                                                                 |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `packages/contracts/src/providerInstance.ts`                           | Spread `ForkInstanceIdleTimeoutFields` into `ProviderInstanceConfig`.                                  |
-| `packages/contracts/src/index.ts`                                      | Re-export `./forkInstanceIdleTimeout.ts`.                                                              |
-| `apps/server/src/orchestration-v2/ProviderSessionManager.ts`           | Resolve `idleTimeoutFor(runtime)` from `ServerSettingsService` through `resolveInstanceIdleTimeoutMs`. |
-| `apps/server/src/orchestration-v2/Orchestrator.ts`                     | Keep a finished delegate's session while the child has an active run.                                  |
-| `apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts` | Test that a monitor wake run keeps the finished delegate's session.                                    |
-| `apps/server/src/provider/ProviderInstanceRegistry.ts`                 | Exclude `idleTimeoutMinutes` in `withoutPresentation` so edits do not restart live instances.          |
-| `apps/web/src/components/settings/ProviderInstanceCard.tsx`            | Mount `ForkInstanceIdleTimeoutRow` in the Runtime section for every instance.                          |
+| File                                                         | Change                                                                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `packages/contracts/src/providerInstance.ts`                 | Spread `ForkInstanceIdleTimeoutFields` into `ProviderInstanceConfig`.                                  |
+| `packages/contracts/src/index.ts`                            | Re-export `./forkInstanceIdleTimeout.ts`.                                                              |
+| `apps/server/src/orchestration-v2/ProviderSessionManager.ts` | Resolve `idleTimeoutFor(runtime)` from `ServerSettingsService` through `resolveInstanceIdleTimeoutMs`. |
+| `apps/server/src/orchestration-v2/Orchestrator.ts`           | Keep a finished delegate's session while the child has an active run.                                  |
+| `apps/server/src/provider/ProviderInstanceRegistry.ts`       | Exclude `idleTimeoutMinutes` in `withoutPresentation` so edits do not restart live instances.          |
+| `apps/web/src/components/settings/ProviderInstanceCard.tsx`  | Mount `ForkInstanceIdleTimeoutRow` in the Runtime section for every instance.                          |
 
 ## Turn off
 

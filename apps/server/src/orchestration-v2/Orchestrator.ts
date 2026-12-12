@@ -15386,7 +15386,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       if (keepBackgroundWork) return;
       // A new turn may have started since Stop; its work is not this Stop's.
-      if (runs.some((run) => run.id !== stoppedRun.id && isLiveRun(run))) {
+      // fork: a turn-scoped Stop keeps delegated tasks, whose wake can start first; settle only through the stopped run.
+      if (
+        command.scope !== "turn" &&
+        runs.some((run) => run.id !== stoppedRun.id && isLiveRun(run))
+      ) {
         return;
       }
       const { nodes } = yield* loadProjectionForCommand(command, ["nodes"], {
