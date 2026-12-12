@@ -79,6 +79,7 @@ const operationOf = (
   if (method === "GET" && path === "/api/event") return { type: "event.subscribe" };
   if (method === "GET" && path === "/api/model") return { type: "model.list", input: query };
   if (method === "GET" && path === "/api/agent") return { type: "agent.list", input: query };
+  if (method === "GET" && path === "/api/config") return { type: "config.get", input: query };
   if (method === "POST" && path === "/api/session") return { type: "session.create", input: body };
   if (method === "GET" && path === "/api/session/active") return { type: "session.active" };
   if (method === "GET" && path === "/api/command") return { type: "command.list", input: query };
@@ -154,11 +155,47 @@ const operationOf = (
   return { type: `${method} ${path}`, input: { ...query, body } };
 };
 
+/** fork: default_agent of the mocked OpenCode config, global and per project directory. */
+export interface OpenCodeConfigFixture {
+  readonly defaultAgent?: string | undefined;
+  readonly projectDefaultAgents?: Readonly<Record<string, string>> | undefined;
+}
+
+// fork: config reads answer from the fixture, so recorded transcripts need no config entries.
+const configLayers = (query: Readonly<Record<string, unknown>>, config?: OpenCodeConfigFixture) => {
+  const directory = String(
+    Object.entries(query).find(([key]) => key.includes("directory"))?.[1] ?? "",
+  );
+  const project = config?.projectDefaultAgents?.[directory];
+  return [
+    ...(config?.defaultAgent === undefined
+      ? []
+      : [
+          {
+            type: "document",
+            path: "/home/.config/opencode/opencode.json",
+            info: { default_agent: config.defaultAgent },
+          },
+        ]),
+    { type: "directory", path: "/home/.config/opencode" },
+    ...(project === undefined
+      ? []
+      : [
+          {
+            type: "document",
+            path: `${directory}/opencode.json`,
+            info: { default_agent: project },
+          },
+        ]),
+  ];
+};
+
 const replayHttpClient = (
   controller: OpenCodeReplayController,
   replayGate: ProviderReplayGate | undefined,
   onPrompt: ((input: unknown) => void) | undefined,
   beforeResponse: ((path: string) => Effect.Effect<void>) | undefined,
+  config: OpenCodeConfigFixture | undefined,
 ) =>
   HttpClient.make((request, url) =>
     Effect.tryPromise({
@@ -177,6 +214,11 @@ const replayHttpClient = (
           query,
           raw === undefined ? undefined : decodeJson(raw),
         );
+        if (operation.type === "config.get") {
+          return new Response(encodeJson(configLayers(query, config)), {
+            headers: { "content-type": "application/json" },
+          });
+        }
         // HTTP streams and requests use separate connections; deliver prior recorded inbound data before matching requests.
         if (operation.type !== "event.subscribe") await controller.untilInboundDelivered();
         if (operation.type === "session.prompt") onPrompt?.(operation.input);
@@ -232,6 +274,7 @@ export const replayServer = (
     readonly onPrompt?: (input: unknown) => void;
     readonly replayGate?: ProviderReplayGate;
     readonly borrowers?: { current: number };
+    readonly config?: OpenCodeConfigFixture;
   },
 ) =>
   Effect.gen(function* () {
@@ -250,6 +293,7 @@ export const replayServer = (
           options?.replayGate,
           options?.onPrompt,
           options?.beforeResponse,
+          options?.config,
         ),
       ),
     );
@@ -290,14 +334,14 @@ const makeReplayAdapter = (
     readonly onPrompt?: (input: unknown) => void;
     readonly replayGate?: ProviderReplayGate;
     readonly borrowers?: { current: number };
-    readonly defaultAgent?: string;
+    readonly config?: OpenCodeConfigFixture;
   },
 ) =>
   Effect.gen(function* () {
     const server = yield* replayServer(transcript, options);
-    return yield* OpenCode2Adapter.make(ProviderInstanceId.make("opencode"), {
-      defaultAgent: options?.defaultAgent,
-    }).pipe(Effect.provideService(OpenCode2Server.OpenCode2Server, server));
+    return yield* OpenCode2Adapter.make(ProviderInstanceId.make("opencode")).pipe(
+      Effect.provideService(OpenCode2Server.OpenCode2Server, server),
+    );
   });
 
 const layerReplayHost = TestProviderHost.layer().pipe(
@@ -352,7 +396,7 @@ export const openCode2ReplayRuntime = (
     readonly attachmentsDir?: string;
     readonly resolveExtractedTextPath?: (path: string) => Effect.Effect<string | undefined>;
     readonly fileSystem?: FileSystem.FileSystem;
-    readonly defaultAgent?: string;
+    readonly config?: OpenCodeConfigFixture;
   },
 ) =>
   Effect.gen(function* () {

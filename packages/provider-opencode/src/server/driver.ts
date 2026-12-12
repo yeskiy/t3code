@@ -405,10 +405,9 @@ export const OpenCodeDriver: ProviderDriver<
       probe: runtimeProbe,
       resolve: resolveRuntime,
       v1: openCodeV1Adapter,
-      // fork: the adapter reads the instance's default agent.
-      v2: yield* OpenCode2AdapterV2.make(instanceId, {
-        defaultAgent: effectiveConfig.defaultAgent,
-      }).pipe(Effect.provideService(OpenCode2Server.OpenCode2Server, openCode2Server)),
+      v2: yield* OpenCode2AdapterV2.make(instanceId).pipe(
+        Effect.provideService(OpenCode2Server.OpenCode2Server, openCode2Server),
+      ),
     });
     const catalogWatch = yield* makeOpenCode2CatalogWatch(processEnv);
     // An external server may not have the host's cwd; without a location it uses its own default.

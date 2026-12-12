@@ -5,6 +5,7 @@ import * as NodeURL from "node:url";
 import {
   AbsolutePath,
   Agent,
+  type Config,
   Form,
   Location,
   Model,
@@ -827,12 +828,14 @@ const sameModel = (left: ModelRef, right: ModelRef | undefined) =>
   left.id === right?.id &&
   (left.variant ?? "default") === (right?.variant ?? "default");
 
-// fork: normal turns use the instance's default agent when one is set.
-const agentFor = (input: ProviderAdapter.ProviderAdapterV2TurnInput, defaultAgent?: string) =>
-  input.runtimePolicy.interactionMode === "plan" ? "plan" : (defaultAgent ?? "build");
+// fork: OpenCode lists config layers from global to project, so the last default_agent wins.
+const configuredAgent = (layers: ReadonlyArray<Config.Entry>) =>
+  layers
+    .flatMap((layer) => (layer.type === "document" ? (layer.info.default_agent ?? []) : []))
+    .at(-1);
 
 const missingAgentNotice = (agent: string) =>
-  `OpenCode has no agent named "${agent}". This turn uses the build agent. Check the Default agent setting of this OpenCode instance.`;
+  `OpenCode has no primary agent named "${agent}". This turn uses the build agent. Check default_agent in the OpenCode config (opencode.json).`;
 
 const commandOf = (text: string) => {
   const match = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(text.trim());
@@ -882,12 +885,7 @@ const stepTokenUsage = (step: Tokens, maxTokens: number | undefined, updatedAt: 
   updatedAt: DateTime.formatIso(updatedAt),
 });
 
-export const make = Effect.fn("OpenCode2Adapter.make")(function* (
-  instanceId: ProviderInstanceId,
-  // fork: instance settings the adapter reads.
-  options: { readonly defaultAgent?: string | undefined } = {},
-) {
-  const defaultAgent = options.defaultAgent || undefined;
+export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: ProviderInstanceId) {
   const server = yield* OpenCode2Server.OpenCode2Server;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const host = yield* ProviderHost.ProviderHost;
@@ -4292,8 +4290,11 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
 
     yield* readModels(session.cwd);
 
-    const agentRules = new Map<string, ReadonlyMap<string, ReadonlyArray<Rule>>>();
-    // fork: the agent list is read apart from path rules, so the default agent check can use it.
+    // fork: the agent list keeps each agent's path rules and primary flag for the default agent check.
+    const agentRules = new Map<
+      string,
+      ReadonlyMap<string, { readonly paths: ReadonlyArray<Rule>; readonly primary: boolean }>
+    >();
     const agentsIn = Effect.fnUntraced(function* (directory: string) {
       const cached = agentRules.get(directory);
       if (cached !== undefined) return cached;
@@ -4313,11 +4314,36 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
         Effect.option,
       );
       if (listed._tag === "None") return undefined;
-      const known: ReadonlyMap<string, ReadonlyArray<Rule>> = new Map(
-        listed.value.data.map((agent) => [agent.id, agentPaths(agent.permissions)]),
+      const known = new Map(
+        listed.value.data.map((agent) => [
+          agent.id as string,
+          {
+            paths: agentPaths(agent.permissions),
+            primary: !agent.hidden && (agent.mode === "primary" || agent.mode === "all"),
+          },
+        ]),
       );
       agentRules.set(directory, known);
       return known;
+    });
+    // fork: OpenCode's own default_agent for a directory, which a project opencode.json can change.
+    const defaultAgents = new Map<string, string | undefined>();
+    const defaultAgentIn = Effect.fnUntraced(function* (directory: string) {
+      if (defaultAgents.has(directory)) return defaultAgents.get(directory);
+      const read = yield* client.config.get({ location: { directory } }).pipe(
+        Effect.timeout("5 seconds"),
+        Effect.tapCause((cause) =>
+          Effect.logWarning(
+            "Could not read the OpenCode config; normal turns use build.",
+            cause,
+          ).pipe(Effect.annotateLogs({ errorTag: causeErrorTag(cause) })),
+        ),
+        Effect.option,
+      );
+      if (read._tag === "None") return undefined;
+      const agent = configuredAgent(read.value);
+      defaultAgents.set(directory, agent);
+      return agent;
     });
     const pathsFor = Effect.fnUntraced(function* (
       directory: string,
@@ -4327,7 +4353,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
       if (known === undefined) return [];
       const paths = new Map<string, Rule>();
       for (const agent of agents) {
-        for (const entry of known.get(agent) ?? []) {
+        // fork: path rules sit beside the primary flag.
+        for (const entry of known.get(agent)?.paths ?? []) {
           paths.set(`${entry.action}\u0000${entry.resource}`, entry);
         }
       }
@@ -4394,18 +4421,23 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
             })
             .pipe(Effect.andThen(Effect.sync(() => void (state.agent = agent))));
 
-    // fork: returns the default agent that OpenCode does not have, after a switch to build.
+    // fork: returns OpenCode's default agent when it is not a primary agent, after a switch to build.
     const switchToTurnAgent = Effect.fnUntraced(function* (
       state: ThreadState,
       turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
     ) {
-      const wanted = agentFor(turnInput, defaultAgent);
-      if (wanted !== defaultAgent) {
+      const wanted =
+        turnInput.runtimePolicy.interactionMode === "plan"
+          ? "plan"
+          : ((yield* defaultAgentIn(state.directory)) ?? "build");
+      if (wanted === "plan" || wanted === "build") {
         yield* switchTo(state, wanted);
         return undefined;
       }
       // An agent list that did not load leaves the decision to OpenCode's reply.
-      const listed = (yield* agentsIn(state.directory))?.has(wanted) !== false;
+      const listed = yield* agentsIn(state.directory).pipe(
+        Effect.map((known) => known === undefined || known.get(wanted)?.primary === true),
+      );
       const accepted =
         listed &&
         (yield* switchTo(state, wanted).pipe(
@@ -4413,9 +4445,9 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
           Effect.catchTags({ InvalidRequestError: () => Effect.succeed(false) }),
         ));
       if (accepted) return undefined;
-      yield* Effect.logWarning("OpenCode has no agent with this name. The turn uses build.").pipe(
-        Effect.annotateLogs({ agent: wanted }),
-      );
+      yield* Effect.logWarning(
+        "OpenCode has no primary agent with this name. The turn uses build.",
+      ).pipe(Effect.annotateLogs({ agent: wanted }));
       yield* switchTo(state, "build");
       return wanted;
     });
@@ -5368,7 +5400,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
           const policy = threadInput.runtimePolicy;
           const permissions = yield* rulesFor(
             // fork: the default agent's own path allows go into the first rules.
-            { directory, agent: defaultAgent ?? "build", grants: [] },
+            { directory, agent: (yield* defaultAgentIn(directory)) ?? "build", grants: [] },
             policy,
             threadInput.threadId,
           );

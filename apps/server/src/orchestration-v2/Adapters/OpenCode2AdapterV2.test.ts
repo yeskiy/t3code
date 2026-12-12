@@ -53,7 +53,10 @@ import {
   t3McpServerName,
 } from "@t3tools/provider-opencode/testing";
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
-import { openCode2ReplayRuntime } from "./OpenCode2AdapterV2.testkit.ts";
+import {
+  openCode2ReplayRuntime,
+  type OpenCodeConfigFixture,
+} from "./OpenCode2AdapterV2.testkit.ts";
 import {
   makeProviderReplayGate,
   type ProviderReplayGate,
@@ -374,7 +377,7 @@ const resumed = (
     readonly resolveExtractedTextPath?: (path: string) => Effect.Effect<string | undefined>;
     readonly fileSystem?: FileSystem.FileSystem;
     readonly onPrompt?: (input: unknown) => void;
-    readonly defaultAgent?: string;
+    readonly config?: OpenCodeConfigFixture;
     readonly nativeAgent?: string;
   },
 ) =>
@@ -416,7 +419,7 @@ const resumed = (
         ...(options?.borrowers === undefined ? {} : { borrowers: options.borrowers }),
         ...(options?.fileSystem === undefined ? {} : { fileSystem: options.fileSystem }),
         ...(options?.onPrompt === undefined ? {} : { onPrompt: options.onPrompt }),
-        ...(options?.defaultAgent === undefined ? {} : { defaultAgent: options.defaultAgent }),
+        ...(options?.config === undefined ? {} : { config: options.config }),
         ...(options?.external === undefined ? {} : { external: options.external }),
         ...(options?.processExit === undefined ? {} : { processExit: options.processExit }),
         ...(options?.beforeResponse === undefined
@@ -553,7 +556,19 @@ it.layer(Layer.merge(McpProviderSessions.layer, NodeCrypto.layer))("OpenCode2 ad
     event("session.execution.succeeded", { sessionID: SESSION }),
   ];
 
-  it.effect("switches a normal turn to the instance's default agent", () =>
+  const planInput = (thread: OrchestrationV2ProviderThread) => {
+    const input = turnInput(thread);
+    return {
+      ...input,
+      runtimePolicy: { ...input.runtimePolicy, interactionMode: "plan" as const },
+    };
+  };
+  const statusOf = (seen: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) => {
+    const terminal = seen.findLast((event) => event.type === "turn.terminal");
+    return terminal?.type === "turn.terminal" ? terminal.status : undefined;
+  };
+
+  it.effect("switches a normal turn to OpenCode's default agent", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed(
         [
@@ -563,16 +578,15 @@ it.layer(Layer.merge(McpProviderSessions.layer, NodeCrypto.layer))("OpenCode2 ad
           reply("session.switchAgent", null),
           ...succeededPrompt,
         ],
-        { defaultAgent: "strix" },
+        { config: { defaultAgent: "strix" } },
       );
       const seen = yield* runTurn(runtime, turnInput(thread));
-      const terminal = seen.findLast((event) => event.type === "turn.terminal");
-      assert.equal(terminal?.type === "turn.terminal" ? terminal.status : undefined, "completed");
+      assert.equal(statusOf(seen), "completed");
       assert.deepEqual(noticesOf(seen), []);
     }),
   );
 
-  it.effect("keeps the plan agent for a plan turn when a default agent is set", () =>
+  it.effect("uses plan for a plan turn and returns to OpenCode's default agent after it", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed(
         [
@@ -583,19 +597,23 @@ it.layer(Layer.merge(McpProviderSessions.layer, NodeCrypto.layer))("OpenCode2 ad
           out("session.update", { sessionID: SESSION, permissions: "<any>" }),
           reply("session.update", null),
           ...succeededPrompt,
+          out("session.switchAgent", { sessionID: SESSION, agent: "strix" }),
+          reply("session.switchAgent", null),
+          out("session.update", { sessionID: SESSION, permissions: "<any>" }),
+          reply("session.update", null),
+          ...succeededPrompt,
         ],
-        { defaultAgent: "strix" },
+        { config: { defaultAgent: "strix" } },
       );
-      const input = turnInput(thread);
-      const seen = yield* runTurn(runtime, {
-        ...input,
-        runtimePolicy: { ...input.runtimePolicy, interactionMode: "plan" as const },
-      });
-      assert.deepEqual(noticesOf(seen), []);
+      const planned = yield* runTurn(runtime, planInput(thread));
+      assert.equal(statusOf(planned), "completed");
+      const next = yield* runTurn(runtime, turnInput(thread));
+      assert.equal(statusOf(next), "completed");
+      assert.deepEqual([...noticesOf(planned), ...noticesOf(next)], []);
     }),
   );
 
-  it.effect("uses the build agent when no default agent is set", () =>
+  it.effect("uses the build agent when OpenCode reports no default agent", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed(
         [
@@ -603,10 +621,35 @@ it.layer(Layer.merge(McpProviderSessions.layer, NodeCrypto.layer))("OpenCode2 ad
           reply("session.switchAgent", null),
           ...succeededPrompt,
         ],
-        { defaultAgent: "", nativeAgent: "strix" },
+        { nativeAgent: "strix" },
       );
       const seen = yield* runTurn(runtime, turnInput(thread));
       assert.deepEqual(noticesOf(seen), []);
+    }),
+  );
+
+  it.effect("falls back to build with a warning when the default is not a primary agent", () =>
+    Effect.gen(function* () {
+      const { runtime, thread } = yield* resumed(
+        [
+          out("agent.list", "<any>"),
+          reply("agent.list", {
+            ...withStrix,
+            data: [...agentList.data, { ...strixAgent, mode: "subagent" }],
+          }),
+          out("session.switchAgent", { sessionID: SESSION, agent: "build" }),
+          reply("session.switchAgent", null),
+          ...succeededPrompt,
+        ],
+        { config: { defaultAgent: "strix" }, nativeAgent: "plan" },
+      );
+      const seen = yield* runTurn(runtime, turnInput(thread));
+      const notices = noticesOf(seen);
+      assert.equal(notices.length, 1);
+      assert.equal(notices[0]?.level, "warning");
+      assert.include(notices[0]?.message, '"strix"');
+      assert.include(notices[0]?.message, "opencode.json");
+      assert.equal(statusOf(seen), "completed");
     }),
   );
 
@@ -620,15 +663,11 @@ it.layer(Layer.merge(McpProviderSessions.layer, NodeCrypto.layer))("OpenCode2 ad
           reply("session.switchAgent", null),
           ...succeededPrompt,
         ],
-        { defaultAgent: "strix", nativeAgent: "plan" },
+        { config: { defaultAgent: "strix" }, nativeAgent: "plan" },
       );
       const seen = yield* runTurn(runtime, turnInput(thread));
-      const notices = noticesOf(seen);
-      assert.equal(notices.length, 1);
-      assert.equal(notices[0]?.level, "warning");
-      assert.include(notices[0]?.message, '"strix"');
-      const terminal = seen.findLast((event) => event.type === "turn.terminal");
-      assert.equal(terminal?.type === "turn.terminal" ? terminal.status : undefined, "completed");
+      assert.equal(noticesOf(seen).length, 1);
+      assert.equal(statusOf(seen), "completed");
     }),
   );
 
@@ -645,14 +684,38 @@ it.layer(Layer.merge(McpProviderSessions.layer, NodeCrypto.layer))("OpenCode2 ad
           }),
           ...succeededPrompt,
         ],
-        { defaultAgent: "strix" },
+        { config: { defaultAgent: "strix" } },
       );
       const seen = yield* runTurn(runtime, turnInput(thread));
       assert.equal(noticesOf(seen).length, 1);
-      const terminal = seen.findLast((event) => event.type === "turn.terminal");
-      assert.equal(terminal?.type === "turn.terminal" ? terminal.status : undefined, "completed");
+      assert.equal(statusOf(seen), "completed");
     }),
   );
+
+  it.effect("uses the default agent of the project's own OpenCode config", () =>
+    Effect.gen(function* () {
+      const reviewer = { ...strixAgent, id: "reviewer", name: "Reviewer" };
+      const { runtime, thread } = yield* resumed(
+        [
+          out("agent.list", "<any>"),
+          reply("agent.list", { ...withStrix, data: [...withStrix.data, reviewer] }),
+          out("session.switchAgent", { sessionID: SESSION, agent: "reviewer" }),
+          reply("session.switchAgent", null),
+          ...succeededPrompt,
+        ],
+        {
+          config: {
+            defaultAgent: "strix",
+            projectDefaultAgents: { "/work/other": "strix", [WORK]: "reviewer" },
+          },
+        },
+      );
+      const seen = yield* runTurn(runtime, turnInput(thread));
+      assert.equal(statusOf(seen), "completed");
+      assert.deepEqual(noticesOf(seen), []);
+    }),
+  );
+
   it.effect("switches the session's model and variant before a turn that changed them", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed([
