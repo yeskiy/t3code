@@ -20,8 +20,8 @@ Verified against Claude Code 2.1.331 (`claude.exe`):
 
 Both `AntigravitySettings` and `CodexSettings` add `claudeSyncedSkillsInstance` (decoded with default `"claudeAgent"`; empty string `""` turns sharing off; `clearWhenEmpty: "persist"`).
 
-- **Antigravity**: On every session start (`prepareAntigravityProfile`), T3 recomputes the configured Claude instance's synced skill bucket and writes `profileDirectory/config/skills.json` using Antigravity's documented `inherits` (pointing to `~/.gemini/config/skills.json` when present) plus `entries: [{ path: "<bucket>" }]`. Existing symlinks to `~/.gemini/config/skills.json` are unlinked before writing so user files are never modified. A `.t3-fork-synced-skills.json` marker tracks ownership so disabling restores upstream's symlink or copy cleanly. `discoverAntigravitySkills` also scans the bucket after user/project roots so the `/` picker includes synced skills while user skills still win on collision.
-- **Codex**: On session initialization (`CodexAdapterV2`) and skill probe (`CodexProvider`), T3 recomputes the bucket and calls `skills/extraRoots/set` when non-empty, ignoring failures on older Codex binaries that do not implement the method.
+- **Antigravity**: On every session start (`prepareAntigravityProfile`), T3 recomputes the configured Claude instance's synced skill bucket and writes `profileDirectory/config/skills.json` using Antigravity's documented `inherits` (pointing to `~/.gemini/config/skills.json` when present) plus `entries: [{ path: "<bucket>" }]`. Existing symlinks to `~/.gemini/config/skills.json` are unlinked before writing so user files are never modified. A `.t3-fork-synced-skills.json` marker tracks ownership so disabling restores upstream's symlink or copy cleanly. `discoverAntigravitySkills` also scans the bucket after user/project roots so the `/` picker includes synced skills while user skills still win on collision. Upstream also reads the profile `config/skills.json` with its `inherits` and `entries`. However, T3 writes that file only at session start, so the scan keeps the picker correct before the first session and after the bucket changes.
+- **Codex**: On session initialization (`CodexAdapter`) and skill probe (`CodexProvider`), T3 recomputes the bucket and calls `skills/extraRoots/set` when non-empty, ignoring failures on older Codex binaries that do not implement the method.
 
 ## Agent registry helper
 
@@ -51,4 +51,4 @@ Both `AntigravitySettings` and `CodexSettings` add `claudeSyncedSkillsInstance` 
 - `apps/server/src/provider/Drivers/CodexDriver.ts`
 - `apps/server/src/provider/CodexProvider.ts`
 - `apps/server/src/provider/ProviderInstanceRegistry.test.ts`
-- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts`
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`

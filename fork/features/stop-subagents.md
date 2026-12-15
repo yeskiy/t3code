@@ -2,7 +2,7 @@
 
 ## Problem
 
-Pressing Stop in a Claude thread ended the current turn and killed every running subagent, background command, delegated task, and pull request watch on that thread. In `ClaudeAdapterV2.ts`, `interruptTurn` called `query.interrupt()` and then `query.close()`, which terminated the Claude Code process and every task inside it. The orchestrator also ended pull request watches, disposed delegated task wakes, and emitted `delegated-tasks.stop`.
+Pressing Stop in a Claude thread ended the current turn and killed every running subagent, background command, delegated task, and pull request watch on that thread. In `ClaudeAdapter.ts`, `interruptTurn` called `query.interrupt()` and then `query.close()`, which terminated the Claude Code process and every task inside it. The orchestrator also ended pull request watches, disposed delegated task wakes, and emitted `delegated-tasks.stop`.
 
 ## Upstream status
 
@@ -19,7 +19,7 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
   - `OrchestrationV2TurnCapabilities` gains optional `interruptKeepsBackgroundWork`.
   - `thread.stop` and `run.interrupt` accept optional `scope: "turn" | "all"`. Omitted means `"all"`, so older clients, mobile, `task_cancel`, Force stop, and the Waiting strip Stop keep full-stop behavior.
   - `thread.background-work.settle` and `provider-turn.interrupt` carry optional `scope: "turn"`.
-  - `ProviderAdapterV2InterruptInput` gains `keepBackgroundWork?: boolean`.
+  - `ProviderAdapterInterruptInput` gains `keepBackgroundWork?: boolean`.
   - `turn.terminal` (non-failed) gains `backgroundWorkContinues?: boolean`.
 - **Web and client runtime (`apps/web/src/components/ChatView.tsx`, `apps/web/src/components/chat/ComposerPrimaryActions.tsx`, `apps/web/src/components/chat/useThreadLifecycle.tsx`, `apps/web/src/fork/stopScope/`, `packages/client-runtime/src/operations/commands.ts`):**
   - When a turn is running, the composer Stop button and `thread.stop` shortcut send `scope: "turn"` directly with no confirmation dialog.
@@ -33,9 +33,10 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
   - When a provider declares `interruptKeepsBackgroundWork: true`, `ProviderTurnControlService` sends `keepBackgroundWork: true` instead of `requestRuntimeRestart: true`.
   - When the provider emits `turn.terminal` with `status: "interrupted"` and `backgroundWorkContinues: true`, `RunExecutionService` skips cascading run-owned subagents to `interrupted`, keeps ingesting late updates until the work finishes, and prevents a newer run from inheriting those items.
   - `thread.background-work.settle` checks `hasPendingBackgroundWorkForThread(providerThread, { includeSubagents: true })` so both background commands and live subagents stay open, while dead sessions or timed-out fallback closes still settle leftover items.
-- **Claude adapter (`apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`):**
+- **Claude adapter (`apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`):**
   - Declares `interruptKeepsBackgroundWork: true` and passes `perTaskStopAffordance: true` in `makeClaudeQueryOptions` so Claude Code's `initialize` state spares running background agents and workflows on turn interrupts.
   - On `keepBackgroundWork: true`: backgrounds running root foreground subagents via `query.backgroundTasks(toolUseId)` (skipping tasks already in `backgroundedSubagentTaskIds`), then sends `{ subtype: "interrupt", spare_background_tasks: true }` without `query.close()` (falling back to `query.interrupt()` when the SDK query runtime has no `request` method).
+  - The fork owns `backgroundForegroundSubagents`, `backgroundMovesByToolUseId`, and `BACKGROUND_MOVE_TIMEOUT_MS` (5 s). Upstream steers use `scheduleSteerBackgroundMoves` instead.
   - Waits up to 10 seconds for `currentTurn.ended`. If Claude ends the turn, the CLI process stays alive, `backgroundWorkContinues: true` is emitted, and `settledTurnByNativeThread` stays set so surviving work reports normally and individual subagents can still be stopped via `stopSubagent`.
   - If Claude does not end the turn within 10 seconds, the adapter clears the turn-scoped marker and falls back to `query.close()`. If `close()` also times out, it fails with `ProviderAdapterInterruptTimeoutError` so the UI offers **Force stop**.
   - If the CLI exits before settlement or a full Stop arrives mid-wait, the turn-scoped marker is cleared so no dead background work is reported as continuing.

@@ -11,7 +11,7 @@ const UPSTREAM_NAMES: ReadonlyArray<{
   readonly names: ReadonlyArray<string>;
 }> = [
   {
-    file: "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    file: "apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts",
     names: [
       ":thinking:",
       "nativeConversationHeadRef",
@@ -23,7 +23,7 @@ const UPSTREAM_NAMES: ReadonlyArray<{
   },
   {
     file: "apps/server/src/orchestration-v2/TurnItemPositionStore.ts",
-    names: ["1_000_000"],
+    names: ["* 1000000", "999999"],
   },
   {
     file: "apps/server/src/orchestration-v2/CheckpointRollbackService.ts",

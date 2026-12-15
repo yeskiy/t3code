@@ -23575,5 +23575,8 @@
         "stopped": "Se dejó de buscar herramientas de T3"
       }
     ]
-  ]
+  ],
+  "c533095530a185b9": "Artifacts are available once a thread starts.",
+  "1edaa622df0b3f36": "Available once a thread starts.",
+  "bbb056dfb2f5537f": "Artifacts"
 }

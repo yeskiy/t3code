@@ -6940,7 +6940,8 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
   );
 
   it.effect(
-    "uses task_started as an incremental roster fallback, detects sleep timers, and clears internal work on empty snapshot",
+    // fork: an owed wake keeps the session alive after an empty snapshot
+    "uses task_started as an incremental roster fallback, detects sleep timers, and retains owed wakes on empty snapshot",
     () =>
       Effect.gen(function* () {
         const h = yield* makeClaudeHarness();
@@ -7070,7 +7071,8 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           h.publishedRoster().map((t) => t.taskId),
           WAKE_TASK_ID,
         );
-        assert.isFalse(yield* h.hasPendingBackgroundWork);
+        // fork: keep Claude session alive while an owed wake turn is pending
+        assert.isTrue(yield* h.hasPendingBackgroundWork);
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -8246,7 +8248,8 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         }
         yield* h.claude.emitAndWait(wakeNotification);
         if (emptyLevel === "after") yield* h.claude.emitAndWait(F.bgTasksChanged([]));
-        assert.isFalse(yield* h.hasPendingBackgroundWork);
+        // fork: keep Claude session alive while an owed wake turn is pending
+        assert.isTrue(yield* h.hasPendingBackgroundWork);
 
         yield* h.claude.emitAndWait(wakeTurnInit);
         yield* h.startWakeTurn("Background task completed.", {
@@ -9423,9 +9426,10 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
             modelSelection,
           });
         const refused = yield* switchTurn(2).pipe(Effect.flip);
-        assert.equal(
+        // fork: the message names the reason and the running subagent
+        assert.match(
           makeProviderFailure({ cause: refused, class: "provider_error" }).message,
-          new ClaudeAdapter.ClaudeBackgroundWorkBlocksQueryReplacementError().message,
+          /^Claude must restart because the model or its settings changed. These background tasks would end: .+ \(agent\)\./u,
         );
         assert.equal(h.claude.processCount(), 1);
 
