@@ -6,51 +6,29 @@ import { render } from "../../../test/render";
 import { ForkInstanceIdleTimeoutRow } from "./ForkInstanceIdleTimeoutRow";
 
 describe("ForkInstanceIdleTimeoutRow", () => {
-  it("commits valid minutes, rejects out-of-range values, and clears on empty input", async () => {
+  it("shows the 60 minute default, commits typed and stepped minutes, and resets", async () => {
     const onCommit = vi.fn();
+    const props = { idPrefix: "provider-instance-claudeAgent", onCommit };
 
-    await using screen = await render(
-      <ForkInstanceIdleTimeoutRow
-        idPrefix="provider-instance-claudeAgent"
-        value={undefined}
-        onCommit={onCommit}
-      />,
-      { router: false },
-    );
+    await using screen = await render(<ForkInstanceIdleTimeoutRow {...props} value={undefined} />, {
+      router: false,
+    });
 
-    const input = screen.getByLabelText("Keep idle process (minutes)");
+    const input = screen.getByLabelText("Keep idle process, in minutes");
     await expect.element(input).toHaveValue("");
-    await expect
-      .element(
-        screen.getByText(
-          "How long T3 keeps the provider process after a turn. Empty uses the default: 2 minutes for providers that can resume, 30 for others. A longer time keeps MCP servers, such as a browser, alive, and uses more memory.",
-        ),
-      )
-      .toBeVisible();
+    await expect.element(screen.getByText("Default: 60 minutes")).toBeVisible();
 
-    await userEvent.fill(input, "0");
-    await userEvent.tab();
-    expect(onCommit).not.toHaveBeenCalled();
-    await expect
-      .element(screen.getByText("Enter a whole number from 1 to 1440. The value was not saved."))
-      .toBeVisible();
+    await userEvent.fill(input, "90");
+    await userEvent.keyboard("{Enter}");
+    expect(onCommit).toHaveBeenLastCalledWith(90);
 
-    await userEvent.clear(input);
-    await userEvent.fill(input, "30");
-    await userEvent.tab();
-    expect(onCommit).toHaveBeenLastCalledWith(30);
+    await screen.rerender(<ForkInstanceIdleTimeoutRow {...props} value={90} />);
+    await expect.element(input).toHaveValue("90");
+    await userEvent.click(screen.getByLabelText("Increase idle time"));
+    expect(onCommit).toHaveBeenLastCalledWith(95);
 
-    await screen.rerender(
-      <ForkInstanceIdleTimeoutRow
-        idPrefix="provider-instance-claudeAgent"
-        value={30}
-        onCommit={onCommit}
-      />,
-    );
-    await expect.element(input).toHaveValue("30");
-
-    await userEvent.clear(input);
-    await userEvent.tab();
+    await screen.rerender(<ForkInstanceIdleTimeoutRow {...props} value={95} />);
+    await userEvent.click(screen.getByLabelText("Use the default idle time"));
     expect(onCommit).toHaveBeenLastCalledWith(undefined);
   });
 });

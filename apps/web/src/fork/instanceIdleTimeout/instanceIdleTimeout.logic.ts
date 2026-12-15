@@ -1,25 +1,20 @@
-import { ForkInstanceIdleTimeoutMinutes, type ProviderInstanceConfig } from "@t3tools/contracts";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import {
+  FORK_INSTANCE_IDLE_TIMEOUT_MAX_MINUTES,
+  FORK_INSTANCE_IDLE_TIMEOUT_MIN_MINUTES,
+  type ForkInstanceIdleTimeoutMinutes,
+  type ProviderInstanceConfig,
+} from "@t3tools/contracts";
 
-const DIGITS_ONLY_PATTERN = /^\d+$/;
-const decodeMinutes = Schema.decodeUnknownOption(ForkInstanceIdleTimeoutMinutes);
-
-export type ForkInstanceIdleTimeoutParseResult =
-  | { readonly kind: "empty" }
-  | { readonly kind: "valid"; readonly minutes: ForkInstanceIdleTimeoutMinutes }
-  | { readonly kind: "invalid" };
-
-export function parseForkInstanceIdleTimeoutInput(raw: string): ForkInstanceIdleTimeoutParseResult {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) return { kind: "empty" };
-  if (!DIGITS_ONLY_PATTERN.test(trimmed)) return { kind: "invalid" };
-  const parsed = decodeMinutes(Number(trimmed));
-  return Option.isSome(parsed) ? { kind: "valid", minutes: parsed.value } : { kind: "invalid" };
-}
-
-export function formatForkInstanceIdleTimeoutMinutes(value: number | undefined): string {
-  return value === undefined ? "" : String(value);
+/** A committed field value as whole minutes in range, or undefined for an empty field. */
+export function normalizeForkInstanceIdleTimeoutMinutes(
+  value: number | null,
+): ForkInstanceIdleTimeoutMinutes | undefined {
+  return value === null || !Number.isFinite(value)
+    ? undefined
+    : Math.min(
+        FORK_INSTANCE_IDLE_TIMEOUT_MAX_MINUTES,
+        Math.max(FORK_INSTANCE_IDLE_TIMEOUT_MIN_MINUTES, Math.round(value)),
+      );
 }
 
 export function withForkInstanceIdleTimeoutMinutes(

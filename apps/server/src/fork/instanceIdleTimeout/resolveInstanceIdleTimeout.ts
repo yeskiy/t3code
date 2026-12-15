@@ -1,13 +1,21 @@
-import type { ProviderInstanceId, ServerSettings } from "@t3tools/contracts";
+import {
+  FORK_INSTANCE_IDLE_TIMEOUT_DEFAULT_MINUTES,
+  type ProviderInstanceId,
+  type ServerSettings,
+} from "@t3tools/contracts";
 
 const MILLIS_PER_MINUTE = 60_000;
 
+/** The instance value, or the fork default of 60 minutes when the instance has none. */
 export function readInstanceIdleTimeoutMinutes(
   settings: Pick<ServerSettings, "providerInstances">,
   instanceId: ProviderInstanceId,
-): number | undefined {
-  if (!Object.hasOwn(settings.providerInstances, instanceId)) return undefined;
-  return settings.providerInstances[instanceId]?.idleTimeoutMinutes;
+): number {
+  return (
+    (Object.hasOwn(settings.providerInstances, instanceId)
+      ? settings.providerInstances[instanceId]?.idleTimeoutMinutes
+      : undefined) ?? FORK_INSTANCE_IDLE_TIMEOUT_DEFAULT_MINUTES
+  );
 }
 
 export function resolveInstanceIdleTimeoutMs(input: {

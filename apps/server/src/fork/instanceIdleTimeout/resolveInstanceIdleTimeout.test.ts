@@ -79,14 +79,14 @@ describe("resolveInstanceIdleTimeoutMs", () => {
 });
 
 describe("readInstanceIdleTimeoutMinutes", () => {
-  it("returns the configured minutes for a matching instance id", () => {
+  it("returns the configured minutes, or the 60 minute default when the instance has none", () => {
     const claudeId = ProviderInstanceId.make("claudeAgent");
     const codexId = ProviderInstanceId.make("codex");
     const settings = {
       providerInstances: {
         [claudeId]: {
           driver: ProviderDriverKind.make("claudeAgent"),
-          idleTimeoutMinutes: 60,
+          idleTimeoutMinutes: 15,
         },
         [codexId]: {
           driver: ProviderDriverKind.make("codex"),
@@ -94,13 +94,9 @@ describe("readInstanceIdleTimeoutMinutes", () => {
       },
     };
 
-    expect(readInstanceIdleTimeoutMinutes(settings, claudeId)).toBe(60);
-    expect(readInstanceIdleTimeoutMinutes(settings, codexId)).toBeUndefined();
-    expect(
-      readInstanceIdleTimeoutMinutes(settings, ProviderInstanceId.make("missing")),
-    ).toBeUndefined();
-    expect(
-      readInstanceIdleTimeoutMinutes(settings, ProviderInstanceId.make("toString")),
-    ).toBeUndefined();
+    expect(readInstanceIdleTimeoutMinutes(settings, claudeId)).toBe(15);
+    expect(readInstanceIdleTimeoutMinutes(settings, codexId)).toBe(60);
+    expect(readInstanceIdleTimeoutMinutes(settings, ProviderInstanceId.make("missing"))).toBe(60);
+    expect(readInstanceIdleTimeoutMinutes(settings, ProviderInstanceId.make("toString"))).toBe(60);
   });
 });

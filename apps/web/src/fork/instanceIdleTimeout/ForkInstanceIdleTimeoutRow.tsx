@@ -1,23 +1,24 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { ForkInstanceIdleTimeoutMinutes } from "@t3tools/contracts";
+import {
+  FORK_INSTANCE_IDLE_TIMEOUT_DEFAULT_MINUTES,
+  FORK_INSTANCE_IDLE_TIMEOUT_MAX_MINUTES,
+  FORK_INSTANCE_IDLE_TIMEOUT_MIN_MINUTES,
+  type ForkInstanceIdleTimeoutMinutes,
+} from "@t3tools/contracts";
 import { useState } from "react";
 
-import { SettingsRow } from "~/components/settings/settingsLayout";
-import { DraftInput } from "~/components/ui/draft-input";
+import { commitNumberFieldOnEnter } from "~/components/settings/commitNumberFieldOnEnter";
+import { SettingResetButton, SettingsRow } from "~/components/settings/settingsLayout";
 import {
-  formatForkInstanceIdleTimeoutMinutes,
-  parseForkInstanceIdleTimeoutInput,
-} from "./instanceIdleTimeout.logic";
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from "~/components/ui/number-field";
+import { normalizeForkInstanceIdleTimeoutMinutes } from "./instanceIdleTimeout.logic";
 
-const FIELD_TITLE = "Keep idle process (minutes)";
-const FIELD_DESCRIPTION =
-  "How long T3 keeps the provider process after a turn. Empty uses the default: 2 minutes for providers that can resume, 30 for others. A longer time keeps MCP servers, such as a browser, alive, and uses more memory.";
-const INVALID_VALUE_MESSAGE = "Enter a whole number from 1 to 1440. The value was not saved.";
-
-interface RejectedDraft {
-  readonly syncedValue: number | undefined;
-  readonly text: string;
-}
+const DEFAULT_LABEL = `Default: ${FORK_INSTANCE_IDLE_TIMEOUT_DEFAULT_MINUTES} minutes`;
 
 export function ForkInstanceIdleTimeoutRow({
   idPrefix,
@@ -28,41 +29,52 @@ export function ForkInstanceIdleTimeoutRow({
   readonly value: number | undefined;
   readonly onCommit: (next: ForkInstanceIdleTimeoutMinutes | undefined) => void;
 }) {
-  const [rejected, setRejected] = useState<RejectedDraft | null>(null);
+  const [field, setField] = useState({ saved: value, draft: value ?? null });
+  if (field.saved !== value) setField({ saved: value, draft: value ?? null });
   const inputId = `${idPrefix}-idleTimeoutMinutes`;
-  const descriptionId = `${inputId}-description`;
-  const activeRejectedText =
-    rejected !== null && rejected.syncedValue === value ? rejected.text : null;
 
   return (
     <SettingsRow
-      title={<label htmlFor={inputId}>{FIELD_TITLE}</label>}
-      description={<span id={descriptionId}>{FIELD_DESCRIPTION}</span>}
-      control={
-        <div className="flex w-full min-w-0 flex-col gap-1 @min-[32rem]/settings-row:w-56">
-          <DraftInput
-            id={inputId}
-            aria-describedby={descriptionId}
-            size="sm"
-            className="w-full max-w-full"
-            inputMode="numeric"
-            value={activeRejectedText ?? formatForkInstanceIdleTimeoutMinutes(value)}
-            placeholder="Default"
-            onCommit={(next) => {
-              const parsed = parseForkInstanceIdleTimeoutInput(next);
-              if (parsed.kind === "invalid") {
-                setRejected({ syncedValue: value, text: next });
-                return;
-              }
-              setRejected(null);
-              onCommit(parsed.kind === "empty" ? undefined : parsed.minutes);
-            }}
-            aria-invalid={activeRejectedText !== null || undefined}
-            spellCheck={false}
+      title={<label htmlFor={inputId}>Keep idle process</label>}
+      description="How long T3 keeps the provider process after a turn ends. A longer time keeps MCP servers, such as a browser, open and uses more memory"
+      status={value === undefined ? DEFAULT_LABEL : null}
+      resetAction={
+        value !== undefined ? (
+          <SettingResetButton
+            ariaLabel="Use the default idle time"
+            tooltip={DEFAULT_LABEL}
+            onClick={() => onCommit(undefined)}
           />
-          {activeRejectedText !== null ? (
-            <p className="text-2xs text-destructive">{INVALID_VALUE_MESSAGE}</p>
-          ) : null}
+        ) : null
+      }
+      control={
+        <div className="flex items-center gap-2">
+          <NumberField
+            id={inputId}
+            value={field.draft}
+            min={FORK_INSTANCE_IDLE_TIMEOUT_MIN_MINUTES}
+            max={FORK_INSTANCE_IDLE_TIMEOUT_MAX_MINUTES}
+            step={5}
+            size="sm"
+            className="w-32"
+            onValueChange={(draft) => setField((current) => ({ ...current, draft }))}
+            onValueCommitted={(next) => {
+              const minutes = normalizeForkInstanceIdleTimeoutMinutes(next);
+              setField((current) => ({ ...current, draft: minutes ?? null }));
+              if (minutes !== value) onCommit(minutes);
+            }}
+          >
+            <NumberFieldGroup>
+              <NumberFieldDecrement aria-label="Decrease idle time" />
+              <NumberFieldInput
+                aria-label="Keep idle process, in minutes"
+                placeholder={String(FORK_INSTANCE_IDLE_TIMEOUT_DEFAULT_MINUTES)}
+                onKeyDown={commitNumberFieldOnEnter}
+              />
+              <NumberFieldIncrement aria-label="Increase idle time" />
+            </NumberFieldGroup>
+          </NumberField>
+          <span className="text-xs text-muted-foreground">minutes</span>
         </div>
       }
     />

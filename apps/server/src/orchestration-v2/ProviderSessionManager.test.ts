@@ -2320,7 +2320,7 @@ it.effect.each([
         assert.deepEqual((yield* Ref.get(state)).unloadedNativeThreadIds, ["native-thread"]);
 
         yield* manager.detach({ providerSessionId, threadId: secondThreadId });
-        yield* TestClock.adjust("2 minutes");
+        yield* TestClock.adjust("60 minutes"); // fork: 60 minute idle default with server settings
         assert.equal((yield* Ref.get(state)).closeCount, 1);
       });
 
@@ -2542,7 +2542,7 @@ it.effect(
 
 // fork: per-instance idle process timeout
 it.effect(
-  "ProviderSessionManagerV2 keeps default 2 minute and 30 minute idle timeouts when idleTimeoutMinutes is absent",
+  "ProviderSessionManagerV2 uses the 60 minute default for every instance when idleTimeoutMinutes is absent",
   () =>
     Effect.gen(function* () {
       const nativeState = yield* Ref.make(emptyState);
@@ -2565,10 +2565,10 @@ it.effect(
         });
         yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
 
-        yield* TestClock.adjust("119 seconds");
+        yield* TestClock.adjust("59 minutes");
         assert.isTrue(yield* manager.isLive(providerSessionId));
 
-        yield* TestClock.adjust("1 second");
+        yield* TestClock.adjust("1 minute");
         assert.isFalse(yield* manager.isLive(providerSessionId));
       }).pipe(
         Effect.provide(
@@ -2604,7 +2604,7 @@ it.effect(
         });
         yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
 
-        yield* TestClock.adjust("29 minutes");
+        yield* TestClock.adjust("59 minutes");
         assert.isTrue(yield* manager.isLive(providerSessionId));
 
         yield* TestClock.adjust("1 minute");
