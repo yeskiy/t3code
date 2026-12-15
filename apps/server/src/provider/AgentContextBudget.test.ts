@@ -106,7 +106,6 @@ import * as ProviderRegistry from "./ProviderRegistry.ts";
 import budget from "./agentContextBudget.json" with { type: "json" };
 // fork: agent definitions
 import { forkDelegationAgentsLayerEmpty } from "../fork/delegationAgents/delegationHooks.ts";
-import { ForkAgentSessionImport } from "../fork/agentSessionImport/ForkAgentSessionImport.ts"; // fork: agent session import tools
 
 const layerOfflineHttpClient = Layer.succeed(
   HttpClient.HttpClient,
@@ -182,8 +181,6 @@ const layerRoot = Layer.mergeAll(
   Layer.succeed(WorkflowForge.WorkflowForge, WorkflowForge.unavailable),
   // fork: agent definitions
   forkDelegationAgentsLayerEmpty,
-  // fork: agent session import tools; listing tools never calls the service.
-  Layer.succeed(ForkAgentSessionImport, {} as ForkAgentSessionImport["Service"]),
 );
 
 const layerBase = Layer.mergeAll(

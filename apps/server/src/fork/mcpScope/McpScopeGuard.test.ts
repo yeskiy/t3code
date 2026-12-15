@@ -72,7 +72,6 @@ import { VcsStatusBroadcaster } from "../../vcs/VcsStatusBroadcaster.ts";
 import { Workflows } from "../../workflows/Workflows.ts";
 import { TaskFolders } from "../../workspace/TaskFolders.ts";
 import { applyForkMcpSessionCapabilities } from "./McpScopeGuard.ts";
-import { ForkAgentSessionImport } from "../agentSessionImport/ForkAgentSessionImport.ts"; // fork: agent session import tools
 import * as McpSignIn from "../../mcpApps/McpSignIn.ts";
 import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 
@@ -129,7 +128,6 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
   // fork: agent definitions
   forkDelegationAgentsLayerEmpty,
-  Layer.mock(ForkAgentSessionImport)({}), // fork: agent session import tools
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 const layerRegisteredTools = Layer.mergeAll(

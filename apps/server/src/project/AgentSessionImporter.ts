@@ -39,7 +39,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import type { ForkPickedTranscript } from "../fork/agentSessionImport/pickedTranscripts.ts"; // fork: picked sessions
+import type { ForkPickedTranscript } from "../fork/sessionImport/pickedTranscripts.ts"; // fork: picked sessions
 import { forkCheckWorkspaceGuard } from "../fork/workspaceGuard/workspaceGuard.ts"; // fork: instance workspace guard
 import * as AgentSessionScanner from "./AgentSessionScanner.ts";
 import * as ProjectService from "./ProjectService.ts";

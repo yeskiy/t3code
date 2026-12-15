@@ -53,7 +53,6 @@ Add the `workspaceGuard` key to the existing instance entries. Keep their other 
 | `create_threads`                                                                                                  | `mcp/OrchestratorMcpService.ts` (`createThreads`)        | `invalid_request` with the refusal text. No thread                                                      |
 | Thread launch: `t3_thread_launch`, scheduled tasks, the app launch RPC                                            | `orchestration-v2/ThreadLaunchService.ts` (`launch`)     | `ThreadLaunchError` with the refusal as cause. The MCP tool and the RPC keep its text                   |
 | History import (import window)                                                                                    | `project/AgentSessionImporter.ts`                        | The session is skipped and counted in `skippedCount`. No `import:` thread is created or updated         |
-| `t3_session_import`                                                                                               | `fork/agentSessionImport/ForkAgentSessionImport.ts`      | The session result is `skipped` with the refusal text                                                   |
 
 A refusal names the instance, the workspace, and the rule. A soft-rule refusal also tells how to add the exception.
 

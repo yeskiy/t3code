@@ -50,7 +50,7 @@ import { sourceControlDefinitions } from "../sourceControl/sourceControlDefiniti
 import {
   type ForkPickedTranscript,
   forkPickedCandidates,
-} from "../fork/agentSessionImport/pickedTranscripts.ts";
+} from "../fork/sessionImport/pickedTranscripts.ts";
 import { parseGitfileTarget } from "./worktreeContainer.ts";
 import {
   createTranscriptJsonReader,

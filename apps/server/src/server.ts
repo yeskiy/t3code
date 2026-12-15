@@ -281,7 +281,6 @@ import { manageTailscaleServe } from "@t3tools/tailscale";
 import * as ServerActivation from "./serverActivation.ts";
 // fork: one-time backfill of conversation-only checkpoints for failed runs.
 import { backfillFailedRunCheckpointsOnStartup } from "./fork/rewind/failedRunCheckpointBackfill.ts";
-import * as ForkAgentSessionImport from "./fork/agentSessionImport/ForkAgentSessionImport.ts"; // fork: agent session import tools
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
 const HTTP_ROUTER_CONFIG = {
@@ -1025,7 +1024,6 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
   ),
   McpHttpServer.layer.pipe(
-    Layer.provide(ForkAgentSessionImport.layer), // fork: agent session import tools
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
