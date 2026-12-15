@@ -76,6 +76,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import { applyForkMcpSessionCapabilities } from "../fork/mcpScope/McpScopeGuard.ts"; // fork: per-provider MCP tool scope
 // fork: per-instance idle process timeout
+import { FORK_INSTANCE_IDLE_TIMEOUT_DEFAULT_MINUTES } from "@t3tools/contracts";
 import {
   readInstanceIdleTimeoutMinutes,
   resolveInstanceIdleTimeoutMs,
@@ -738,7 +739,7 @@ export const layerWithOptions = (
         }
         return serverSettings.value.getSettings.pipe(
           Effect.map((settings) => readInstanceIdleTimeoutMinutes(settings, runtime.instanceId)),
-          Effect.orElseSucceed(() => undefined),
+          Effect.orElseSucceed(() => FORK_INSTANCE_IDLE_TIMEOUT_DEFAULT_MINUTES),
           Effect.map((instanceIdleTimeoutMinutes) =>
             resolveInstanceIdleTimeoutMs({
               instanceIdleTimeoutMinutes,

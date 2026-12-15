@@ -6,46 +6,57 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  formatForkDelegationTargets,
-  parseForkDelegationTargetsInput,
+  forkDelegationTargetRows,
+  forkDelegationTargetsForMode,
+  forkDelegationTargetsMode,
+  toggleForkDelegationTarget,
   withForkAllowedDelegationTargets,
 } from "./delegationTargets.logic";
 
-describe("parseForkDelegationTargetsInput", () => {
-  it("returns empty for blank input", () => {
-    expect(parseForkDelegationTargetsInput("")).toEqual({ kind: "empty" });
-    expect(parseForkDelegationTargetsInput("   ")).toEqual({ kind: "empty" });
-  });
+const claudeWork = ProviderInstanceId.make("claudeWork");
+const codex = ProviderInstanceId.make("codex");
+const gone = ProviderInstanceId.make("gone");
+const options = [
+  {
+    instanceId: claudeWork,
+    displayName: "Claude Work",
+    driver: ProviderDriverKind.make("claudeAgent"),
+  },
+  { instanceId: codex, displayName: "Codex", driver: ProviderDriverKind.make("codex") },
+];
 
-  it("parses and deduplicates valid comma-separated instance ids", () => {
-    expect(parseForkDelegationTargetsInput("claudeWork")).toEqual({
-      kind: "valid",
-      targets: [ProviderInstanceId.make("claudeWork")],
-    });
-    expect(parseForkDelegationTargetsInput(" claudeWork , codex , claudeWork ")).toEqual({
-      kind: "valid",
-      targets: [ProviderInstanceId.make("claudeWork"), ProviderInstanceId.make("codex")],
-    });
+describe("forkDelegationTargetsMode", () => {
+  it("maps unset, empty, and non-empty lists to the three modes", () => {
+    expect(forkDelegationTargetsMode(undefined)).toBe("any");
+    expect(forkDelegationTargetsMode([])).toBe("none");
+    expect(forkDelegationTargetsMode([codex])).toBe("selected");
   });
-
-  it.each([",", "claudeWork,", ",claudeWork", "claudeWork,,codex", "bad id", "123abc", "a!b"])(
-    "rejects invalid input %p",
-    (raw) => {
-      expect(parseForkDelegationTargetsInput(raw)).toEqual({ kind: "invalid" });
-    },
-  );
 });
 
-describe("formatForkDelegationTargets", () => {
-  it("formats undefined and empty arrays as empty string and joins ids with commas", () => {
-    expect(formatForkDelegationTargets(undefined)).toBe("");
-    expect(formatForkDelegationTargets([])).toBe("");
-    expect(
-      formatForkDelegationTargets([
-        ProviderInstanceId.make("claudeWork"),
-        ProviderInstanceId.make("codex"),
-      ]),
-    ).toBe("claudeWork, codex");
+describe("forkDelegationTargetsForMode", () => {
+  it("stores unset for any, an empty list for none, and every instance for selected", () => {
+    expect(forkDelegationTargetsForMode("any", options)).toBeUndefined();
+    expect(forkDelegationTargetsForMode("none", options)).toEqual([]);
+    expect(forkDelegationTargetsForMode("selected", options)).toEqual([claudeWork, codex]);
+  });
+});
+
+describe("toggleForkDelegationTarget", () => {
+  it("appends once and removes by id", () => {
+    expect(toggleForkDelegationTarget([codex], claudeWork, true)).toEqual([codex, claudeWork]);
+    expect(toggleForkDelegationTarget([codex], codex, true)).toEqual([codex]);
+    expect(toggleForkDelegationTarget([codex, gone], gone, false)).toEqual([codex]);
+  });
+});
+
+describe("forkDelegationTargetRows", () => {
+  it("marks checked instances and lists stored ids that no longer exist", () => {
+    const { rows, missing } = forkDelegationTargetRows([codex, gone], options);
+    expect(rows.map((row) => [row.instanceId, row.checked])).toEqual([
+      [claudeWork, false],
+      [codex, true],
+    ]);
+    expect(missing).toEqual([gone]);
   });
 });
 

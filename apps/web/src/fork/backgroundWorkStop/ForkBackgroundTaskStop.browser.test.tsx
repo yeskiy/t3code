@@ -13,7 +13,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 const mocks = vi.hoisted(() => ({
   stop: vi.fn(async (_route: unknown, _label: string) => true),
@@ -125,10 +125,23 @@ describe("Background work Stop per item", () => {
       .element(dialog.getByRole("button", { name: "Stop Watching pull request #7" }))
       .not.toBeInTheDocument();
 
+    // The Stop shows only while its row has the pointer, as the upstream subagent Stop does.
+    const hoverRowOf = (button: typeof command) =>
+      userEvent.hover(button.element().closest(".group\\/fork-task") as HTMLElement);
+    const opacityOf = (button: typeof command) =>
+      getComputedStyle(button.element().closest('[data-slot="fork-task-stop"]') as HTMLElement)
+        .opacity;
+    expect(opacityOf(command)).toBe("0");
+    await hoverRowOf(command);
+    await expect.poll(() => opacityOf(command)).toBe("1");
     await command.click();
     await expect.element(command).toBeDisabled();
-    await dialog.getByRole("button", { name: "Stop Research the bug" }).click();
-    await dialog.getByRole("button", { name: "Stop Fix the tests" }).click();
+    const research = dialog.getByRole("button", { name: "Stop Research the bug" });
+    await hoverRowOf(research);
+    await research.click();
+    const delegated = dialog.getByRole("button", { name: "Stop Fix the tests" });
+    await hoverRowOf(delegated);
+    await delegated.click();
     expect(mocks.stop.mock.calls.map(([route]) => route)).toEqual([
       { kind: "roster", threadId, taskId: "b7k2" },
       { kind: "subagent", threadId, subagentId: NodeId.make("node-research") },

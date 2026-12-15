@@ -93,8 +93,11 @@ import {
 import { ForkInstanceIdleTimeoutRow } from "../../fork/instanceIdleTimeout/ForkInstanceIdleTimeoutRow";
 import { withForkInstanceIdleTimeoutMinutes } from "../../fork/instanceIdleTimeout/instanceIdleTimeout.logic";
 // fork: per-instance allowed delegation targets
-import { ForkDelegationTargetsRow } from "../../fork/delegationTargets/ForkDelegationTargetsRow";
+import { ForkDelegationTargetsField } from "../../fork/delegationTargets/ForkDelegationTargetsRow";
 import { withForkAllowedDelegationTargets } from "../../fork/delegationTargets/delegationTargets.logic";
+// fork: per-instance workspace guard
+import { ForkWorkspaceGuardSection } from "../../fork/workspaceGuard/ForkWorkspaceGuardSection";
+import { withForkWorkspaceGuard } from "../../fork/workspaceGuard/workspaceGuardSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const ENVIRONMENT_VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -1464,8 +1467,10 @@ export function ProviderInstanceCard({
 
   // fork: per-instance allowed delegation targets
   const delegationTargetsRow = (
-    <ForkDelegationTargetsRow
+    <ForkDelegationTargetsField
+      environmentId={environmentId}
       idPrefix={`provider-instance-${instanceId}`}
+      selfInstanceId={instanceId}
       value={instance.allowedDelegationTargets}
       onCommit={updateAllowedDelegationTargets}
     />
@@ -1590,6 +1595,22 @@ export function ProviderInstanceCard({
           {delegationTargetsRow}
         </SettingsSection>
       )}
+
+      {/* fork: per-instance workspace guard */}
+      {environmentId !== undefined ? (
+        <div
+          inert={readOnly}
+          aria-disabled={readOnly || undefined}
+          className={readOnly ? "opacity-50 select-none" : undefined}
+        >
+          <ForkWorkspaceGuardSection
+            environmentId={environmentId}
+            instanceId={instanceId}
+            guard={instance.workspaceGuard}
+            onCommit={(guard) => onUpdate(withForkWorkspaceGuard(instance, guard))}
+          />
+        </div>
+      ) : null}
 
       <SettingsSection
         title={gt`Environment`}

@@ -5,6 +5,9 @@ import {
   formatForkAgentRun,
   formatForkAgentTextSize,
   forkAgentLimitLabels,
+  EMPTY_FORK_AGENT_DRAFT,
+  forkAgentRoleOwners,
+  validateForkAgentDraft,
 } from "./delegationAgents.logic";
 
 describe("forkAgentLimitLabels", () => {
@@ -44,5 +47,56 @@ describe("formatForkAgentRun", () => {
     );
     expect(formatForkAgentRun({ model: "claude-sonnet-5-5" })).toBe("claude-sonnet-5-5");
     expect(formatForkAgentRun({})).toBeNull();
+  });
+});
+
+describe("validateForkAgentDraft", () => {
+  const valid = { ...EMPTY_FORK_AGENT_DRAFT, name: "tester" };
+
+  it("accepts a valid draft", () => {
+    expect(validateForkAgentDraft(valid, { takenNames: ["worker"] })).toEqual({});
+  });
+
+  it("reports a bad or taken name, repeated drivers or skills, and a large body", () => {
+    expect(validateForkAgentDraft({ ...valid, name: "Tester" }, { takenNames: [] }).name).toBe(
+      "Use 1 to 40 lowercase letters, digits, or hyphens, starting with a letter",
+    );
+    expect(validateForkAgentDraft(valid, { takenNames: ["tester"] }).name).toBe(
+      "An agent named tester already exists",
+    );
+    expect(
+      validateForkAgentDraft(
+        {
+          ...valid,
+          defaults: [{ driver: "codex" }, { driver: "codex" }],
+          skills: ["a", "a"],
+          body: "x".repeat(32 * 1024 + 1),
+        },
+        { takenNames: [] },
+      ),
+    ).toEqual({
+      defaults: "Use each driver once",
+      skills: "Each skill can appear once",
+      body: "The instructions are 32.0 KB. The limit is 32 KB",
+    });
+    expect(
+      validateForkAgentDraft({ ...valid, defaults: [{ driver: "" }] }, { takenNames: [] }).defaults,
+    ).toBe("Pick a driver for each model default");
+  });
+});
+
+describe("forkAgentRoleOwners", () => {
+  it("maps the roles of the other agents to their names", () => {
+    const agent = (name: string, roles: ReadonlyArray<string>) => ({
+      name,
+      description: "",
+      roles,
+      limits: [],
+      skills: [],
+      defaults: [],
+    });
+    expect([...forkAgentRoleOwners([agent("a", ["research"]), agent("b", ["test"])], "b")]).toEqual(
+      [["research", "a"]],
+    );
   });
 });

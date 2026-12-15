@@ -30,6 +30,8 @@ const RPC_AGGREGATES = {
   // fork: delegation agent views.
   [FORK_DELEGATION_AGENTS_WS_METHODS.list]: "orchestration",
   [FORK_DELEGATION_AGENTS_WS_METHODS.forThread]: "orchestration",
+  [FORK_DELEGATION_AGENTS_WS_METHODS.save]: "orchestration",
+  [FORK_DELEGATION_AGENTS_WS_METHODS.remove]: "orchestration",
   // fork: transcript edit.
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.load]: "orchestration",
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.preview]: "orchestration",

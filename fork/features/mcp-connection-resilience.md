@@ -48,6 +48,10 @@ T3 adds no client-side retry:
 
 The longer keep-alive time removes the main cause: an idle pooled socket now outlives the Bun pool, so a call after a pause does not need a new connection.
 
+## Tests
+
+`apps/server/src/fork/mcpResilience/t3McpRecovery.test.ts` tests the recovery steps. `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.fork.test.ts` tests the adapter: a reconnect after a failed init, and the notice when every reconnect fails.
+
 ## Turn off
 
 1. Set `HTTP_KEEP_ALIVE_TIMEOUT_MS` back to `95_000`.

@@ -18,6 +18,10 @@ When `agy` starts a long background command and ends its prompt while waiting, T
   - Without command titles, the prompt text is: `A background command you started has had no update for 30 minutes. Report now: what finished, what still runs, and how to check it later. Do not start another long command.`
   - When running command titles are available, they are normalized, deduplicated, bounded to 160 characters each, and inserted after `started` as `(<titles>)`.
 
+## Tests
+
+`packages/provider-acp/src/server/fork/postSettleWake.test.ts` tests the expiry handler. `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.fork.test.ts` tests the adapter: one wake on the first expiry, finalization on the second, a wake reply that ends the command, a steer during the hold, Stop during the wake, and a flavor without `wakePrompt`. The upstream test "settles a silent background command after the post-settle hold timeout" moved to that file, because the fork wakes the agent first.
+
 ## Turn off
 
 Remove `wakePrompt: buildAntigravityHoldWakePrompt` from `postSettleCommandHold` in `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.ts`.

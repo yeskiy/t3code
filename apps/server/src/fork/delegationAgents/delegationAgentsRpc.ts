@@ -2,6 +2,8 @@ import {
   FORK_DELEGATION_AGENTS_WS_METHODS,
   ForkDelegationAgentsRpcError,
   type ForkListDelegationAgentsInput,
+  type ForkRemoveDelegationAgentInput,
+  type ForkSaveDelegationAgentInput,
   type ForkThreadDelegationAgent,
   type ForkThreadDelegationAgentInput,
   type ThreadId,
@@ -14,7 +16,7 @@ import type { ForkDelegationAgents } from "./ForkDelegationAgents.ts";
 const toRpcError = (error: ForkAgentError) =>
   new ForkDelegationAgentsRpcError({ detail: error.message });
 
-/** Read-only RPC handlers that show which agent a delegated child runs as. */
+/** RPC handlers that list, show, and edit the delegation agents. */
 export const forkDelegationAgentsRpcHandlers = (deps: {
   readonly agents: ForkDelegationAgents["Service"];
   readonly threadModel: (
@@ -28,6 +30,10 @@ export const forkDelegationAgentsRpcHandlers = (deps: {
     deps.agents
       .describe({ includeInstructions: input.includeInstructions === true })
       .pipe(Effect.mapError(toRpcError)),
+  [FORK_DELEGATION_AGENTS_WS_METHODS.save]: (input: ForkSaveDelegationAgentInput) =>
+    deps.agents.save(input).pipe(Effect.mapError(toRpcError)),
+  [FORK_DELEGATION_AGENTS_WS_METHODS.remove]: (input: ForkRemoveDelegationAgentInput) =>
+    deps.agents.remove(input.name).pipe(Effect.mapError(toRpcError)),
   [FORK_DELEGATION_AGENTS_WS_METHODS.forThread]: Effect.fn("fork.delegationAgents.forThread")(
     function* (input: ForkThreadDelegationAgentInput) {
       const [agent] = yield* deps.agents

@@ -59,6 +59,9 @@ export const RPC_REQUIRED_SCOPES = {
   // fork: delegation agent views only read agent files and the child-to-agent store.
   [FORK_DELEGATION_AGENTS_WS_METHODS.list]: AuthOrchestrationReadScope,
   [FORK_DELEGATION_AGENTS_WS_METHODS.forThread]: AuthOrchestrationReadScope,
+  // fork: agent file edits change what delegated children run, as settings do.
+  [FORK_DELEGATION_AGENTS_WS_METHODS.save]: AuthSettingsWriteScope,
+  [FORK_DELEGATION_AGENTS_WS_METHODS.remove]: AuthSettingsWriteScope,
   // fork: transcript edit reads stay behind read scope; writes mutate the session file.
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.load]: AuthOrchestrationReadScope,
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.preview]: AuthOrchestrationReadScope,

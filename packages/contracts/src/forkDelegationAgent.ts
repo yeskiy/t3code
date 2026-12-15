@@ -36,6 +36,8 @@ export interface ForkTurnAgent {
 export const FORK_DELEGATION_AGENTS_WS_METHODS = {
   list: "fork.delegationAgents.list",
   forThread: "fork.delegationAgents.forThread",
+  save: "fork.delegationAgents.save",
+  remove: "fork.delegationAgents.remove",
 } as const;
 
 export const ForkAgentModelDefault = Schema.Struct({
@@ -57,8 +59,41 @@ export const ForkAgentDetail = Schema.Struct({
   instructionsBytes: Schema.optional(Schema.Number),
   problem: Schema.optional(Schema.String),
   instructions: Schema.optional(Schema.String),
+  /** The Markdown body of the file, sent with the instructions. */
+  body: Schema.optional(Schema.String),
+  /** True when the file cannot be parsed, so only a delete or a hand edit can fix it. */
+  broken: Schema.optional(Schema.Boolean),
 });
 export type ForkAgentDetail = typeof ForkAgentDetail.Type;
+
+/** The fields an editor writes to `<stateDir>/agents/<name>.md`. */
+export const ForkAgentDraft = Schema.Struct({
+  name: ForkAgentName,
+  description: Schema.String.check(Schema.isMaxLength(1000)),
+  provider: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
+  roles: Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(40))),
+  limits: Schema.Array(ForkAgentLimit),
+  skills: Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(100))),
+  defaults: Schema.Array(
+    Schema.Struct({
+      driver: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+      model: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
+      effort: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(40))),
+    }),
+  ),
+  body: Schema.String.check(Schema.isMaxLength(32 * 1024)),
+});
+export type ForkAgentDraft = typeof ForkAgentDraft.Type;
+
+export const ForkSaveDelegationAgentInput = Schema.Struct({
+  /** Absent for a new agent. A value other than `agent.name` renames the file. */
+  previousName: Schema.optional(ForkAgentName),
+  agent: ForkAgentDraft,
+});
+export type ForkSaveDelegationAgentInput = typeof ForkSaveDelegationAgentInput.Type;
+
+export const ForkRemoveDelegationAgentInput = Schema.Struct({ name: ForkAgentName });
+export type ForkRemoveDelegationAgentInput = typeof ForkRemoveDelegationAgentInput.Type;
 
 export const ForkListDelegationAgentsInput = Schema.Struct({
   includeInstructions: Schema.optional(Schema.Boolean),
@@ -102,3 +137,15 @@ export const WsForkThreadDelegationAgentRpc = Rpc.make(
     error: Schema.Union([ForkDelegationAgentsRpcError, EnvironmentAuthorizationError]),
   },
 );
+
+export const WsForkSaveDelegationAgentRpc = Rpc.make(FORK_DELEGATION_AGENTS_WS_METHODS.save, {
+  payload: ForkSaveDelegationAgentInput,
+  success: ForkAgentDetail,
+  error: Schema.Union([ForkDelegationAgentsRpcError, EnvironmentAuthorizationError]),
+});
+
+export const WsForkRemoveDelegationAgentRpc = Rpc.make(FORK_DELEGATION_AGENTS_WS_METHODS.remove, {
+  payload: ForkRemoveDelegationAgentInput,
+  success: Schema.Void,
+  error: Schema.Union([ForkDelegationAgentsRpcError, EnvironmentAuthorizationError]),
+});

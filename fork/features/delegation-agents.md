@@ -78,16 +78,35 @@ The owner can see which agent a delegated child runs as, and what context that a
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Agent badge on the subagent row | `apps/web/src/components/chat/V2LifecycleRow.tsx` (`SubagentTimelineLink`), component `apps/web/src/fork/delegationAgents/ForkAgentBadge.tsx` | The agent name beside a delegated child in the parent timeline. A click opens the details |
 | Agent badge in the child thread | Lineage heading in the thread details card (`apps/web/src/components/chat/ThreadRelationshipsControl.tsx`)                                    | The same badge for the open child thread                                                  |
-| Delegation agents list          | Settings > Providers, after "Agent integration" (`apps/web/src/fork/delegationAgents/ForkDelegationAgentsSection.tsx`)                        | One row per agent file                                                                    |
+| Delegation agents editor        | Settings > Providers, after "Agent integration" (`ForkDelegationAgentsSection.tsx`, `ForkAgentEditorDialog.tsx`)                              | One card per agent file, with an editor, **New agent**, and **Delete**                    |
 
 The details show the description, the limits in plain words, the provider, the model the child runs on, the model defaults, the skills, and the size of the rendered agent text. "Show instructions" loads the full agent text on demand. A badge shows only for a thread that `record` stored. An agent that cannot render (a missing skill, a text over the cap) keeps its row and shows the problem.
 
-Two read-scope RPCs (`AuthOrchestrationReadScope`) serve the views:
+## Agent editor
+
+Each card shows the name, the description, the roles, the limits, the provider instance, the number of skills, and the size of the rendered text. A click on a card opens the editor: name, description, roles, provider instance, limits, model defaults, skills, and the instructions body. A role that another agent owns shows "(used by <agent>)" and cannot be checked. The editor checks the name, repeated drivers or skills, and a body over 32 KB before it sends. It shows the server refusal (for example a role conflict or a rendered text over the cap) in its footer.
+
+A file that does not parse shows as a card with its problem. A click on it offers only **Delete**. Fix such a file by hand, or delete it.
+
+The server rules for a write (`ForkDelegationAgents.save` and `remove`):
+
+- The file name is `<name>.md`. The name pattern allows no path characters, so a name cannot leave the agents folder.
+- The server builds the file text with `renderAgentFile`, then checks it with `parseAgentFile`, the one-agent-per-role rule, and the 32 KB cap of the rendered text. It writes nothing when a check fails.
+- An update keeps the comments, the key order, and the unknown keys of the frontmatter. Empty optional keys are removed.
+- A create or a rename fails when the target file exists. A rename writes the new file, then removes the old one. A child thread that `record` stored under the old name then shows "Agent <old> is no longer defined".
+- The write is atomic (a temp file in the target folder, then a rename). The agents folder can be a link (for example to OneDrive), and the server writes through it. An agent file that is itself a link is refused for a write and a delete, so the server never follows a link out of the folder.
+- One semaphore serializes the writes and the store updates.
+
+The list RPC does not fail on a broken file. It returns that file as a `broken` detail with its problem, and it marks the agents that share a role. `list` for `delegate_task` stays strict and fails on either case.
+
+Four RPCs serve the views and the editor. The two reads use `AuthOrchestrationReadScope`. The two writes use `AuthSettingsWriteScope`:
 
 | RPC                               | Returns                                                                                                                                                                             |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fork.delegationAgents.list`      | `ForkAgentDetail` for every agent. `includeInstructions: true` adds the agent text                                                                                                  |
+| `fork.delegationAgents.list`      | `ForkAgentDetail` for every agent file. `includeInstructions: true` adds the agent text and the body                                                                                |
 | `fork.delegationAgents.forThread` | `null`, or the recorded agent of the thread with the defaults of the child's driver, plus the driver and model of the child thread. `includeInstructions: true` adds the agent text |
+| `fork.delegationAgents.save`      | Creates, updates, or renames one agent file (`previousName`, `agent`). Returns the saved `ForkAgentDetail`                                                                          |
+| `fork.delegationAgents.remove`    | Deletes one agent file (`name`)                                                                                                                                                     |
 
 ## Hook points
 
@@ -104,15 +123,17 @@ Two read-scope RPCs (`AuthOrchestrationReadScope`) serve the views:
 | `apps/server/src/orchestration-v2/runtimeLayer.ts`               | Provide `ForkDelegationAgents.layer` to `RunExecutionService` and expose it from `layer` so `OrchestratorMcpService` shares the same memoized instance       |
 | `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`     | Pass `forkClaudeAgentParts(turnInput.forkAgent)` into `forkClaudeLaunch.resolve`                                                                             |
 | `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`      | Spread `forkCodexAgentContext(input.forkAgent)` into `additionalContext` and pass `turnInput.forkAgent` in `startNativeTurn`                                 |
-| `packages/contracts/src/rpc.ts`                                  | Add `WsForkListDelegationAgentsRpc` and `WsForkThreadDelegationAgentRpc` to the RPC group                                                                    |
+| `packages/contracts/src/rpc.ts`                                  | Add the four agent RPCs to the RPC group                                                                                                                     |
 | `apps/server/src/ws.ts`                                          | Spread `forkDelegationAgentsRpcHandlers` into the handlers, with the thread model selection and the provider list                                            |
 | `apps/server/src/ws.test.ts`                                     | Provide `forkDelegationAgentsLayerEmpty`                                                                                                                     |
-| `apps/server/src/auth/RpcAuthorization.ts`                       | Read scope for the two agent view RPCs                                                                                                                       |
-| `apps/server/src/observability/RpcInstrumentation.ts`            | `orchestration` aggregate for the two agent view RPCs                                                                                                        |
+| `apps/server/src/auth/RpcAuthorization.ts`                       | Read scope for the views, settings write scope for save and remove                                                                                           |
+| `apps/server/src/observability/RpcInstrumentation.ts`            | `orchestration` aggregate for the four agent RPCs                                                                                                            |
 | `apps/web/src/components/chat/V2LifecycleRow.tsx`                | `ForkAgentBadge` after the subagent row of a local child                                                                                                     |
 | `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`    | `ForkAgentBadge` in the Lineage section actions                                                                                                              |
 | `apps/web/src/components/settings/ProviderSettingsPanel.tsx`     | `ForkDelegationAgentsSection` after `ForkMcpScopeSection`                                                                                                    |
 | `apps/server/src/provider/agentContextBudget.json`               | Account for the `agent` field on `delegate_task` (+26 bytes)                                                                                                 |
+
+`apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.fork.test.ts` tests that `forkAgent` reaches the Claude query options through `forkClaudeLaunch`.
 
 ## Turn off
 

@@ -39,9 +39,6 @@ export const isMovableTurnItem = (item: OrchestrationV2TurnItem | undefined, inp
   isStoppableTurnItem(item, input) &&
   !(item?.type === "subagent" && (item.backgrounded === true || input.turnWaitingOnly === true));
 
-export const isStoppableToolCall = (entry: WorkLogEntry, input: MovableInput) =>
-  isStoppableTurnItem(entry.structuredPayload, input);
-
 export const isMovableToolCall = (entry: WorkLogEntry, input: MovableInput) =>
   isMovableTurnItem(entry.structuredPayload, input);
 

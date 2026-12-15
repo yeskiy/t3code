@@ -43,6 +43,7 @@ import {
   useScopedSettingSource,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
+import { ForkNewThreadDefaultRow } from "../../fork/newThreadDefault/ForkNewThreadDefaultRow"; // fork: "New threads open in"
 
 const WORKTREE_SUBMODULES_OPTIONS = ["recursive", "top-level", "none"] as const;
 function isWorktreeSubmodules(value: string | null): value is WorktreeSubmodules {
@@ -361,6 +362,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         </>
       ) : category === "general" ? (
         <>
+          {/* fork: "New threads open in" row */}
+          <ForkNewThreadDefaultRow />
           {modelRow}
           {fallbackRow}
           <SettingsRow

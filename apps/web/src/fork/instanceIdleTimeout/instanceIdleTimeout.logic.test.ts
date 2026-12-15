@@ -2,37 +2,25 @@ import { ProviderDriverKind, type ProviderInstanceConfig } from "@t3tools/contra
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  formatForkInstanceIdleTimeoutMinutes,
-  parseForkInstanceIdleTimeoutInput,
+  normalizeForkInstanceIdleTimeoutMinutes,
   withForkInstanceIdleTimeoutMinutes,
 } from "./instanceIdleTimeout.logic";
 
-describe("parseForkInstanceIdleTimeoutInput", () => {
-  it("returns empty for blank input", () => {
-    expect(parseForkInstanceIdleTimeoutInput("")).toEqual({ kind: "empty" });
-    expect(parseForkInstanceIdleTimeoutInput("   ")).toEqual({ kind: "empty" });
+describe("normalizeForkInstanceIdleTimeoutMinutes", () => {
+  it("maps an empty field to undefined", () => {
+    expect(normalizeForkInstanceIdleTimeoutMinutes(null)).toBeUndefined();
+    expect(normalizeForkInstanceIdleTimeoutMinutes(Number.NaN)).toBeUndefined();
   });
 
   it.each([
-    ["1", 1],
-    [" 30 ", 30],
-    ["1440", 1440],
-  ])("parses valid input %p to %i minutes", (raw, expected) => {
-    expect(parseForkInstanceIdleTimeoutInput(raw)).toEqual({ kind: "valid", minutes: expected });
-  });
-
-  it.each(["0", "-5", "1441", "1.5", "30m", "abc", "+10", "1e2"])(
-    "rejects invalid input %p",
-    (raw) => {
-      expect(parseForkInstanceIdleTimeoutInput(raw)).toEqual({ kind: "invalid" });
-    },
-  );
-});
-
-describe("formatForkInstanceIdleTimeoutMinutes", () => {
-  it("formats undefined as empty string and numbers as base-10 text", () => {
-    expect(formatForkInstanceIdleTimeoutMinutes(undefined)).toBe("");
-    expect(formatForkInstanceIdleTimeoutMinutes(45)).toBe("45");
+    [1, 1],
+    [45, 45],
+    [12.6, 13],
+    [0, 1],
+    [-5, 1],
+    [5000, 1440],
+  ])("normalizes %p to %i minutes", (raw, expected) => {
+    expect(normalizeForkInstanceIdleTimeoutMinutes(raw)).toBe(expected);
   });
 });
 

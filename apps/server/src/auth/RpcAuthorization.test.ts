@@ -91,6 +91,15 @@ describe("RPC authorization scopes", () => {
     );
   });
 
+  it("needs the settings write scope to edit delegation agents", () => {
+    expect(requiredScopeForRpcMethod(FORK_DELEGATION_AGENTS_WS_METHODS.save)).toBe(
+      AuthSettingsWriteScope,
+    );
+    expect(requiredScopeForRpcMethod(FORK_DELEGATION_AGENTS_WS_METHODS.remove)).toBe(
+      AuthSettingsWriteScope,
+    );
+  });
+
   // fork: transcript edit
   it("guards transcript edit reads with read scope and writes with operate scope", () => {
     [

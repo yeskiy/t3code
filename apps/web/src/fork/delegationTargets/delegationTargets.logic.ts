@@ -1,33 +1,60 @@
-import {
-  ForkAllowedDelegationTargetId,
-  type ForkAllowedDelegationTargets,
-  type ProviderInstanceConfig,
-  type ProviderInstanceId,
+import type {
+  ForkAllowedDelegationTargets,
+  ProviderDriverKind,
+  ProviderInstanceConfig,
+  ProviderInstanceId,
 } from "@t3tools/contracts";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 
-const decodeTargetId = Schema.decodeUnknownOption(ForkAllowedDelegationTargetId);
+export type ForkDelegationTargetsMode = "any" | "none" | "selected";
 
-export type ForkDelegationTargetsParseResult =
-  | { readonly kind: "empty" }
-  | { readonly kind: "valid"; readonly targets: ForkAllowedDelegationTargets }
-  | { readonly kind: "invalid" };
-
-export function parseForkDelegationTargetsInput(raw: string): ForkDelegationTargetsParseResult {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) return { kind: "empty" };
-  const parts = trimmed.split(",").map((part) => part.trim());
-  const decoded = parts.map((part) => decodeTargetId(part));
-  if (decoded.some((result) => Option.isNone(result))) return { kind: "invalid" };
-  const unique = [...new Set(decoded.filter(Option.isSome).map((result) => result.value))];
-  return { kind: "valid", targets: unique };
+export interface ForkDelegationTargetOption {
+  readonly instanceId: ProviderInstanceId;
+  readonly displayName: string;
+  readonly driver: ProviderDriverKind;
 }
 
-export function formatForkDelegationTargets(
+export interface ForkDelegationTargetRow extends ForkDelegationTargetOption {
+  readonly checked: boolean;
+}
+
+export function forkDelegationTargetsMode(
   value: ReadonlyArray<ProviderInstanceId> | undefined,
-): string {
-  return value === undefined || value.length === 0 ? "" : value.join(", ");
+): ForkDelegationTargetsMode {
+  return value === undefined ? "any" : value.length === 0 ? "none" : "selected";
+}
+
+/** Maps a mode choice to the stored value; "selected" starts with every existing instance. */
+export function forkDelegationTargetsForMode(
+  mode: ForkDelegationTargetsMode,
+  options: ReadonlyArray<ForkDelegationTargetOption>,
+): ForkAllowedDelegationTargets | undefined {
+  return mode === "any" ? undefined : mode === "none" ? [] : options.map((o) => o.instanceId);
+}
+
+export function toggleForkDelegationTarget(
+  value: ReadonlyArray<ProviderInstanceId>,
+  instanceId: ProviderInstanceId,
+  checked: boolean,
+): ForkAllowedDelegationTargets {
+  return checked
+    ? value.includes(instanceId)
+      ? value
+      : [...value, instanceId]
+    : value.filter((id) => id !== instanceId);
+}
+
+export function forkDelegationTargetRows(
+  value: ReadonlyArray<ProviderInstanceId>,
+  options: ReadonlyArray<ForkDelegationTargetOption>,
+): {
+  readonly rows: ReadonlyArray<ForkDelegationTargetRow>;
+  readonly missing: ReadonlyArray<ProviderInstanceId>;
+} {
+  const known = new Set(options.map((option) => option.instanceId));
+  return {
+    rows: options.map((option) => ({ ...option, checked: value.includes(option.instanceId) })),
+    missing: value.filter((id) => !known.has(id)),
+  };
 }
 
 export function withForkAllowedDelegationTargets(

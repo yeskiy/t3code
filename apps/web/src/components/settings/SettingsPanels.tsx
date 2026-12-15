@@ -104,7 +104,6 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { ForkNewThreadDefaultRow } from "../../fork/newThreadDefault/ForkNewThreadDefaultRow";
 import { ForkArtifactsSettingRow } from "../../fork/artifacts/ForkArtifactsSettingRow"; // fork: artifacts panel
 // fork: transcript edit
 import { ForkTranscriptEditSettingRow } from "../../fork/transcriptEdit/ForkTranscriptEditSettingRow";
@@ -1006,8 +1005,6 @@ export function GeneralSettingsPanel() {
             />
           }
         />
-        {/* fork: "New threads open in" row */}
-        <ForkNewThreadDefaultRow />
       </SettingsSection>
 
       {/* fork: "Opening links and files" section */}

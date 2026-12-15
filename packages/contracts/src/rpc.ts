@@ -73,6 +73,8 @@ import {
 import {
   WsForkListDelegationAgentsRpc,
   WsForkThreadDelegationAgentRpc,
+  WsForkSaveDelegationAgentRpc,
+  WsForkRemoveDelegationAgentRpc,
 } from "./forkDelegationAgent.ts";
 // fork: transcript edit.
 import {
@@ -3015,6 +3017,8 @@ export const WsRpcGroup = RpcGroup.make(
   // fork: delegation agent views.
   WsForkListDelegationAgentsRpc,
   WsForkThreadDelegationAgentRpc,
+  WsForkSaveDelegationAgentRpc,
+  WsForkRemoveDelegationAgentRpc,
   // fork: transcript edit.
   WsForkTranscriptLoadRpc,
   WsForkTranscriptPreviewRpc,

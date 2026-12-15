@@ -10,7 +10,7 @@ import type {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { ForkClaudeAgentParts } from "../instanceLaunch/ForkClaudeLaunch.ts";
-import type { ForkAgentDefinition } from "./agentFile.ts";
+import { ForkAgentError, type ForkAgentDefinition } from "./agentFile.ts";
 import { ForkDelegationAgents } from "./ForkDelegationAgents.ts";
 
 const CODEX_ENTRY_MAX_BYTES = 4000;
@@ -37,6 +37,12 @@ export const forkDelegationAgentsLayerEmpty = Layer.succeed(
     }),
     describe: Effect.fn("ForkDelegationAgents.describe")(function () {
       return Effect.succeed([]);
+    }),
+    save: Effect.fn("ForkDelegationAgents.save")(function () {
+      return Effect.fail(new ForkAgentError({ detail: "Delegation agents are not available." }));
+    }),
+    remove: Effect.fn("ForkDelegationAgents.remove")(function () {
+      return Effect.fail(new ForkAgentError({ detail: "Delegation agents are not available." }));
     }),
   }),
 );

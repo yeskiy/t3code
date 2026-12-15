@@ -32,6 +32,7 @@ import { ShellCommandBlock } from "./ShellCommandBlock";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 // fork: per-item Stop
 import {
+  FORK_TASK_ROW,
   ForkBackgroundTaskActions,
   ForkBackgroundTaskStopButton,
 } from "~/fork/backgroundWorkStop/ForkBackgroundTaskStop";
@@ -237,18 +238,21 @@ export function BackgroundWorkDetails(props: {
                   {gt`Subagents`}
                 </h3>
                 {agents.map(({ task, agent, title, childThreadId, action }) => {
-                  // fork: per-item Stop beside the subagent row
+                  // fork: per-item Stop in a gutter at the end of the subagent row
                   const forkStop = (
-                    <ForkBackgroundTaskStopButton
-                      environmentId={props.environmentId}
-                      threadId={props.threadId}
-                      task={task}
-                      turnItems={props.turnItems}
-                    />
+                    <span className="absolute end-0 top-1/2 -translate-y-1/2">
+                      <ForkBackgroundTaskStopButton
+                        environmentId={props.environmentId}
+                        threadId={props.threadId}
+                        task={task}
+                        turnItems={props.turnItems}
+                        revealOnHover
+                      />
+                    </span>
                   );
                   if (!agent) {
                     return (
-                      <div key={task.taskId} className="flex min-w-0 items-center gap-1">
+                      <div key={task.taskId} className={`relative min-w-0 pe-7 ${FORK_TASK_ROW}`}>
                         <ThreadDetailsControl
                           key={task.taskId}
                           part="backgroundAgent"
@@ -274,7 +278,7 @@ export function BackgroundWorkDetails(props: {
                     );
                   }
                   return (
-                    <div key={task.taskId} className="flex min-w-0 items-center gap-1">
+                    <div key={task.taskId} className={`relative min-w-0 pe-7 ${FORK_TASK_ROW}`}>
                       <SubagentTurnItemLink
                         parentRef={parentRef}
                         item={agent}
@@ -326,7 +330,10 @@ export function BackgroundWorkDetails(props: {
                     </ForkBackgroundTaskActions>
                   );
                   return (
-                    <div key={task.taskId} className="space-y-1.5 px-2 py-1.5 text-sm">
+                    <div
+                      key={task.taskId}
+                      className={`space-y-1.5 px-2 py-1.5 text-sm ${FORK_TASK_ROW}`}
+                    >
                       {!commandAsTitle ? (
                         <div className="flex items-baseline gap-2">
                           <span className="font-medium wrap-anywhere">{title}</span>

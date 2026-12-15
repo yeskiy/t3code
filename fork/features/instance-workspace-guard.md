@@ -68,6 +68,18 @@ The badge and the dialog check the instance that the model picker selects, becau
 
 The client check uses the same contract function as the server. The server stays the authority. For example, only the server resolves T3 worktrees to their project. The server checks the instance of the run that starts, also after a provider switch.
 
+### Settings block
+
+Each instance card in **Settings > Providers** has a **Workspace guard** section (`ForkWorkspaceGuardSection.tsx`, logic in `workspaceGuardSettings.logic.ts`).
+
+| Row               | Behavior                                                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deny              | The deny roots, each with a remove button. **Add folder** adds a project root, a folder from the picker, or a typed path                        |
+| Allow             | The allow roots, the same controls. A removed last root drops the `allow` key, so the rule turns off. The block never writes `allow: []`        |
+| Thread exceptions | The threads with an exception for this instance: title, project, and a remove button. A thread that the client did not load shows its thread id |
+
+**Choose folder** opens the native picker on the primary environment of the desktop app. On another environment, it opens a dialog that browses the folders of that host through the filesystem browse RPC. **Enter a path** opens the same dialog. The block stores a clean absolute path: `.` and `..` resolved, no trailing separator, a capital drive letter. It refuses a relative path, a duplicate, and a root that is already in the other list.
+
 ## Upstream hooks (`// fork:`)
 
 | File                                                           | Change                                                                                  |
@@ -86,6 +98,7 @@ The client check uses the same contract function as the server. The server stays
 | `apps/web/src/components/ChatView.tsx`                         | Wrap the composer send, mount the dialog host, pass the composer instance to the header |
 | `apps/web/src/components/chat/ChatHeader.tsx`                  | Render the instance badge                                                               |
 | `apps/web/src/components/chat/ComposerControlsBar.tsx`         | Render the instance name beside the model picker                                        |
+| `apps/web/src/components/settings/ProviderInstanceCard.tsx`    | Mount `ForkWorkspaceGuardSection` after the Runtime section                             |
 
 ## Limits
 
@@ -96,4 +109,4 @@ The client check uses the same contract function as the server. The server stays
 
 ## Turn off
 
-Remove `workspaceGuard` from the instance entries. Remove `forkWorkspaceGuardExceptions` to clear all exceptions.
+Remove every Deny and Allow folder in the Workspace guard section, or remove `workspaceGuard` from the instance entries. Remove `forkWorkspaceGuardExceptions` to clear all exceptions.
