@@ -98,5 +98,7 @@ export * from "./forkDelegationTargets.ts";
 export * from "./forkWorkspaceGuard.ts";
 // fork: transcript edit.
 export * from "./forkTranscriptEdit.ts";
+// fork: session import.
+export * from "./forkSessionImport.ts";
 
 export * from "./readAloud.ts";
