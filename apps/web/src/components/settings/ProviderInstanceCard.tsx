@@ -93,7 +93,7 @@ import {
 import { ForkInstanceIdleTimeoutRow } from "../../fork/instanceIdleTimeout/ForkInstanceIdleTimeoutRow";
 import { withForkInstanceIdleTimeoutMinutes } from "../../fork/instanceIdleTimeout/instanceIdleTimeout.logic";
 // fork: per-instance allowed delegation targets
-import { ForkDelegationTargetsRow } from "../../fork/delegationTargets/ForkDelegationTargetsRow";
+import { ForkDelegationTargetsField } from "../../fork/delegationTargets/ForkDelegationTargetsRow";
 import { withForkAllowedDelegationTargets } from "../../fork/delegationTargets/delegationTargets.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -1464,8 +1464,10 @@ export function ProviderInstanceCard({
 
   // fork: per-instance allowed delegation targets
   const delegationTargetsRow = (
-    <ForkDelegationTargetsRow
+    <ForkDelegationTargetsField
+      environmentId={environmentId}
       idPrefix={`provider-instance-${instanceId}`}
+      selfInstanceId={instanceId}
       value={instance.allowedDelegationTargets}
       onCommit={updateAllowedDelegationTargets}
     />

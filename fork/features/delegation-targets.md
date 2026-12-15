@@ -18,6 +18,18 @@ The optional `allowedDelegationTargets` field lives on the provider instance env
 | Empty array `[]`    | No delegation at all. Local and remote `delegate_task` calls fail.           |
 | Settings UI         | **Settings > Providers > [Instance] > Runtime > Allowed delegation targets** |
 
+## Settings UI
+
+The Runtime section of each instance card has one row with three choices:
+
+| Choice   | Stored value   | Effect                                               |
+| -------- | -------------- | ---------------------------------------------------- |
+| Any      | Field absent   | No limit                                             |
+| Selected | Non-empty list | A checklist of the live instances of the environment |
+| None     | `[]`           | No delegation                                        |
+
+The checklist shows each instance with its display name, its id, and its driver, and marks the instance that owns the card. **Selected** starts with every existing instance checked. A cleared last box stores `[]`, which is **None**. A stored id with no live instance shows as an "Instance not found" warning row with a remove button.
+
 ## Behavior
 
 1. `OrchestratorMcpService.delegateTask` enforces the allowlist after it resolves the final local target (explicit `target.providerInstanceId`, `target.driverKind`, agent default `provider`, or inherited caller instance).
@@ -37,8 +49,8 @@ The optional `allowedDelegationTargets` field lives on the provider instance env
 | `packages/contracts/src/index.ts`                           | Re-export `./forkDelegationTargets.ts`.                                                                   |
 | `apps/server/src/provider/ProviderInstanceRegistry.ts`      | Exclude `allowedDelegationTargets` in `withoutPresentation` so edits do not restart live instances.       |
 | `apps/server/src/mcp/OrchestratorMcpService.ts`             | Mark disallowed providers in `capabilities` and enforce the allowlist on local and remote `delegateTask`. |
-| `apps/web/src/components/settings/ProviderInstanceCard.tsx` | Mount `ForkDelegationTargetsRow` in the Runtime section for every instance.                               |
+| `apps/web/src/components/settings/ProviderInstanceCard.tsx` | Mount `ForkDelegationTargetsField` in the Runtime section for every instance.                             |
 
 ## Turn off
 
-Clear **Allowed delegation targets** on the provider instance, click its reset button, or remove `allowedDelegationTargets` from `providerInstances.<id>` in `settings.json`.
+Select **Any** in **Allowed delegation targets** on the provider instance, click its reset button, or remove `allowedDelegationTargets` from `providerInstances.<id>` in `settings.json`.

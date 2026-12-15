@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -6,76 +6,56 @@ import "~/index.css";
 import { render } from "../../../test/render";
 import { ForkDelegationTargetsRow } from "./ForkDelegationTargetsRow";
 
+const claudeWork = ProviderInstanceId.make("claudeWork");
+const codex = ProviderInstanceId.make("codex");
+const options = [
+  {
+    instanceId: claudeWork,
+    displayName: "Claude Work",
+    driver: ProviderDriverKind.make("claudeAgent"),
+  },
+  { instanceId: codex, displayName: "Codex", driver: ProviderDriverKind.make("codex") },
+];
+
 describe("ForkDelegationTargetsRow", () => {
-  it("commits valid comma lists, rejects invalid ids, clears on empty input, and resets empty-list blocks", async () => {
+  it("switches modes, toggles instances, and removes stored ids that no longer exist", async () => {
     const onCommit = vi.fn();
+    const props = {
+      idPrefix: "provider-instance-claudeWork",
+      options,
+      selfInstanceId: claudeWork,
+      onCommit,
+    };
 
-    await using screen = await render(
+    await using screen = await render(<ForkDelegationTargetsRow {...props} value={undefined} />, {
+      router: false,
+    });
+
+    await expect
+      .element(screen.getByText("This instance can delegate to any provider instance"))
+      .toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Selected" }));
+    expect(onCommit).toHaveBeenLastCalledWith([claudeWork, codex]);
+
+    await screen.rerender(
       <ForkDelegationTargetsRow
-        idPrefix="provider-instance-claudeWork"
-        value={undefined}
-        onCommit={onCommit}
+        {...props}
+        value={[codex, ProviderInstanceId.make("removedInstance")]}
       />,
-      { router: false },
     );
-
-    const input = screen.getByLabelText("Allowed delegation targets");
-    await expect.element(input).toHaveValue("");
-    await expect
-      .element(
-        screen.getByText(
-          "Comma-separated provider instance IDs that this instance may delegate to. Empty: any instance.",
-        ),
-      )
-      .toBeVisible();
-
-    await userEvent.fill(input, "bad id");
-    await userEvent.tab();
-    expect(onCommit).not.toHaveBeenCalled();
-    await expect
-      .element(
-        screen.getByText(
-          "Enter comma-separated instance IDs using letters, numbers, hyphens, or underscores. The value was not saved.",
-        ),
-      )
-      .toBeVisible();
-
-    await userEvent.clear(input);
-    await userEvent.fill(input, "claudeWork, codex, claudeWork");
-    await userEvent.tab();
+    await expect.element(screen.getByText("This instance", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Instance not found")).toBeVisible();
+    await userEvent.click(screen.getByRole("checkbox").first());
     expect(onCommit).toHaveBeenLastCalledWith([
-      ProviderInstanceId.make("claudeWork"),
-      ProviderInstanceId.make("codex"),
+      codex,
+      ProviderInstanceId.make("removedInstance"),
+      claudeWork,
     ]);
+    await userEvent.click(screen.getByLabelText("Remove removedInstance"));
+    expect(onCommit).toHaveBeenLastCalledWith([codex]);
 
-    await screen.rerender(
-      <ForkDelegationTargetsRow
-        idPrefix="provider-instance-claudeWork"
-        value={[ProviderInstanceId.make("claudeWork"), ProviderInstanceId.make("codex")]}
-        onCommit={onCommit}
-      />,
-    );
-    await expect.element(input).toHaveValue("claudeWork, codex");
-
-    await userEvent.clear(input);
-    await userEvent.tab();
-    expect(onCommit).toHaveBeenLastCalledWith(undefined);
-
-    await screen.rerender(
-      <ForkDelegationTargetsRow
-        idPrefix="provider-instance-claudeWork"
-        value={[]}
-        onCommit={onCommit}
-      />,
-    );
-    await expect
-      .element(
-        screen.getByText(
-          "All delegation is blocked (empty list). Enter IDs or reset to allow any instance.",
-        ),
-      )
-      .toBeVisible();
-
+    await screen.rerender(<ForkDelegationTargetsRow {...props} value={[]} />);
+    await expect.element(screen.getByText("This instance cannot delegate")).toBeVisible();
     await userEvent.click(screen.getByLabelText("Allow any delegation target"));
     expect(onCommit).toHaveBeenLastCalledWith(undefined);
   });
