@@ -31,7 +31,7 @@ vi.mock(import("~/state/use-orchestration-command"), () => ({
 }));
 
 import { render } from "../../../test/render";
-import { backgroundWorkNowItem } from "~/components/chat/ThreadActivityBanners";
+import { backgroundWorkNowItems } from "~/components/chat/ThreadActivityBanners";
 import { ThreadNow } from "~/components/chat/ThreadNow";
 import { ForkRestartBlockedPanel } from "./ForkRestartBlockedActions";
 
@@ -103,16 +103,18 @@ describe("Background work Stop per item", () => {
       <ThreadNow
         attention={null}
         goal={null}
-        work={backgroundWorkNowItem({
-          environmentId,
-          threadId,
-          tasks,
-          turnItems,
-          stopDisabled: false,
-          stopping: false,
-          onStop: async () => undefined,
-          onOpenThread: () => undefined,
-        })}
+        work={
+          backgroundWorkNowItems({
+            environmentId,
+            threadId,
+            tasks,
+            turnItems,
+            stopDisabled: false,
+            stopping: false,
+            onStop: async () => undefined,
+            onOpenThread: () => undefined,
+          }).background
+        }
       />,
     );
     await screen.getByRole("button", { name: "Details", exact: true }).click();

@@ -65,8 +65,8 @@ const run = (input: {
       }
     >
   >;
-  readonly move?: ProviderAdapter.ProviderAdapterV2SessionRuntime["moveToolCallToBackground"];
-  readonly stop?: ProviderAdapter.ProviderAdapterV2SessionRuntime["stopToolCall"];
+  readonly move?: ProviderAdapter.ProviderAdapterSessionRuntime["moveToolCallToBackground"];
+  readonly stop?: ProviderAdapter.ProviderAdapterSessionRuntime["stopToolCall"];
 }) => {
   const calls: Array<string> = [];
   const move = input.move;
@@ -85,7 +85,7 @@ const run = (input: {
           stopToolCall: (args: Parameters<typeof stop>[0]) =>
             Effect.sync(() => calls.push(args.nativeItemId)).pipe(Effect.andThen(stop(args))),
         }),
-  } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+  } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
   const layer = ForkToolCallControl.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -429,7 +429,7 @@ describe("ForkToolCallControl.stopBackgroundTask", () => {
     const runtime = {
       stopToolCall: (args: { readonly nativeItemId: string }) =>
         Effect.sync(() => calls.push(args.nativeItemId)).pipe(Effect.as(input.stopped ?? true)),
-    } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+    } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
     const layer = ForkToolCallControl.layer.pipe(
       Layer.provide(
         Layer.mergeAll(

@@ -10,8 +10,8 @@ T3 Code registers 102 MCP tools on `/mcp` and injects the `t3-code` MCP server i
 
 1. `ProviderSessionManager.prepareMcpSession` issues a per-thread bearer token from `McpSessionRegistry` and writes a `McpProviderSessionConfig` into `McpProviderSessions`.
 2. Each provider adapter reads `McpProviderSessions.read(threadId)` and injects `t3-code` if a config is present:
-   - **Claude** (`ClaudeAdapterV2`): adds `mcpServers["t3-code"]` (HTTP) and `allowedTools` (`mcp__t3-code__*` or read-only subset).
-   - **Codex** (`CodexAdapterV2`): adds `mcp_servers.t3-code` and `mcp_servers.t3-code-direct` (HTTP) plus developer instructions.
+   - **Claude** (`ClaudeAdapter`): adds `mcpServers["t3-code"]` (HTTP) and `allowedTools` (`mcp__t3-code__*` or read-only subset).
+   - **Codex** (`CodexAdapter`): adds `mcp_servers.t3-code` and `mcp_servers.t3-code-direct` (HTTP) plus developer instructions.
    - **ACP providers** (`packages/provider-acp`, used by Antigravity, Kiro, Grok, fx, and ACP Registry): adds stdio bridge (`acp-mcp-bridge`), optional HTTP server (with `t3-tool-exposure: deferred` for Copilot), `T3_ACP_MCP_*` environment variables, and prompt instructions.
    - **Cursor** (`packages/provider-cursor`): adds `mcpServers` and prompt instructions.
    - **OpenCode** (`packages/provider-opencode`): registers a remote MCP server via OpenCode's runtime API and appends system instructions.

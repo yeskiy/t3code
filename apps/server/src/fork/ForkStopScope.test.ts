@@ -71,7 +71,7 @@ describe("ForkStopScope", () => {
             seenOptions.push(options);
             return true;
           }),
-      } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
 
       const preserved = yield* ForkStopScope.shouldPreserveProviderBackgroundWork({
         scope: "turn",
@@ -93,7 +93,7 @@ describe("ForkStopScope", () => {
           capabilities: { turns: { interruptKeepsBackgroundWork: false } },
         },
         hasPendingBackgroundWorkForThread: () => Effect.succeed(true),
-      } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
 
       assert.isFalse(
         yield* ForkStopScope.shouldPreserveProviderBackgroundWork({

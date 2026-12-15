@@ -44,17 +44,17 @@ When a Claude instance disallows its native `Agent` tool via `--disallowedTools 
 
 - `packages/contracts/src/settings.ts:57-60`, `:872-887`: import, spread `ForkClaudeLaunchSettingsFields`, and append `FORK_CLAUDE_LAUNCH_SETTINGS_ORDER` to `ClaudeSettings`.
 - `packages/contracts/src/index.ts:85-86`: re-export `./forkInstanceLaunch.ts`.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`:
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`:
   1. `:225-226`, `:248-256`: import helpers and types from `ForkClaudeLaunch.ts` and `forkOrchestrationInstructions.ts`.
   2. `:2593-2594`: `forkLaunch?: ForkClaudeLaunch` on `makeClaudeQueryOptions` input.
   3. `:2708-2709`: `...forkDisallowedToolsOption(input.disallowedTools, input.forkLaunch)`.
   4. `:2749-2750`: `forkOrchestrationInstructions(input.forkLaunch?.nativeAgentOff === true)` for the orchestration instructions when `mcpServers` is set.
   5. `:2757-2758`: append `input.forkLaunch.appendText` in `systemPrompt.append`.
   6. `:2774-2775`: `...forkExtraArgsOption(extraArgs, input.forkLaunch)`.
-  7. `:6052-6053`: `forkClaudeLaunch?: ForkClaudeLaunchResolver` on `ClaudeAdapterV2Options`.
+  7. `:6052-6053`: `forkClaudeLaunch?: ForkClaudeLaunchResolver` on `ClaudeAdapterOptions`.
   8. `:13785-13799`: resolve `forkLaunch` in `openQuery` `Effect.all` before closing the live query.
   9. `:13868-13869`: pass `forkLaunch` into `makeClaudeQueryOptions`.
-  10. `:15920-15926`: create `forkClaudeLaunch` via `makeForkClaudeLaunchResolver` in `createClaudeAdapterV2`.
+  10. `:15920-15926`: create `forkClaudeLaunch` via `makeForkClaudeLaunchResolver` in `createClaudeAdapter`.
 - `packages/provider-core/src/server/failure.ts:135-137`: surface `ForkMcpConfigError` and `ForkPrepareCommandError` messages through `curatedCauseMessages`.
 - `apps/server/src/orchestration-v2/ProviderTurnStartService.ts:170-172`: treat `ForkMcpConfigError` and `ForkPrepareCommandError` as `refusedBeforePrompt`.
 - `apps/server/src/provider/ProviderInstanceRegistry.test.ts:117-119`: include default empty strings for the two new `ClaudeSettings` fields in the test helper.

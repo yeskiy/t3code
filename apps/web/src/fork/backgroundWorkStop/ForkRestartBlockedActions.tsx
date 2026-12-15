@@ -1,4 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
+import { getMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -20,7 +21,6 @@ import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Spinner } from "~/components/ui/spinner";
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import { cn, newMessageId } from "~/lib/utils";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails, threadEnvironment } from "~/state/threads";
@@ -127,7 +127,8 @@ export function ForkRestartBlockedPanel(props: {
       toastManager.add({
         type: "error",
         title: "Could not send the message again",
-        description: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? undefined,
+        description:
+          thrownErrorMessage(squashAtomCommandFailure(result), await getMessages()) ?? undefined,
       });
     }
   };

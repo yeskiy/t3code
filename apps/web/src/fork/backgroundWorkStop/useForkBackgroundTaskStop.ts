@@ -1,4 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
+import { getMessages } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -7,7 +8,6 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
@@ -45,7 +45,8 @@ export function useForkBackgroundTaskStop(environmentId: EnvironmentId) {
       toastManager.add({
         type: "error",
         title: `Could not stop ${label}`,
-        description: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? undefined,
+        description:
+          thrownErrorMessage(squashAtomCommandFailure(result), await getMessages()) ?? undefined,
       });
     }
     return false;

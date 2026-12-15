@@ -14,9 +14,9 @@ import {
   type OrchestrationV2ProviderTurn,
 } from "@t3tools/contracts";
 import type {
-  ProviderAdapterV2,
-  ProviderAdapterV2Event,
-  ProviderAdapterV2InterruptInput,
+  ProviderAdapter,
+  ProviderAdapterEvent,
+  ProviderAdapterInterruptInput,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
@@ -27,13 +27,13 @@ import * as Queue from "effect/Queue";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
-import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 
 const driver = ProviderDriverKind.make("codex");
@@ -53,20 +53,17 @@ const stopWithBackgroundWork = (input: {
   Effect.scoped(
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace("fork-turn-scoped-stop");
-      const eventsByProviderThread = new Map<
-        ProviderThreadId,
-        Queue.Queue<ProviderAdapterV2Event>
-      >();
-      const interrupts: Array<ProviderAdapterV2InterruptInput> = [];
+      const eventsByProviderThread = new Map<ProviderThreadId, Queue.Queue<ProviderAdapterEvent>>();
+      const interrupts: Array<ProviderAdapterInterruptInput> = [];
       const runningTurns = new Map<ProviderTurnId, OrchestrationV2ProviderTurn>();
       const capabilities = {
-        ...CodexProviderCapabilitiesV2,
+        ...CodexProviderCapabilities,
         turns: {
-          ...CodexProviderCapabilitiesV2.turns,
+          ...CodexProviderCapabilities.turns,
           interruptKeepsBackgroundWork: input.providerKeepsBackgroundWork,
         },
       };
-      const adapter: ProviderAdapterV2["Service"] = {
+      const adapter: ProviderAdapter["Service"] = {
         instanceId,
         driver,
         getCapabilities: () => Effect.succeed(capabilities),
@@ -74,7 +71,7 @@ const stopWithBackgroundWork = (input: {
         openSession: (session) =>
           Effect.gen(function* () {
             const now = yield* DateTime.now;
-            const events = yield* Queue.unbounded<ProviderAdapterV2Event>();
+            const events = yield* Queue.unbounded<ProviderAdapterEvent>();
             return {
               instanceId,
               driver,

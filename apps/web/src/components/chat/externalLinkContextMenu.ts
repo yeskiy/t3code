@@ -1,12 +1,11 @@
 import type { ContextMenuItem } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { type M, getMessages, msg } from "gt-react";
 
 import {
   type ForkAlternateOpenMenuEntry,
   isSafeExternalBrowserUrl,
 } from "~/fork/externalOpen/externalOpen.logic"; // fork: external open
 import { resolveForkLinkMenuEntry } from "~/fork/externalOpen/forkExternalOpen"; // fork: external open
-import { m } from "../../i18n/messages";
 
 type ExternalLinkContextMenuAction =
   | "open-in-preview"
@@ -37,12 +36,15 @@ const EXTERNAL_LINK_CONTEXT_MENU_ITEMS = [
   { id: "copy-link", label: msg("Copy Link") },
 ] as const satisfies readonly ContextMenuItem<ExternalLinkContextMenuAction>[];
 
-export function externalLinkContextMenuItems(options: {
-  readonly href?: string | undefined;
-  readonly canOpenInPreview: boolean;
-  readonly forkOpenEntry?: ForkAlternateOpenMenuEntry | null | undefined;
-  readonly threadLinkAction?: "link-to-thread" | "unlink-from-thread" | undefined;
-}): readonly ContextMenuItem<ExternalLinkContextMenuAction>[] {
+export function externalLinkContextMenuItems(
+  options: {
+    readonly href?: string | undefined;
+    readonly canOpenInPreview: boolean;
+    readonly forkOpenEntry?: ForkAlternateOpenMenuEntry | null | undefined;
+    readonly threadLinkAction?: "link-to-thread" | "unlink-from-thread" | undefined;
+  },
+  m: M,
+): readonly ContextMenuItem<ExternalLinkContextMenuAction>[] {
   // fork: show only the single alternate open entry ("Open in T3" or "Open externally").
   const forkOpenEntry =
     options.forkOpenEntry !== undefined
@@ -129,10 +131,11 @@ export async function showExternalLinkContextMenu({
   updateThreadLink,
   reportFailure,
 }: ShowExternalLinkContextMenuOptions): Promise<void> {
+  const m = await getMessages();
   let action: ExternalLinkContextMenuAction | null;
   try {
     action = await showContextMenu(
-      externalLinkContextMenuItems({ href, canOpenInPreview, threadLinkAction }),
+      externalLinkContextMenuItems({ href, canOpenInPreview, threadLinkAction }, m),
       position,
     );
   } catch (cause) {

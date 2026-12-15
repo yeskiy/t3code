@@ -18,7 +18,7 @@ interface PostSettleHoldWakeInput<E> {
 }
 
 export const handlePostSettleCommandHoldExpiry = Effect.fn(
-  "AcpAdapterV2.handlePostSettleCommandHoldExpiry",
+  "AcpAdapter.handlePostSettleCommandHoldExpiry",
 )(function* <E>(input: PostSettleHoldWakeInput<E>): Effect.fn.Return<"done" | "retry"> {
   if (input.wakePrompt === undefined || input.state.postSettleHoldWoken) {
     yield* input.finalize;

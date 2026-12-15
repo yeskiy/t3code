@@ -3,10 +3,10 @@ import type {
   ClaudeRestartReason,
   OrchestrationV2PendingBackgroundTask,
 } from "@t3tools/contracts";
-import type { ProviderAdapterV2RuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
 import { buildWorkspaceInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 
-type WorkspacePolicy = Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace">;
+type WorkspacePolicy = Pick<ProviderAdapterRuntimePolicy, "cwd" | "workspace">;
 
 const CLAUDE_WORKSPACE_CONTEXT_KEY = "workspace_folders";
 const NO_FOLDERS_TEXT = "This project no longer spans several folders.";

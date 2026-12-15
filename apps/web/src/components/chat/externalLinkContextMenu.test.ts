@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -25,12 +26,15 @@ describe("external chat link context menu", () => {
   });
 
   it("shows only Open in T3 when the fork alternate entry is app", () => {
-    const items = externalLinkContextMenuItems({
-      href: "https://example.com/docs",
-      canOpenInPreview: true,
-      forkOpenEntry: { action: "app", label: "Open in T3" },
-      threadLinkAction: "link-to-thread",
-    });
+    const items = externalLinkContextMenuItems(
+      {
+        href: "https://example.com/docs",
+        canOpenInPreview: true,
+        forkOpenEntry: { action: "app", label: "Open in T3" },
+        threadLinkAction: "link-to-thread",
+      },
+      mSource,
+    );
 
     expect(items.map((item) => [item.id, item.label])).toEqual([
       ["link-to-thread", "Link to thread"],
@@ -40,11 +44,14 @@ describe("external chat link context menu", () => {
   });
 
   it("shows only Open externally when the fork alternate entry is external", () => {
-    const items = externalLinkContextMenuItems({
-      href: "https://example.com/docs",
-      canOpenInPreview: true,
-      forkOpenEntry: { action: "external", label: "Open externally" },
-    });
+    const items = externalLinkContextMenuItems(
+      {
+        href: "https://example.com/docs",
+        canOpenInPreview: true,
+        forkOpenEntry: { action: "external", label: "Open externally" },
+      },
+      mSource,
+    );
 
     expect(items.map((item) => [item.id, item.label])).toEqual([
       ["open-external", "Open externally"],

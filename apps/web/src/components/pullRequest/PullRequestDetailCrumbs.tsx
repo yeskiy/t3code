@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { T, useGT, select } from "gt-react";
+import { type M, useMessages, T, useGT, select } from "gt-react";
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
@@ -26,13 +26,14 @@ interface CrumbsPullRequest {
 const openNumberContextMenu = (
   event: ReactMouseEvent,
   detail: CrumbsPullRequest,
+  m: M,
   onOpenInApp?: () => Promise<void>,
 ): void => {
   event.preventDefault();
   event.stopPropagation();
   void showPullRequestLinkContextMenu({
     url: detail.url,
-    openLabel: openOnHostLabel(sourceControlClients.get(detail.provider)),
+    openLabel: openOnHostLabel(sourceControlClients.get(detail.provider), m),
     position: { x: event.clientX, y: event.clientY },
     onOpenInApp,
     source: contextMenuSourceOf(event),
@@ -80,6 +81,7 @@ function NumberLink({
   openOnHostText: string;
   focusable: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const openLink = useOpenLink(threadRef);
   return (
@@ -96,6 +98,7 @@ function NumberLink({
             openNumberContextMenu(
               event,
               detail,
+              m,
               threadRef && canOpenLinksInApp(threadRef)
                 ? () => openLink(detail.url, { target: "app" })
                 : undefined,

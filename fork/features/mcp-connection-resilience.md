@@ -18,7 +18,7 @@ Claude Code is a Bun binary. Bun keeps an idle pooled socket for up to 5 minutes
 | ---------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Keep-alive time        | `apps/server/src/httpResponseErrorGuard.ts`           | `HTTP_KEEP_ALIVE_TIMEOUT_MS` is `310_000`. It is longer than the Bun pool (300 s) and the cloudflared and Tailscale serve pools (90 s). Node 26 does not apply `headersTimeout` or `requestTimeout` to an idle keep-alive socket |
 | Init recovery          | `apps/server/src/fork/mcpResilience/t3McpRecovery.ts` | When init reports `t3-code` as `failed` or `pending`, T3 reads the status. A `pending` server gets up to 10 checks, 500 ms apart. A `failed` server gets `reconnectMcpServer("t3-code")`, at most 3 times, 1 s apart             |
-| Warning                | `forkRecoverT3Mcp` in `ClaudeAdapterV2.ts`            | If all reconnects fail, the turn shows the notice "T3 tools are not available in this session: <reason>. Send the message again to retry." The log gets `fork.t3-mcp-recovery`                                                   |
+| Warning                | `forkRecoverT3Mcp` in `ClaudeAdapter.ts`              | If all reconnects fail, the turn shows the notice "T3 tools are not available in this session: <reason>. Send the message again to retry." The log gets `fork.t3-mcp-recovery`                                                   |
 | One recovery at a time | `recoverT3McpAfterInit`                               | A live Claude query runs one recovery at a time. The next init starts a new one if the server is still down                                                                                                                      |
 
 ## How the tools reach the model in the same turn
@@ -51,4 +51,4 @@ The longer keep-alive time removes the main cause: an idle pooled socket now out
 ## Turn off
 
 1. Set `HTTP_KEEP_ALIVE_TIMEOUT_MS` back to `95_000`.
-2. Remove the `forkRecoverT3Mcp` call after init in `ClaudeAdapterV2.ts`.
+2. Remove the `forkRecoverT3Mcp` call after init in `ClaudeAdapter.ts`.

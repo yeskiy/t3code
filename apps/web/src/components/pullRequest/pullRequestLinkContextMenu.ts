@@ -4,7 +4,7 @@ import {
   UNKNOWN_SOURCE_CONTROL_CLIENT,
 } from "@t3tools/client-runtime/source-control-clients";
 
-import { msg } from "gt-react";
+import { type M, mSource, getMessages, msg } from "gt-react";
 
 import {
   type ForkAlternateOpenMenuEntry,
@@ -12,7 +12,7 @@ import {
 } from "~/fork/externalOpen/externalOpen.logic"; // fork: external open
 import { resolveForkLinkMenuEntry } from "~/fork/externalOpen/forkExternalOpen"; // fork: external open
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
 
 import { toastManager } from "../ui/toast";
@@ -21,7 +21,7 @@ export type PullRequestLinkContextMenuAction = "copy-link" | "open-external" | "
 
 export const openOnHostLabel = (
   host: SourceControlDefinition,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string =>
   host === UNKNOWN_SOURCE_CONTROL_CLIENT
     ? resolve(msg("Open on host"))
@@ -29,6 +29,7 @@ export const openOnHostLabel = (
 
 export function pullRequestLinkContextMenuItems(
   openLabel: string,
+  m: M,
   forkOpenEntry?: ForkAlternateOpenMenuEntry | null,
 ): readonly ContextMenuItem<PullRequestLinkContextMenuAction>[] {
   // fork: show the single alternate open entry ("Open in T3" or "Open externally").
@@ -55,6 +56,7 @@ export async function showPullRequestLinkContextMenu({
   readonly onOpenInApp?: (() => Promise<void> | void) | undefined;
   readonly source: ContextMenuSource;
 }): Promise<void> {
+  const m = await getMessages();
   const api = readLocalApi();
   if (!api) return;
   const forkOpenEntry = resolveForkLinkMenuEntry({
@@ -64,7 +66,7 @@ export async function showPullRequestLinkContextMenu({
   let action: PullRequestLinkContextMenuAction | null = null;
   try {
     action = await api.contextMenu.show(
-      pullRequestLinkContextMenuItems(openLabel, forkOpenEntry),
+      pullRequestLinkContextMenuItems(openLabel, m, forkOpenEntry),
       position,
       source,
     );

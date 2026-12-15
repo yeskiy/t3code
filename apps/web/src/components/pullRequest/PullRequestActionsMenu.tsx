@@ -32,7 +32,6 @@ import { useId, useState } from "react";
 import { canOpenLinksInApp } from "~/browser/browserLinkTarget"; // fork: external open
 import { useOpenLink } from "~/browser/useOpenLink";
 import { resolveForkLinkMenuEntry, useForkOpenLinksIn } from "~/fork/externalOpen/forkExternalOpen"; // fork: external open
-import { m } from "~/i18n/messages";
 
 import { shortcutLabelForCommand } from "~/keybindings";
 import { pullRequestEnvironment } from "~/state/pullRequests";
@@ -213,8 +212,8 @@ export function PullRequestActionsMenu({
       setMaintainerEditsChoice(previousChoice);
       toastManager.add({
         type: "error",
-        title: m(msg("Could not save maintainer access")),
-        description: readableFailure(squashAtomCommandFailure(result), m(msg("Try again."))),
+        title: resolve(msg("Could not save maintainer access")),
+        description: readableFailure(squashAtomCommandFailure(result), resolve(msg("Try again."))),
       });
       return;
     }

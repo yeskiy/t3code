@@ -41,7 +41,8 @@ import { ProviderAdapterRegistryV2 } from "../../orchestration-v2/ProviderAdapte
 import { ThreadIssueService } from "../../orchestration-v2/ThreadIssueService.ts";
 import { ThreadImportService } from "../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadViewers from "../../orchestration-v2/ThreadViewers.ts";
-import * as HandoffTestkit from "../../peer/handoff/ThreadHandoff.testkit.ts";
+import * as HandoffImport from "../../peer/handoff/HandoffImport.ts";
+import * as ThreadHandoff from "../../peer/handoff/ThreadHandoff.ts";
 import { HostResources } from "../../resourceTelemetry/HostResources.ts";
 // fork: agent definitions
 import { forkDelegationAgentsLayerEmpty } from "../delegationAgents/delegationHooks.ts";
@@ -116,7 +117,8 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ThreadIssueService)({}),
   Layer.mock(ThreadImportService)({}),
   ThreadViewers.layer,
-  HandoffTestkit.layerUnused,
+  Layer.mock(ThreadHandoff.ThreadHandoff)({}),
+  Layer.mock(HandoffImport.HandoffImport)({}),
   Layer.mock(HostResources)({}),
   Layer.mock(ThreadLaunchService)({}),
   Layer.mock(ThreadManagementService)({}),

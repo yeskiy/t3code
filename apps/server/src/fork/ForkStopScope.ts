@@ -32,7 +32,7 @@ export const shouldPreserveProviderBackgroundWork = Effect.fn(
   readonly providerThread: OrchestrationV2ProviderThread | undefined;
   readonly getSession: (
     sessionId: NonNullable<OrchestrationV2ProviderThread["providerSessionId"]>,
-  ) => Effect.Effect<Option.Option<ProviderAdapter.ProviderAdapterV2SessionRuntime>, E>;
+  ) => Effect.Effect<Option.Option<ProviderAdapter.ProviderAdapterSessionRuntime>, E>;
 }) {
   const { scope, providerThread, getSession } = input;
   const sessionId = providerThread?.providerSessionId;

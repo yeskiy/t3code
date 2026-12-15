@@ -2,15 +2,15 @@ import { assert, describe, it } from "@effect/vitest";
 import { claudeRestartBlockedMessage } from "@t3tools/contracts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
-import * as ClaudeAdapterV2 from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import * as ClaudeAdapter from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import {
   claudeRestartBlockingItems,
   claudeRestartReason,
   claudeWorkspaceUpdate,
 } from "./claudeRestart.ts";
 
-const queryPolicy = ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(
-  ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+const queryPolicy = ClaudeAdapter.claudeRuntimeQueryPolicyForRuntimePolicy(
+  ProviderAdapter.ProviderAdapterRuntimePolicy.make({
     runtimeMode: "approval-required",
     interactionMode: "default",
     cwd: "/workspace",
@@ -21,10 +21,10 @@ const folders = [
   { name: "web", path: "/workspace/web", isGitRepository: true },
 ];
 const keyFor = (
-  workspace?: ProviderAdapter.ProviderAdapterV2RuntimeWorkspace,
+  workspace?: ProviderAdapter.ProviderAdapterRuntimeWorkspace,
   mcpServers?: Record<string, never>,
 ) =>
-  ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(
+  ClaudeAdapter.claudeEffectiveQueryPolicyKey(
     queryPolicy,
     mcpServers === undefined ? {} : { mcpServers },
     workspace,
@@ -51,9 +51,9 @@ describe("fork Claude restart", () => {
     assert.equal(reason(keyFor({ folders, extraRoots: ["/repos/shared"] }, {})), "mcp");
     assert.equal(
       reason(
-        ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(
-          ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(
-            ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        ClaudeAdapter.claudeEffectiveQueryPolicyKey(
+          ClaudeAdapter.claudeRuntimeQueryPolicyForRuntimePolicy(
+            ProviderAdapter.ProviderAdapterRuntimePolicy.make({
               runtimeMode: "full-access",
               interactionMode: "default",
               cwd: "/workspace",

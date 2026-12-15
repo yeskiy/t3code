@@ -1,4 +1,5 @@
 /* oxlint-disable t3code/no-mock-soup-in-tests -- fork test from before the upstream mock ban. */
+import { mSource } from "gt-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -68,7 +69,7 @@ describe("pullRequestLinkContextMenu", () => {
 
   it("builds exactly one alternate open item alongside Copy link", () => {
     expect(
-      pullRequestLinkContextMenuItems("Open on GitHub", {
+      pullRequestLinkContextMenuItems("Open on GitHub", mSource, {
         action: "app",
         label: "Open in T3",
       }).map((item) => [item.id, item.label]),
@@ -78,7 +79,7 @@ describe("pullRequestLinkContextMenu", () => {
     ]);
 
     expect(
-      pullRequestLinkContextMenuItems("Open on GitHub", {
+      pullRequestLinkContextMenuItems("Open on GitHub", mSource, {
         action: "external",
         label: "Open externally",
       }).map((item) => [item.id, item.label]),

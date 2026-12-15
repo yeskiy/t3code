@@ -54,7 +54,7 @@ A Claude background command (`Bash` with `run_in_background`) that runs for more
 
 1. Upstream `ProviderSessionManager.ts` keeps a session with process-bound background work pinned past `DEFAULT_MAX_IDLE_PIN_MS` (4 hours), as of upstream PR #49438. The fork adds no code for this part.
 2. **Upstream PR #36029** (`fix(server): an idle Claude thread now wakes when its background command finishes`, author Alan Yang `syanga`), ported by the fork:
-   - In `ClaudeAdapterV2.ts`, `hasPendingBackgroundWork` also checks `owedWakeTasksForNativeThread` for remembered native threads.
+   - In `ClaudeAdapter.ts`, `hasPendingBackgroundWork` also checks `owedWakeTasksForNativeThread` for remembered native threads.
    - Prevents the session manager from closing the Claude CLI process in the gap between `task_notification` clearing the roster and Claude starting its wake turn.
 
 ## Fork Layout and Upstream Hooks
@@ -66,4 +66,4 @@ A Claude background command (`Bash` with `run_in_background`) that runs for more
 - Upstream hooks (all marked `// fork:`):
   - `apps/desktop/src/app/DesktopApp.ts` - Calls `DesktopTray.install` after `applicationMenu.configure`.
   - `apps/web/src/routes/__root.tsx` - Mounts `<ForkTrayMenuListener />`.
-  - `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` - Port of PR #36029.
+  - `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` - Port of PR #36029.

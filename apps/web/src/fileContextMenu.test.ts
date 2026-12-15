@@ -1,7 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { m } from "./i18n/messages";
+import { mSource } from "gt-react";
 import { buildFileContextMenuItems, useFileContextMenu } from "./fileContextMenu";
 import type { RemoteOpenResolution } from "./remoteOpen";
 
@@ -21,7 +21,7 @@ vi.mock("@effect/atom-react", () => ({
 }));
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
-  return { ...gt, useMessages: () => gt.mFallback };
+  return { ...gt, useMessages: () => gt.mSource };
 });
 vi.mock(import("./state/session"), async (original) => ({
   ...(await original()),
@@ -43,7 +43,7 @@ const BASE_TARGET = {
 };
 
 describe("buildFileContextMenuItems", () => {
-  const resolve = m;
+  const resolve = mSource;
   const editorIcons = new Map();
   const capabilities = {
     revealLabel: "Reveal in File Explorer",

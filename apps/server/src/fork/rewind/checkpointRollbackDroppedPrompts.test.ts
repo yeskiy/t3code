@@ -28,7 +28,7 @@ import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProviderSessionManager from "../../orchestration-v2/ProviderSessionManager.ts";
-import { layerNoTaskFolders } from "../../orchestration-v2/ProviderTurnStartService.testkit.ts";
+import { layerNoTaskFolders } from "../../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import * as ThreadCommandExecutor from "../../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -45,7 +45,7 @@ it.effect("CheckpointRollbackService opts into the fallback and projects dropped
     const requestId = CommandId.make("command:rollback-dropped-prompts");
     const writtenEvents = yield* Ref.make<ReadonlyArray<OrchestrationV2DomainEvent>>([]);
     const receivedInputs = yield* Ref.make<
-      ReadonlyArray<ProviderAdapter.ProviderAdapterV2RollbackThreadInput>
+      ReadonlyArray<ProviderAdapter.ProviderAdapterRollbackThreadInput>
     >([]);
 
     const providerThread = {
@@ -86,7 +86,7 @@ it.effect("CheckpointRollbackService opts into the fallback and projects dropped
       providerTurns: [],
     } as unknown as ProjectionStore.ProjectionCheckpointRollbackContext;
 
-    const rollbackThread = vi.fn((input: ProviderAdapter.ProviderAdapterV2RollbackThreadInput) =>
+    const rollbackThread = vi.fn((input: ProviderAdapter.ProviderAdapterRollbackThreadInput) =>
       Ref.update(receivedInputs, (current) => [...current, input]).pipe(
         Effect.as({
           providerThread: input.providerThread,

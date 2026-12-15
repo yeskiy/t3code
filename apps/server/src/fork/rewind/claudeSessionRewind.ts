@@ -151,7 +151,7 @@ export const placeClaudeRewind = Effect.fn("ClaudeRewind.placeSession")(function
 
 // Moves a rolled-back Claude thread into the session that holds its rewind cursor.
 export const placeClaudeRollback = Effect.fn("ClaudeRewind.placeRollback")(function* <E>(input: {
-  readonly rollbackInput: ProviderAdapter.ProviderAdapterV2RollbackThreadInput;
+  readonly rollbackInput: ProviderAdapter.ProviderAdapterRollbackThreadInput;
   readonly resolved: {
     readonly cursor: string | null;
     readonly droppedTurns: number | undefined;

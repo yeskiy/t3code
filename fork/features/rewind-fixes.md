@@ -12,7 +12,7 @@ Port of upstream PR `pingdotgg/t3code#41126`. When a Claude turn ends without an
 
 When a rewind target turn has no real Claude cursor (for example, an older failed run or a turn stopped before its prompt started), `nearestEarlierClaudeCursor` finds the newest earlier turn of the same provider thread that has a real cursor.
 
-- **Opt-in field:** `forkEarlierCursorFallback?: true` on `ProviderAdapterV2RollbackThreadInput`.
+- **Opt-in field:** `forkEarlierCursorFallback?: true` on `ProviderAdapterRollbackThreadInput`.
 - `CheckpointRollbackService` sets `forkEarlierCursorFallback: true`.
 - Adapter tests that call `rollbackThread` without the flag keep the upstream error behavior required by the upstream adapter test.
 - **Dropped prompts:** the fallback drops the target turn and any turns without a real cursor between that earlier cursor and the target from Claude's history. T3 keeps those prompts visible in the timeline and logs `providerThreadId` and `droppedTurns`.
@@ -34,7 +34,7 @@ Upstream captures a checkpoint for every settled run, failed runs included, so t
 
 ### Part E: Dropped prompts count and web toast
 
-- `ProviderAdapterV2ThreadSnapshot` carries an optional `forkDroppedPrompts?: number` field set by `ClaudeAdapterV2.rollbackThread` when the Part B fallback runs.
+- `ProviderAdapterThreadSnapshot` carries an optional `forkDroppedPrompts?: number` field set by `ClaudeAdapter.rollbackThread` when the Part B fallback runs.
 - `OrchestrationV2AppThread` carries an optional `forkRollbackDroppedPrompts: { requestId, count } | null` field, cleared on a new rollback in `Orchestrator` and written by `CheckpointRollbackService` on `thread.metadata-updated`.
 - After `waitForRevertedMessage` finishes in `chatViewSend.ts`, `droppedPromptsNotice.ts` shows a warning toast: `"Claude no longer sees N stopped prompts before this point."` (singular for 1).
 
@@ -63,38 +63,38 @@ A recovery to a fresh Claude session keeps the same provider thread row and only
 
 ## Hook points
 
-| Upstream file                                                       | Hook                                                                                                                                                                                                  |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/provider-core/src/server/ProviderAdapter.ts`              | `forkEarlierCursorFallback` on rollback input and `forkDroppedPrompts` on thread snapshot                                                                                                             |
-| `packages/contracts/src/orchestrationV2.ts`                         | `forkRollbackDroppedPrompts` on `OrchestrationV2AppThread`                                                                                                                                            |
-| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`      | Part A `claudeTranscriptCursor`; Part B/E earlier-cursor fallback and `forkDroppedPrompts`                                                                                                            |
-| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` | Part A PR tests and Part B opt-in fallback test                                                                                                                                                       |
-| `apps/server/src/orchestration-v2/CheckpointRollbackService.ts`     | Pass `forkEarlierCursorFallback: true` and project `forkRollbackDroppedPrompts`                                                                                                                       |
-| `apps/server/src/orchestration-v2/Orchestrator.ts`                  | Clear `forkRollbackDroppedPrompts` on a new rollback request                                                                                                                                          |
-| `apps/server/src/orchestration-v2/EffectWorker.ts`                  | Read `ForkRollbackFailureClientMessage` for rollback failure messages                                                                                                                                 |
-| `apps/server/src/orchestration-v2/runtimeLayer.ts`                  | Provide `layerForkRollbackFailureClientMessage` in `layerProduction`                                                                                                                                  |
-| `apps/server/src/server.ts`                                         | Run `backfillFailedRunCheckpointsOnStartup` once at startup                                                                                                                                           |
-| `apps/web/src/components/chat/chatViewSend.ts`                      | Show the dropped-prompts toast after rewind completes                                                                                                                                                 |
-| `apps/server/src/vcs/VcsProcess.ts`                                 | Part G: retry a checkpoint restore while a worktree index swap holds `index.lock`                                                                                                                     |
-| `packages/contracts/src/orchestrationV2.ts`                         | Part H: `forkClaudeSessions` and `forkClaudeRecoverOnResume` on the provider thread native metadata                                                                                                   |
-| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`      | Part H: same-session fallback, `placeClaudeRollback`, wake clear in `rollbackThread`, resume check in `resumeThread`, orphan error result in `bufferWakeMessage`, resume boundary in the query runner |
-| `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`      | Part H: `withReplacedClaudeSession` on the failed-resume recovery                                                                                                                                     |
-| `apps/server/src/fork/rewind/failedRunHandoffBoundary.ts`           | Part C: `forkIsFailedRunHandoffBoundary`                                                                                                                                                              |
-| `apps/server/src/orchestration-v2/Orchestrator.ts`                  | Part C: the boundary acts as the baseline in `dispatchCheckpointRollback`                                                                                                                             |
-| `apps/server/src/orchestration-v2/ProjectionStore.ts`               | Part C: the rewind handoff lookup accepts the failed run's own checkpoint                                                                                                                             |
-| `apps/server/src/orchestration-v2/CheckpointRollbackService.ts`     | Part C: the boundary acts as the baseline and keeps its file restore                                                                                                                                  |
-| `packages/contracts/src/orchestrationV2.ts`                         | Part C: `findProviderHandoffAtRewindBoundary` allows a predecessor checkpoint                                                                                                                         |
-| `apps/web/src/components/ChatView.logic.ts`                         | Part C: `deriveAvailableRevertTurnCounts` accepts the failed run's own checkpoint                                                                                                                     |
+| Upstream file                                                     | Hook                                                                                                                                                                                                  |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/provider-core/src/server/ProviderAdapter.ts`            | `forkEarlierCursorFallback` on rollback input and `forkDroppedPrompts` on thread snapshot                                                                                                             |
+| `packages/contracts/src/orchestrationV2.ts`                       | `forkRollbackDroppedPrompts` on `OrchestrationV2AppThread`                                                                                                                                            |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`      | Part A `claudeTranscriptCursor`; Part B/E earlier-cursor fallback and `forkDroppedPrompts`                                                                                                            |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts` | Part A PR tests and Part B opt-in fallback test                                                                                                                                                       |
+| `apps/server/src/orchestration-v2/CheckpointRollbackService.ts`   | Pass `forkEarlierCursorFallback: true` and project `forkRollbackDroppedPrompts`                                                                                                                       |
+| `apps/server/src/orchestration-v2/Orchestrator.ts`                | Clear `forkRollbackDroppedPrompts` on a new rollback request                                                                                                                                          |
+| `apps/server/src/orchestration-v2/EffectWorker.ts`                | Read `ForkRollbackFailureClientMessage` for rollback failure messages                                                                                                                                 |
+| `apps/server/src/orchestration-v2/runtimeLayer.ts`                | Provide `layerForkRollbackFailureClientMessage` in `layerProduction`                                                                                                                                  |
+| `apps/server/src/server.ts`                                       | Run `backfillFailedRunCheckpointsOnStartup` once at startup                                                                                                                                           |
+| `apps/web/src/components/chat/chatViewSend.ts`                    | Show the dropped-prompts toast after rewind completes                                                                                                                                                 |
+| `apps/server/src/vcs/VcsProcess.ts`                               | Part G: retry a checkpoint restore while a worktree index swap holds `index.lock`                                                                                                                     |
+| `packages/contracts/src/orchestrationV2.ts`                       | Part H: `forkClaudeSessions` and `forkClaudeRecoverOnResume` on the provider thread native metadata                                                                                                   |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`      | Part H: same-session fallback, `placeClaudeRollback`, wake clear in `rollbackThread`, resume check in `resumeThread`, orphan error result in `bufferWakeMessage`, resume boundary in the query runner |
+| `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`    | Part H: `withReplacedClaudeSession` on the failed-resume recovery                                                                                                                                     |
+| `apps/server/src/fork/rewind/failedRunHandoffBoundary.ts`         | Part C: `forkIsFailedRunHandoffBoundary`                                                                                                                                                              |
+| `apps/server/src/orchestration-v2/Orchestrator.ts`                | Part C: the boundary acts as the baseline in `dispatchCheckpointRollback`                                                                                                                             |
+| `apps/server/src/orchestration-v2/ProjectionStore.ts`             | Part C: the rewind handoff lookup accepts the failed run's own checkpoint                                                                                                                             |
+| `apps/server/src/orchestration-v2/CheckpointRollbackService.ts`   | Part C: the boundary acts as the baseline and keeps its file restore                                                                                                                                  |
+| `packages/contracts/src/orchestrationV2.ts`                       | Part C: `findProviderHandoffAtRewindBoundary` allows a predecessor checkpoint                                                                                                                         |
+| `apps/web/src/components/ChatView.logic.ts`                       | Part C: `deriveAvailableRevertTurnCounts` accepts the failed run's own checkpoint                                                                                                                     |
 
 ## Turn off
 
-| Part   | How to turn off                                                                                                                              |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Part A | Remove `claudeTranscriptCursor` calls in `ClaudeAdapterV2.ts` (or drop once upstream merges PR #41126)                                       |
-| Part B | Remove `forkEarlierCursorFallback: true` from `CheckpointRollbackService.ts`                                                                 |
-| Part C | Remove the Part C handoff boundary hooks                                                                                                     |
-| Part D | Remove `Layer.provide(layerForkRollbackFailureClientMessage)` from `runtimeLayer.ts`                                                         |
-| Part E | Remove `notifyForkRollbackDroppedPrompts` from `chatViewSend.ts` and `forkRollbackDroppedPrompts` from `CheckpointRollbackService.ts`        |
-| Part F | Remove `backfillFailedRunCheckpointsOnStartup` from `server.ts`                                                                              |
-| Part G | Remove the `restoreCheckpoint` retry branch from `VcsProcess.run` in `VcsProcess.ts`                                                         |
-| Part H | Remove the Part H `// fork:` hooks in `ClaudeAdapterV2.ts` and `ProviderTurnStartService.ts`, and the `sameSession` argument of the fallback |
+| Part   | How to turn off                                                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Part A | Remove `claudeTranscriptCursor` calls in `ClaudeAdapter.ts` (or drop once upstream merges PR #41126)                                       |
+| Part B | Remove `forkEarlierCursorFallback: true` from `CheckpointRollbackService.ts`                                                               |
+| Part C | Remove the Part C handoff boundary hooks                                                                                                   |
+| Part D | Remove `Layer.provide(layerForkRollbackFailureClientMessage)` from `runtimeLayer.ts`                                                       |
+| Part E | Remove `notifyForkRollbackDroppedPrompts` from `chatViewSend.ts` and `forkRollbackDroppedPrompts` from `CheckpointRollbackService.ts`      |
+| Part F | Remove `backfillFailedRunCheckpointsOnStartup` from `server.ts`                                                                            |
+| Part G | Remove the `restoreCheckpoint` retry branch from `VcsProcess.run` in `VcsProcess.ts`                                                       |
+| Part H | Remove the Part H `// fork:` hooks in `ClaudeAdapter.ts` and `ProviderTurnStartService.ts`, and the `sameSession` argument of the fallback |
