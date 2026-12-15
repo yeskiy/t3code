@@ -17,6 +17,7 @@ import {
   selectEnvironmentAxis,
 } from "./settingsScopeAxis";
 import { textDirection } from "~/textDirection";
+import { ForkSessionImportSettingsRow } from "~/fork/sessionImport/entryPoints"; // fork: session import
 
 export function ProjectsSettings() {
   const gt = useGT();
@@ -38,6 +39,8 @@ export function ProjectsSettings() {
           ) : null}
         </div>
         <ImportProjectsSection />
+        {/* fork: session import */}
+        <ForkSessionImportSettingsRow />
       </SettingsPageContainer>
     ) : null;
   // Keep the panel mounted so it can follow members when regrouping changes the project key.
@@ -75,6 +78,8 @@ export function ProjectsSettings() {
               </Button>
             </PageEmptyState>
             <ImportProjectsSection />
+            {/* fork: session import */}
+            <ForkSessionImportSettingsRow />
             {projectScopeMenuGroups(groups, value).length > 0 ? (
               <SettingsSection title={gt`Your projects`} variant="plain">
                 <SettingsScopeNotice inline target="project" />

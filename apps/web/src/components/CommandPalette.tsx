@@ -274,6 +274,7 @@ import {
   useCommandPaletteThreadItems,
 } from "./CommandPaletteThreadItems";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
+import { forkSessionImportPaletteItem } from "../fork/sessionImport/entryPoints"; // fork: session import
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 import {
   PORT_FORWARD_GROUP_PREFIX,
@@ -1624,6 +1625,9 @@ function OpenCommandPaletteDialog(props: {
       run: () => startScratchThread(scratchTargetEnvironmentId),
     });
   }
+
+  // fork: session import, listed only for a search like the settings rows
+  if (deferredQuery.trim().length > 0) actionItems.push(forkSessionImportPaletteItem(navigate));
 
   if (triageEnvironmentId !== null && canTriage) {
     actionItems.push({

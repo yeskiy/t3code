@@ -112,6 +112,11 @@ import {
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "../localApi";
+// fork: session import
+import {
+  forkOpenSessionImport,
+  forkSidebarImportMenuItem,
+} from "../fork/sessionImport/entryPoints";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
@@ -1366,6 +1371,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ]
                 : []),
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
+              forkSidebarImportMenuItem, // fork: session import
             ],
             position,
             source,
@@ -1385,6 +1391,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "project-settings":
             openProjectSettings(group);
+            return;
+          case forkSidebarImportMenuItem.id: // fork: session import
+            void forkOpenSessionImport(router.navigate, group.id);
             return;
         }
       })();

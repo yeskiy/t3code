@@ -75,7 +75,11 @@ function ForkSessionImportContent(props: {
         instanceId: provider.instanceId,
         displayName: provider.displayName ?? provider.instanceId,
       }))}
-      presetProjectId={props.presetProjectId}
+      presetProjectId={
+        projects.some((project) => project.id === props.presetProjectId)
+          ? props.presetProjectId
+          : null
+      }
       resolve={async (items) => {
         const outcome = await resolve({ environmentId, input: { items: [...items] } });
         return outcome._tag === "Failure" ? failureMessage(outcome) : outcome.value;
