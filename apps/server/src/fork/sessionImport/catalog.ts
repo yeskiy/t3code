@@ -21,6 +21,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionRuntime from "../../persistence/ProviderSessionRuntime.ts";
 import type * as ServerSettings from "../../serverSettings.ts";
 import { decodeImportedTranscriptPayload } from "../../project/AgentSessionScanner.ts";
+import { forkCopySessionId } from "./copySession.ts";
 import { type ForkDiscoveryCut, forkDiscoverSessionFiles } from "./discover.ts";
 import { type ForkMergedFile, forkMergeEntries } from "./fileKey.ts";
 import { forkInstanceSessionRoots } from "./instanceHomes.ts";
@@ -153,14 +154,21 @@ export const makeForkSessionCatalog = Effect.fn("fork.sessionImport.makeCatalog"
     details: ForkRowDetails,
     imported: ReadonlyArray<ImportedSource>,
     suggestion: { readonly projectId: ProjectId | null; readonly instanceId: ProviderInstanceId },
+    projects: ReadonlyArray<ForkProjectRoot>,
   ): ForkSessionRow => {
     const instanceIds = new Set<string>(file.instances.map((entry) => entry.instanceId));
+    const copyIds = new Set(
+      file.provider === "claudeAgent"
+        ? projects.map((project) => forkCopySessionId(details.sessionId, project.projectId))
+        : [],
+    );
     const threads = imported
       .filter(
         ({ key, source }) =>
           key === file.key ||
           (source.provider === file.provider &&
-            source.providerSessionId === details.sessionId &&
+            (source.providerSessionId === details.sessionId ||
+              copyIds.has(source.providerSessionId)) &&
             instanceIds.has(source.providerInstanceId)),
       )
       .map(({ thread }) => thread);
@@ -262,7 +270,7 @@ export const makeForkSessionCatalog = Effect.fn("fork.sessionImport.makeCatalog"
                 group.filter(({ details }) => !details.codexSubagent),
                 ({ file, details }) =>
                   Effect.map(suggest(file, details, projects, allowed), (suggestion) => {
-                    const row = toRow(file, details, imported, suggestion);
+                    const row = toRow(file, details, imported, suggestion, projects);
                     latest.set(file.key, { file, details, row });
                     return row;
                   }),

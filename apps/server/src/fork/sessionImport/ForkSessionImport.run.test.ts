@@ -199,6 +199,23 @@ it.layer(NodeServices.layer)("ForkSessionImport run", (it) => {
       expect(outcome.threadId).toBe(`import:claudeAgent:${newId}`);
       expect((yield* runtimeCwd(ThreadId.make(`import:claudeAgent:${newId}`)))?.cwd).toBe(b);
       expect(sha256(yield* fileSystem.readFile(filePath))).toBe(before);
+
+      const again = yield* importRows(
+        stack,
+        (row) => row.filePath === filePath,
+        { instanceId: "claudeAgent", projectId: "b" },
+        { b },
+      );
+      expect(again.outcomes).toEqual([
+        expect.objectContaining({ status: "already_imported", threadId: outcome.threadId }),
+      ]);
+      expect(yield* fileSystem.readDirectory(path.dirname(outcome.copiedTo ?? ""))).toEqual([
+        `${newId}.jsonl`,
+      ]);
+      const source = (yield* stack.service.catalog({}).pipe(Stream.runCollect))
+        .flatMap((event) => (event.type === "rows" ? event.rows : []))
+        .find((row) => row.filePath === filePath);
+      expect(source?.imported.map((thread) => thread.projectId)).toEqual(["b"]);
     }).pipe(Effect.scoped, Effect.provide(layerImportPersistence)),
   );
 

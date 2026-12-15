@@ -1,5 +1,7 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a stable copy id needs a SHA-256 digest.
+import * as NodeCrypto from "node:crypto";
+
 import { ForkSessionImportError } from "@t3tools/contracts";
-import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { isSameOrInsideProjectPath } from "@t3tools/shared/path";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -14,7 +16,22 @@ const SIDECAR_FOLDERS = ["subagents", "tool-results"] as const;
 export interface ForkCopyResult {
   readonly filePath: string;
   readonly sessionId: string;
+  /** True when an earlier import already wrote this copy. */
+  readonly reused: boolean;
 }
+
+/** One stable UUID per source session and target project, so a second import finds the first. */
+export const forkCopySessionId = (oldId: string, projectId: string): string =>
+  ((hex) =>
+    [
+      hex.slice(0, 8),
+      hex.slice(8, 12),
+      `5${hex.slice(13, 16)}`,
+      `${((Number.parseInt(hex[16]!, 16) & 3) | 8).toString(16)}${hex.slice(17, 20)}`,
+      hex.slice(20, 32),
+    ].join("-"))(
+    NodeCrypto.createHash("sha256").update(`${oldId.toLowerCase()}\n${projectId}`).digest("hex"),
+  );
 
 const refuse = (message: string) => new ForkSessionImportError({ message });
 
@@ -83,7 +100,10 @@ const realInside = Effect.fn("fork.sessionImport.realInside")(function* (
 
 /** Removes a copy that no thread uses. Never touches a file outside `<configDir>/projects`. */
 export const forkRemoveClaudeCopy = Effect.fn("fork.sessionImport.removeClaudeCopy")(
-  function* (input: { readonly configDir: string; readonly copy: ForkCopyResult }) {
+  function* (input: {
+    readonly configDir: string;
+    readonly copy: Pick<ForkCopyResult, "filePath" | "sessionId">;
+  }) {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const realRoot = yield* realProjectsDir(input.configDir);
@@ -108,13 +128,14 @@ export const forkRemoveClaudeCopy = Effect.fn("fork.sessionImport.removeClaudeCo
     effect.pipe(Effect.catch((error) => Effect.logWarning("Session copy removal failed", error))),
 );
 
-/** Copies a Claude session under a new id into the project folder of the target root. */
+/** Copies a Claude session under a stable new id into the project folder of the target root. */
 export const forkCopyClaudeSession = Effect.fn("fork.sessionImport.copyClaudeSession")(
   function* (input: {
     readonly sourcePath: string;
     readonly configDir: string;
     readonly oldCwd: string | null;
     readonly targetRoot: string;
+    readonly projectId: string;
   }) {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -127,7 +148,7 @@ export const forkCopyClaudeSession = Effect.fn("fork.sessionImport.copyClaudeSes
       return yield* refuse("The session file is outside the Claude projects folder.");
     }
     const oldId = fileName.slice(0, -".jsonl".length);
-    const sessionId = yield* randomUuidV4;
+    const sessionId = forkCopySessionId(oldId, input.projectId);
     const folder = path.join(input.configDir, "projects", forkClaudeProjectSlug(input.targetRoot));
     const filePath = path.join(folder, `${sessionId}.jsonl`);
     const text = yield* fileSystem
@@ -140,18 +161,21 @@ export const forkCopyClaudeSession = Effect.fn("fork.sessionImport.copyClaudeSes
     yield* fileSystem
       .makeDirectory(folder, { recursive: true })
       .pipe(Effect.mapError(() => refuse("The project folder for the copy cannot be made.")));
-    yield* fileSystem
-      .writeFileString(filePath, contents, { flag: "wx" })
-      .pipe(
-        Effect.mapError((error) =>
-          refuse(
-            error.reason._tag === "AlreadyExists"
-              ? `A session file named ${sessionId}.jsonl already exists.`
-              : "The copy cannot be written.",
-          ),
-        ),
-      );
-    const copy = { filePath, sessionId } satisfies ForkCopyResult;
+    const written = yield* fileSystem.writeFileString(filePath, contents, { flag: "wx" }).pipe(
+      Effect.as(true),
+      Effect.catchIf(
+        (error) => error.reason._tag === "AlreadyExists",
+        () => Effect.succeed(false),
+      ),
+      Effect.mapError(() => refuse("The copy cannot be written.")),
+    );
+    if (!written) {
+      if (!(yield* realInside(realRoot, filePath))) {
+        return yield* refuse(`A session file named ${sessionId}.jsonl already exists.`);
+      }
+      return { filePath, sessionId, reused: true } satisfies ForkCopyResult;
+    }
+    const copy = { filePath, sessionId, reused: false } satisfies ForkCopyResult;
     const sourceSidecar = path.join(path.dirname(input.sourcePath), oldId);
     yield* Effect.forEach(
       SIDECAR_FOLDERS,

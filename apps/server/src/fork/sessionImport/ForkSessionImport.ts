@@ -274,6 +274,7 @@ const make = Effect.fn("ForkSessionImport.make")(function* (
             configDir: instance.homePath,
             oldCwd: entry.row.cwd,
             targetRoot: resolved.targetRoot ?? "",
+            projectId,
           }).pipe(Effect.result)
         : null;
     if (copied?._tag === "Failure") return done("failed", copied.failure.message);
@@ -326,7 +327,7 @@ const make = Effect.fn("ForkSessionImport.make")(function* (
         message: windowed ? WINDOWED_MESSAGE : null,
       } satisfies ForkSessionRunOutcome;
     }
-    if (prepared.copy !== null) {
+    if (prepared.copy !== null && !prepared.copy.result.reused) {
       yield* forkRemoveClaudeCopy({
         configDir: prepared.copy.configDir,
         copy: prepared.copy.result,

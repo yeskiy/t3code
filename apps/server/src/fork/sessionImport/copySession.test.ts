@@ -6,12 +6,13 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as Random from "effect/Random";
 
 import { forkClaudeProjectSlug } from "./claudeSlug.ts";
-import { forkCopyClaudeSession, forkRemoveClaudeCopy } from "./copySession.ts";
+import { forkCopyClaudeSession, forkCopySessionId, forkRemoveClaudeCopy } from "./copySession.ts";
 import { FORK_CLAUDE_SESSION_FILE_PATTERN } from "./discover.ts";
 import { SESSION_ID, jsonl, makeTempDir, writeFixture } from "./sessionImport.testkit.ts";
+
+const projectId = "project-b";
 
 const sha256 = (bytes: Uint8Array) => NodeCrypto.createHash("sha256").update(bytes).digest("hex");
 
@@ -42,7 +43,13 @@ it.layer(NodeServices.layer)("forkCopyClaudeSession", (it) => {
       writeFixture(path.join(sourceFolder, SESSION_ID, "subagents", "agent-1.jsonl"), "{}\n");
       writeFixture(path.join(sourceFolder, SESSION_ID, "tool-results", "r1.txt"), "output");
 
-      const copy = yield* forkCopyClaudeSession({ sourcePath, configDir, oldCwd, targetRoot });
+      const copy = yield* forkCopyClaudeSession({
+        sourcePath,
+        configDir,
+        oldCwd,
+        targetRoot,
+        projectId,
+      });
 
       expect(copy.sessionId).not.toBe(SESSION_ID);
       expect(FORK_CLAUDE_SESSION_FILE_PATTERN.test(`${copy.sessionId}.jsonl`)).toBe(true);
@@ -73,20 +80,25 @@ it.layer(NodeServices.layer)("forkCopyClaudeSession", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("never overwrites an existing file", () =>
+  it.effect("derives one stable copy id per session and project", () =>
+    Effect.sync(() => {
+      const id = forkCopySessionId(SESSION_ID, projectId);
+      expect(id).toBe(forkCopySessionId(SESSION_ID.toUpperCase(), projectId));
+      expect(id).not.toBe(forkCopySessionId(SESSION_ID, "project-c"));
+      expect(id).not.toBe(SESSION_ID);
+      expect(FORK_CLAUDE_SESSION_FILE_PATTERN.test(`${id}.jsonl`)).toBe(true);
+    }),
+  );
+
+  it.effect("reuses an earlier copy and never overwrites it", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const { configDir, oldCwd, targetRoot, sourcePath } = yield* fixture();
-      const copyWithSeed = forkCopyClaudeSession({
-        sourcePath,
-        configDir,
-        oldCwd,
-        targetRoot,
-      }).pipe(Random.withSeed(7));
-      const first = yield* copyWithSeed;
+      const copy = forkCopyClaudeSession({ sourcePath, configDir, oldCwd, targetRoot, projectId });
+      const first = yield* copy;
+      expect(first.reused).toBe(false);
       yield* fileSystem.writeFileString(first.filePath, "kept");
-      const error = yield* copyWithSeed.pipe(Effect.flip);
-      expect(error.message).toBe(`A session file named ${first.sessionId}.jsonl already exists.`);
+      expect(yield* copy).toEqual({ ...first, reused: true });
       expect(yield* fileSystem.readFileString(first.filePath)).toBe("kept");
     }).pipe(Effect.scoped),
   );
@@ -100,6 +112,7 @@ it.layer(NodeServices.layer)("forkCopyClaudeSession", (it) => {
         configDir,
         oldCwd,
         targetRoot,
+        projectId,
       }).pipe(Effect.flip);
       expect(error.message).toBe("The session file is outside the Claude projects folder.");
     }).pipe(Effect.scoped),
@@ -111,7 +124,13 @@ it.layer(NodeServices.layer)("forkCopyClaudeSession", (it) => {
       const { path, tmp, configDir, oldCwd, targetRoot, sourceFolder, sourcePath } =
         yield* fixture();
       writeFixture(path.join(sourceFolder, SESSION_ID, "subagents", "agent-1.jsonl"), "{}\n");
-      const copy = yield* forkCopyClaudeSession({ sourcePath, configDir, oldCwd, targetRoot });
+      const copy = yield* forkCopyClaudeSession({
+        sourcePath,
+        configDir,
+        oldCwd,
+        targetRoot,
+        projectId,
+      });
       const outside = writeFixture(path.join(tmp, "outside", `${SESSION_ID}.jsonl`), "{}\n");
 
       yield* forkRemoveClaudeCopy({
