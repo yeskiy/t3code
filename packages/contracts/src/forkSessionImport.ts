@@ -105,6 +105,8 @@ export const ForkSessionResolvedItem = Schema.Struct({
   mode: Schema.Literals(["in-place", "copy", "none"]),
   guard: ForkSessionGuardVerdict,
   problems: Schema.Array(TrimmedNonEmptyString),
+  /** True when one of the problems stops the import. Other problems are notes. */
+  blocked: Schema.Boolean,
 });
 export type ForkSessionResolvedItem = typeof ForkSessionResolvedItem.Type;
 

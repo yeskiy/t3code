@@ -70,7 +70,7 @@ it.layer(NodeServices.layer)("ForkSessionImport catalog", (it) => {
       linkFolder(shared, path.join(tmp, "claude-pag", "projects"));
       const reads = yield* Ref.make(0);
       yield* Effect.gen(function* () {
-        const catalog = yield* makeForkSessionCatalog;
+        const catalog = yield* makeForkSessionCatalog();
         const first = yield* collect(catalog.catalog({}));
         const rows = rowsOf(first);
         expect(rows).toHaveLength(3);
@@ -123,7 +123,7 @@ it.layer(NodeServices.layer)("ForkSessionImport catalog", (it) => {
           sessionId: SESSION_ID,
           projectId: ProjectId.make("project-x"),
         });
-        const catalog = yield* makeForkSessionCatalog;
+        const catalog = yield* makeForkSessionCatalog();
         return { threadId, events: yield* collect(catalog.catalog({})) };
       }).pipe(
         Effect.provide(

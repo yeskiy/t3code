@@ -5,6 +5,8 @@ import {
   ForkSessionImportError,
   type ForkSessionImportedThread,
   type ForkSessionRow,
+  type ProjectId,
+  type ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
@@ -23,6 +25,7 @@ import { type ForkDiscoveryCut, forkDiscoverSessionFiles } from "./discover.ts";
 import { type ForkMergedFile, forkMergeEntries } from "./fileKey.ts";
 import { forkInstanceSessionRoots } from "./instanceHomes.ts";
 import { type ForkRowDetails, forkReadRowDetails } from "./rowDetails.ts";
+import { type ForkProjectRoot, forkSuggestInstance, forkSuggestProject } from "./targets.ts";
 
 const DETAIL_CONCURRENCY = 4;
 const ROWS_PER_EVENT = 100;
@@ -63,8 +66,19 @@ const countCuts = (cuts: ReadonlyArray<ForkDiscoveryCut>): ReadonlyArray<ForkSes
     .values(),
 ];
 
+/** Projects and guard checks for the suggested target of each row. */
+export interface ForkCatalogTargets {
+  readonly projects: Effect.Effect<ReadonlyArray<ForkProjectRoot>, ForkSessionImportError>;
+  readonly allowed: (
+    instanceId: ProviderInstanceId,
+    projectId: ProjectId,
+  ) => Effect.Effect<boolean>;
+}
+
 /** The cached catalog: details of each physical file, read again only when the file changes. */
-export const makeForkSessionCatalog = Effect.gen(function* () {
+export const makeForkSessionCatalog = Effect.fn("fork.sessionImport.makeCatalog")(function* (
+  targets?: ForkCatalogTargets,
+) {
   const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const platform = yield* HostProcess.Platform;
@@ -138,6 +152,7 @@ export const makeForkSessionCatalog = Effect.gen(function* () {
     file: ForkMergedFile,
     details: ForkRowDetails,
     imported: ReadonlyArray<ImportedSource>,
+    suggestion: { readonly projectId: ProjectId | null; readonly instanceId: ProviderInstanceId },
   ): ForkSessionRow => {
     const instanceIds = new Set<string>(file.instances.map((entry) => entry.instanceId));
     const threads = imported
@@ -161,14 +176,35 @@ export const makeForkSessionCatalog = Effect.gen(function* () {
       sizeBytes: file.primary.sizeBytes,
       messageCount: details.messageCount,
       detail: details.detail,
-      instances: file.instances.map((entry) => ({
-        instanceId: entry.instanceId,
-        filePath: entry.filePath,
-      })),
+      instances: file.instances
+        .toSorted(
+          (left, right) =>
+            Number(left.instanceId !== suggestion.instanceId) -
+            Number(right.instanceId !== suggestion.instanceId),
+        )
+        .map((entry) => ({ instanceId: entry.instanceId, filePath: entry.filePath })),
       imported: [...new Map(threads.map((thread) => [thread.threadId, thread])).values()],
-      suggestedProjectId: null,
+      suggestedProjectId: suggestion.projectId,
     };
   };
+
+  const suggest = Effect.fn("fork.sessionImport.suggest")(function* (
+    file: ForkMergedFile,
+    details: ForkRowDetails,
+    projects: ReadonlyArray<ForkProjectRoot>,
+    allowed: (instanceId: ProviderInstanceId, projectId: ProjectId) => Effect.Effect<boolean>,
+  ) {
+    const projectId = yield* forkSuggestProject(details.cwd, projects);
+    const instanceId =
+      projectId === null || targets === undefined
+        ? file.primary.instanceId
+        : yield* forkSuggestInstance({
+            provider: file.provider,
+            instances: file.instances.map((entry) => entry.instanceId),
+            allowed: (instance) => allowed(instance, projectId),
+          });
+    return { projectId, instanceId };
+  });
 
   const catalog = (input: { readonly refresh?: boolean | undefined }) =>
     Stream.unwrap(
@@ -182,6 +218,16 @@ export const makeForkSessionCatalog = Effect.gen(function* () {
         );
         const discoveryCuts = items.flatMap((item) => (item.type === "cut" ? [item] : []));
         const imported = yield* importedSources;
+        const projects = targets === undefined ? [] : yield* targets.projects;
+        const verdicts = new Map<string, boolean>();
+        const allowed = (instanceId: ProviderInstanceId, projectId: ProjectId) =>
+          verdicts.has(`${instanceId}\0${projectId}`)
+            ? Effect.succeed(verdicts.get(`${instanceId}\0${projectId}`) === true)
+            : (targets?.allowed(instanceId, projectId) ?? Effect.succeed(true)).pipe(
+                Effect.tap((verdict) =>
+                  Effect.sync(() => verdicts.set(`${instanceId}\0${projectId}`, verdict)),
+                ),
+              );
         const filesRead = yield* Ref.make(0);
         const subagents = yield* Ref.make<ReadonlyArray<ForkDiscoveryCut>>([]);
         latest.clear();
@@ -212,13 +258,15 @@ export const makeForkSessionCatalog = Effect.gen(function* () {
                     reason: SUBAGENT_CUT_REASON,
                   })),
               ]);
-              const rows = group
-                .filter(({ details }) => !details.codexSubagent)
-                .map(({ file, details }) => {
-                  const row = toRow(file, details, imported);
-                  latest.set(file.key, { file, details, row });
-                  return row;
-                });
+              const rows = yield* Effect.forEach(
+                group.filter(({ details }) => !details.codexSubagent),
+                ({ file, details }) =>
+                  Effect.map(suggest(file, details, projects, allowed), (suggestion) => {
+                    const row = toRow(file, details, imported, suggestion);
+                    latest.set(file.key, { file, details, row });
+                    return row;
+                  }),
+              );
               const read = yield* Ref.updateAndGet(filesRead, (count) => count + group.length);
               return [
                 ...(rows.length === 0 ? [] : [{ type: "rows", rows } as const]),

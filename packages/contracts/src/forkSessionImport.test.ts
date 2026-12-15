@@ -80,6 +80,7 @@ describe("forkSessionImport contracts", () => {
           mode: "copy",
           guard: { type: "refused", message: "Personal may not work in E:/Projects/Opened/@pag" },
           problems: [],
+          blocked: false,
         },
       ],
     });
