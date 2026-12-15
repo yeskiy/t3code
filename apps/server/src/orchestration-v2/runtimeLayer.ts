@@ -76,6 +76,11 @@ import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 import * as ForkToolCallControl from "../fork/ForkToolCallControl.ts";
 // fork: agent definitions
 import * as ForkDelegationAgents from "../fork/delegationAgents/ForkDelegationAgents.ts";
+// fork: history edit
+import * as ForkHistoryEdit from "../fork/historyEdit/ForkHistoryEdit.ts";
+import * as ForkHistoryEditLock from "../fork/historyEdit/lock/ForkHistoryEditLock.ts";
+import * as ForkHistoryAdapters from "../fork/historyEdit/native/registry.ts";
+import * as ForkHistorySessions from "../fork/historyEdit/sessions.ts";
 // fork: real rollback failure reason.
 import { layerForkRollbackFailureClientMessage } from "../fork/rewind/rollbackFailureMessage.ts";
 
@@ -421,6 +426,19 @@ export const layerCore = Layer.mergeAll(
   ),
   // fork: agent definitions shared by RunExecutionService and OrchestratorMcpService
   ForkDelegationAgents.layer,
+  // fork: history edit, with the lock and thread lock instances the orchestrator holds
+  ForkHistoryEdit.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        layerEventSink,
+        ForkHistoryEditLock.layer,
+        ThreadCommandExecutor.layer,
+        IdAllocator.layer,
+        ForkHistoryAdapters.layer,
+        ForkHistorySessions.layer.pipe(Layer.provide(layerProviderSessionManagerProvided)),
+      ),
+    ),
+  ),
   layerProviderContinuationWorkerProvided,
   layerThreadTitleRegenerationProvided,
 );
