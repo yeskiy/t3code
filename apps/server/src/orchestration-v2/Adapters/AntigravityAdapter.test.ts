@@ -1598,25 +1598,7 @@ describe("AntigravityAdapter work after the prompt ends", () => {
     }).pipe(Effect.provide(layerSession)),
   );
 
-  it.effect("settles a silent background command after the post-settle hold timeout", () =>
-    Effect.gen(function* () {
-      const agy = yield* openRunningCommand({ WaitMsBeforeAsync: 10000 });
-      const turn = yield* agy.thread.startTurn("chart");
-      yield* agy.awaitPromptSettled();
-      yield* TestClock.adjust("20 minutes");
-      yield* TestClock.adjust("11 minutes");
-      const terminal = yield* turn.awaitTerminal();
-      assert.equal(terminal.status, "completed");
-      assert.isNull(terminal.failure);
-      assert.lengthOf(agy.offers, 0);
-      assert.equal(
-        agy.harness
-          .turnItems(turn)
-          .find((i) => i.nativeItemRef?.nativeId === agy.command.toolCallId)?.status,
-        "completed",
-      );
-    }).pipe(Effect.provide(layerSession)),
-  );
+  // fork: the hold wakes the agent first. AntigravityAdapter.fork.test.ts covers this hold expiry.
 
   it.effect("handles two parallel background commands finishing 500 ms apart", () =>
     Effect.gen(function* () {

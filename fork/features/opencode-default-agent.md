@@ -47,10 +47,10 @@ The OpenCode settings schema has no `defaultAgent` key. The schema ignores unkno
 
 ## Files
 
-| File                                                                    | Change                                                                            |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `packages/provider-opencode/src/server/v2/adapter.ts`                   | `configuredAgent`, `defaultAgentIn`, `agentsIn`, `switchToTurnAgent`, warning     |
-| `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.testkit.ts` | `config` option: the mocked server answers `GET /api/config` with `default_agent` |
-| `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`    | Default agent, plan and return, no default, fallback, and project config tests    |
+| File                                                                      | Change                                                                            |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `packages/provider-opencode/src/server/v2/adapter.ts`                     | `configuredAgent`, `defaultAgentIn`, `agentsIn`, `switchToTurnAgent`, warning     |
+| `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.testkit.ts`   | `config` option: the mocked server answers `GET /api/config` with `default_agent` |
+| `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.fork.test.ts` | Default agent, plan and return, no default, fallback, and project config tests    |
 
 The v1 OpenCode adapter (`server/adapter.ts`) sends no agent for a normal turn, so OpenCode uses its own `default_agent` there too.

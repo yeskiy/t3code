@@ -133,6 +133,8 @@ Four RPCs serve the views and the editor. The two reads use `AuthOrchestrationRe
 | `apps/web/src/components/settings/ProviderSettingsPanel.tsx`     | `ForkDelegationAgentsSection` after `ForkMcpScopeSection`                                                                                                    |
 | `apps/server/src/provider/agentContextBudget.json`               | Account for the `agent` field on `delegate_task` (+26 bytes)                                                                                                 |
 
+`apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.fork.test.ts` tests that `forkAgent` reaches the Claude query options through `forkClaudeLaunch`.
+
 ## Turn off
 
 Empty the `<stateDir>\agents` folder. No agent then resolves, and `delegate_task` works as upstream.
