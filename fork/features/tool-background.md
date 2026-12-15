@@ -23,3 +23,7 @@ When Claude runs a long foreground shell command (Bash or Windows PowerShell) or
   - `ForkMoveToBackgroundButton` renders **Move to background** (when movable) and **Stop** (`Stop this command`, when stoppable) on `LiveWorkEntryTimelineRow` (`work-live`), `TimelineWorkEntryRow` (expanded work rows), and `V2LifecycleRow` (`subagent` rows) without nesting buttons.
   - `useForkForegroundToolTracker` publishes the focused thread's newest running movable and stoppable tool calls to `foregroundToolContext`, feeds `foregroundToolRunning` into keybinding resolution, and shows reason-specific error toasts when a move or stop is rejected.
   - `ChatView` handles `toolCall.moveToBackground` (`Ctrl+B` by default, yielding to rich-text bold when text is selected and to the terminal when focused) and `toolCall.stop` (bindable in settings).
+
+## Tests
+
+`apps/server/src/fork/ForkToolCallControl.test.ts` tests the server control. `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.fork.test.ts` tests `moveToolCallToBackground` and `stopToolCall` in the Claude adapter.

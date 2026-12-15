@@ -41,6 +41,10 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
   - If Claude does not end the turn within 10 seconds, the adapter clears the turn-scoped marker and falls back to `query.close()`. If `close()` also times out, it fails with `ProviderAdapterInterruptTimeoutError` so the UI offers **Force stop**.
   - If the CLI exits before settlement or a full Stop arrives mid-wait, the turn-scoped marker is cleared so no dead background work is reported as continuing.
 
+## Tests
+
+`apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.fork.test.ts` tests the turn-scoped Stop in the Claude adapter (describe block "turn-scoped Stop"). `apps/server/src/fork/ForkStopScope.test.ts` and `apps/server/src/fork/ForkTurnScopedStop.integration.test.ts` test the server side.
+
 ## What the user and model see after Stop
 
 ### What the user sees
