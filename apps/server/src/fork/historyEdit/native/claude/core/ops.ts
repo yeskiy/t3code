@@ -1,27 +1,15 @@
+import { trimText } from "../../../core/entries.ts";
 import { activePath, blocks, buildUnits, byUuid, entries, type Unit } from "./model.ts";
 import type { Block, Entry, Line, Transcript } from "./types.ts";
-
-export type ThinkingTarget = { uuid: string; block: number } | "all";
-
-export type InsertOp = {
-  kind: "insertMessage";
-  role: "user" | "assistant";
-  text: string;
-  index: number;
-  uuid: string;
-  timestamp: string;
-  messageId: string | null;
-};
 
 export type Op =
   | { kind: "editUserText"; uuid: string; block: number | null; text: string }
   | { kind: "editAssistantText"; uuid: string; block: number; text: string }
   | { kind: "editSystemContent"; uuid: string; content: string }
-  | { kind: "removeThinking"; target: ThinkingTarget }
   | { kind: "deleteUnit"; unit: string }
   | { kind: "deleteUnits"; units: readonly string[] }
-  | { kind: "moveUnit"; unit: string; toIndex: number }
-  | InsertOp;
+  | { kind: "removeToolCall"; toolUseId: string }
+  | { kind: "trimToolResult"; toolUseId: string; head: number; tail: number };
 
 export type ApplyResult =
   | { ok: true; transcript: Transcript }
@@ -36,9 +24,6 @@ const fail = (message: string): never => {
 
 const need = (t: Transcript, uuid: string): Entry =>
   byUuid(t).get(uuid) ?? fail(`No entry has uuid ${uuid}.`);
-
-const isThinking = (b: Block | undefined) =>
-  b?.type === "thinking" || b?.type === "redacted_thinking";
 
 const withContent = (e: Entry, content: string | Block[]): Entry => ({
   ...e,
@@ -136,11 +121,6 @@ const removeEntries = (t: Transcript, removed: ReadonlySet<string>) =>
     removed,
   );
 
-const leadingLocked = (units: Unit[]) => {
-  const first = units.findIndex((u) => !u.locked);
-  return first === -1 ? units.length : first;
-};
-
 const findUnit = (units: Unit[], key: string): Unit => {
   const unit = units.find((u) => u.key === key) ?? fail(`No unit has key ${key}.`);
   return unit.locked ? fail("The unit is locked.") : unit;
@@ -156,120 +136,79 @@ const deleteUnits = (t: Transcript, keys: readonly string[]) => {
   );
 };
 
-const moveUnit = (t: Transcript, key: string, toIndex: number) => {
-  const units = buildUnits(t);
-  const unit = findUnit(units, key);
-  if (toIndex < leadingLocked(units)) fail("A unit cannot move in front of a locked unit.");
-  if (toIndex >= units.length) fail("The target index is out of range.");
-  const rest = units.filter((u) => u !== unit);
-  return relink(
-    t,
-    [...rest.slice(0, toIndex), unit, ...rest.slice(toIndex)].flatMap((u) => u.entries),
-    new Set(),
+const isCallBlock = (toolUseId: string) => (b: Block) =>
+  (b.type === "tool_use" && b.id === toolUseId) ||
+  (b.type === "tool_result" && b.tool_use_id === toolUseId);
+
+const lockedTool = (t: Transcript, toolUseId: string) =>
+  buildUnits(t).some(
+    (u) =>
+      u.locked &&
+      [...u.main, ...u.side].some((id) =>
+        blocks(byUuid(t).get(id) ?? {}).some(isCallBlock(toolUseId)),
+      ),
   );
-};
 
-const pickThinkingBlock = (
-  t: Transcript,
-  target: { uuid: string; block: number },
-): [Entry, number[]] => {
-  const entry = need(t, target.uuid);
-  if (!isThinking(blocks(entry)[target.block])) fail("The target is not a thinking block.");
-  return [entry, [target.block]];
-};
-
-const removeThinking = (t: Transcript, target: ThinkingTarget) => {
-  const picks: [Entry, number[]][] =
-    target === "all"
-      ? activePath(t).flatMap((e) => {
-          const idx = blocks(e).flatMap((b, i) => (isThinking(b) ? [i] : []));
-          return idx.length ? [[e, idx] as [Entry, number[]]] : [];
-        })
-      : [pickThinkingBlock(t, target)];
+// Removes one tool call and its result. A line with no other block goes, others lose the block.
+const removeToolCall = (t: Transcript, toolUseId: string) => {
+  const hits = entries(t).filter((e) => blocks(e).some(isCallBlock(toolUseId)));
+  if (!hits.some((e) => blocks(e).some((b) => b.type === "tool_use"))) {
+    fail(`No tool call has id ${toolUseId}.`);
+  }
+  if (lockedTool(t, toolUseId)) fail("The unit is locked.");
   const whole = new Set(
-    picks.filter(([e, idx]) => idx.length === blocks(e).length).map(([e]) => e.uuid as string),
+    hits.filter((e) => blocks(e).every(isCallBlock(toolUseId))).map((e) => e.uuid as string),
   );
-  const trimmed = picks
-    .filter(([e]) => !whole.has(e.uuid as string))
+  const trimmed = hits
+    .filter((e) => !whole.has(e.uuid as string))
     .reduce(
-      (acc, [e, idx]) =>
+      (acc, e) =>
         replaceEntry(
           acc,
           e.uuid as string,
           withContent(
             e,
-            blocks(e).filter((_, i) => !idx.includes(i)),
+            blocks(e).filter((b) => !isCallBlock(toolUseId)(b)),
           ),
         ),
       t,
     );
-  return whole.size ? removeEntries(trimmed, whole) : trimmed;
+  return whole.size > 0 ? removeEntries(trimmed, whole) : trimmed;
 };
 
-const ENVELOPE = ["userType", "entrypoint", "cwd", "sessionId", "version", "gitBranch"] as const;
+const trimResultContent = (content: unknown, head: number, tail: number): unknown =>
+  typeof content === "string"
+    ? trimText(content, head, tail)
+    : Array.isArray(content)
+      ? content.map((c: Block) =>
+          c.type === "text" && typeof c.text === "string"
+            ? { ...c, text: trimText(c.text, head, tail) }
+            : c,
+        )
+      : content;
 
-const isPlainUser = (e: Entry) =>
-  e.type === "user" &&
-  !e.isMeta &&
-  !e.isCompactSummary &&
-  !blocks(e).some((b) => b.type === "tool_result");
-
-const isTextAssistant = (e: Entry) =>
-  e.type === "assistant" && blocks(e).some((b) => b.type === "text");
-
-const template = (
-  t: Transcript,
-  test: (e: Entry) => boolean,
-  loose: (e: Entry) => boolean,
-): Entry =>
-  activePath(t).findLast(test) ??
-  entries(t).findLast(test) ??
-  entries(t).findLast(loose) ??
-  fail("No entry exists to clone.");
-
-const newEntry = (t: Transcript, op: InsertOp, parentUuid: string | null): Entry => {
-  if (op.role === "assistant") {
-    const tpl = template(t, isTextAssistant, (e) => e.type === "assistant");
-    const { id: _oldId, ...restMessage } = tpl.message ?? {};
-    return {
-      ...tpl,
-      parentUuid,
-      uuid: op.uuid,
-      timestamp: op.timestamp,
-      message: {
-        ...restMessage,
-        ...(op.messageId !== null ? { id: op.messageId } : {}),
-        content: [{ type: "text", text: op.text }],
-        stop_reason: "end_turn",
-      },
-    };
-  }
-  const tpl = template(t, isPlainUser, (e) => typeof e.cwd === "string");
-  return {
-    parentUuid,
-    isSidechain: tpl.isSidechain ?? false,
-    type: "user",
-    message: { role: "user", content: op.text },
-    uuid: op.uuid,
-    timestamp: op.timestamp,
-    ...Object.fromEntries(ENVELOPE.filter((k) => tpl[k] !== undefined).map((k) => [k, tpl[k]])),
-  };
-};
-
-const insertMessage = (t: Transcript, op: InsertOp) => {
-  const units = buildUnits(t);
-  if (op.index < leadingLocked(units)) fail("A message cannot go in front of a locked unit.");
-  if (op.index > units.length) fail("The target index is out of range.");
-  const before = units.slice(0, op.index).flatMap((u) => u.entries);
-  const prev = before.at(-1) ?? null;
-  const anchor = prev ?? units[op.index]?.entries[0] ?? fail("The active path is empty.");
-  const at = t.lines.findIndex((l) => l.entry?.uuid === anchor) + (prev ? 1 : 0);
-  const line: Line = { entry: newEntry(t, op, prev ?? activePath(t)[0]?.parentUuid ?? null) };
-  const withLine = { ...t, lines: [...t.lines.slice(0, at), line, ...t.lines.slice(at)] };
-  return relink(
-    withLine,
-    [...before, op.uuid, ...units.slice(op.index).flatMap((u) => u.entries)],
-    new Set(),
+// Trims every text part of the result of one tool call. Images and is_error stay.
+const trimToolResult = (t: Transcript, toolUseId: string, head: number, tail: number) => {
+  const hits = entries(t).filter((e) =>
+    blocks(e).some((b) => b.type === "tool_result" && b.tool_use_id === toolUseId),
+  );
+  if (hits.length === 0) fail(`No tool result answers ${toolUseId}.`);
+  if (lockedTool(t, toolUseId)) fail("The unit is locked.");
+  return hits.reduce(
+    (acc, e) =>
+      replaceEntry(
+        acc,
+        e.uuid as string,
+        withContent(
+          e,
+          blocks(e).map((b) =>
+            b.type === "tool_result" && b.tool_use_id === toolUseId
+              ? { ...b, content: trimResultContent(b.content, head, tail) }
+              : b,
+          ),
+        ),
+      ),
+    t,
   );
 };
 
@@ -281,16 +220,14 @@ export const applyOp = (t: Transcript, op: Op): Transcript => {
       return editText(t, op.uuid, "assistant", op.block, op.text);
     case "editSystemContent":
       return editSystem(t, op.uuid, op.content);
-    case "removeThinking":
-      return removeThinking(t, op.target);
     case "deleteUnit":
       return deleteUnits(t, [op.unit]);
     case "deleteUnits":
       return deleteUnits(t, op.units);
-    case "moveUnit":
-      return moveUnit(t, op.unit, op.toIndex);
-    case "insertMessage":
-      return insertMessage(t, op);
+    case "removeToolCall":
+      return removeToolCall(t, op.toolUseId);
+    case "trimToolResult":
+      return trimToolResult(t, op.toolUseId, op.head, op.tail);
   }
 };
 

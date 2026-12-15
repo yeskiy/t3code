@@ -479,7 +479,7 @@ export const lastCompactionItemId = (
 };
 
 // A provider turn cursor that names a Claude message, not a T3 placeholder.
-const isRealCursor = (nativeId: string | null | undefined): nativeId is string =>
+export const isRealCursor = (nativeId: string | null | undefined): nativeId is string =>
   typeof nativeId === "string" && !nativeId.startsWith("turn:");
 
 // The last visible item of the turns that an earlier Claude session holds. The session list decides,

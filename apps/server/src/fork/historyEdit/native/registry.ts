@@ -1,6 +1,9 @@
 import type { ProviderDriverKind } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+
+import { claudeHistoryAdapter } from "./claude/ClaudeHistoryAdapter.ts";
 
 import type { NativeHistoryAdapter } from "./NativeHistoryAdapter.ts";
 
@@ -43,4 +46,7 @@ export const makeAdapters = (adapters: ReadonlyArray<PackedAdapter>) =>
     forDriver: (driver) => adapters.find((adapter) => adapter.driver === driver),
   });
 
-export const layer = Layer.succeed(NativeHistoryAdapters, makeAdapters([]));
+export const layer = Layer.effect(
+  NativeHistoryAdapters,
+  Effect.map(claudeHistoryAdapter, (claude) => makeAdapters([pack(claude)])),
+);

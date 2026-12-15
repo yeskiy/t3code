@@ -18,7 +18,9 @@ export type IssueCode =
   | "orphan-tool-result"
   | "thinking-modified"
   | "no-conversation"
-  | "leaf-not-message";
+  | "leaf-not-message"
+  | "children-reparented"
+  | "leaf-updated";
 
 export type Issue = { code: IssueCode; message: string; uuid?: string };
 
@@ -171,6 +173,41 @@ const thinkingIssues = (original: Transcript, edited: Transcript): Issue[] => {
     }));
 };
 
+// Every parent that an edit points to exists. Parents that the original file lacked do not count.
+const parentIssues = (original: Transcript, edited: Transcript): Issue[] => {
+  const before = byUuid(original);
+  const after = byUuid(edited);
+  const danglingBefore = new Set(
+    entries(original).flatMap((e) =>
+      typeof e.parentUuid === "string" && !before.has(e.parentUuid) ? [e.uuid] : [],
+    ),
+  );
+  return entries(edited)
+    .filter(
+      (e) =>
+        typeof e.parentUuid === "string" && !after.has(e.parentUuid) && !danglingBefore.has(e.uuid),
+    )
+    .map((e): Issue => ({
+      code: "children-reparented",
+      message: "An entry points to a parent that the edit removed.",
+      ...(e.uuid !== undefined ? { uuid: e.uuid } : {}),
+    }));
+};
+
+// When the edit removes the resume leaf, a new last-prompt line must name a kept entry.
+const leafIssues = (original: Transcript, edited: Transcript): Issue[] => {
+  const leaf = activeLeaf(original);
+  return leaf !== null && !byUuid(edited).has(leaf) && activeLeaf(edited) === leaf
+    ? [
+        {
+          code: "leaf-updated",
+          message: "The resume point still names a removed entry.",
+          uuid: leaf,
+        },
+      ]
+    : [];
+};
+
 // Duplicate uuids, unanswered tool calls, and a non-message end count only when the edit made them.
 export const validate = (original: Transcript, edited: Transcript): Validation => {
   const before = duplicates(original);
@@ -193,6 +230,8 @@ export const validate = (original: Transcript, edited: Transcript): Validation =
         uuid,
       })),
       ...chainIssues(edited),
+      ...parentIssues(original, edited),
+      ...leafIssues(original, edited),
       ...tools.filter((i) => !old(i)),
       ...thinkingIssues(original, edited),
       ...ends.filter((i) => !oldEnd(i)),
