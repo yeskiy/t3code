@@ -31,6 +31,9 @@ import * as Orchestrator from "../../src/orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../../src/orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderRuntimeRecoveryService from "../../src/orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ProviderReplayHarness from "../ProviderReplayHarness.ts";
+// fork: history edit lock
+import * as ForkHistoryEditLock from "../../src/fork/historyEdit/lock/ForkHistoryEditLock.ts";
+import { runForkHistoryEditLockStep } from "./forkHistoryEditLockStep.ts";
 import * as Calls from "./Calls.ts";
 import { isRecord } from "./Match.ts";
 import { makeProviderOps, type ProviderOps } from "./ProviderOps.ts";
@@ -102,8 +105,9 @@ const run = Effect.fn("Story.run")(function* (
 
   const layerDatabase = SqlitePersistence.layerMemory;
   const runtime = yield* Layer.build(
-    Layer.merge(
+    Layer.mergeAll(
       layerDatabase,
+      ForkHistoryEditLock.layer, // fork: the instance the orchestrator and outbox share
       ProviderReplayHarness.layerWithRegistry(
         { name: storyName },
         ProviderAdapterRegistry.layerFromAdapters(
@@ -133,6 +137,7 @@ const run = Effect.fn("Story.run")(function* (
   );
   const sql = Context.get(runtime, SqlClient.SqlClient);
   const previewActivity = Context.get(runtime, PreviewAgentActivity.PreviewAgentActivity);
+  const forkHistoryEditLock = Context.get(runtime, ForkHistoryEditLock.ForkHistoryEditLock); // fork
 
   const recorded: Array<OrchestrationV2StoredEvent> = [];
   let recordedSignal = Deferred.makeUnsafe<void>();
@@ -431,6 +436,15 @@ const run = Effect.fn("Story.run")(function* (
           .reconcile(step.trigger)
           .pipe(Effect.mapError((cause) => new StepFailed({ message: cause.message })));
         if (step.trigger === "startup") yield* orchestrator.recoverDelegatedTasks;
+        return yield* settle;
+      }
+      case "ForkHistoryEditLock": {
+        // fork: history edit lock
+        yield* runForkHistoryEditLockStep(step, resolve(step.threadId), {
+          lock: forkHistoryEditLock,
+          orchestrator,
+          commandContext,
+        }).pipe(Effect.mapError((message) => new StepFailed({ message })));
         return yield* settle;
       }
     }

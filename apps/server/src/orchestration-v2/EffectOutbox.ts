@@ -32,6 +32,9 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { forkParked } from "../serverActivation.ts";
+// fork: history edit lock defers turn-starting effects
+import * as ForkHistoryEditLock from "../fork/historyEdit/lock/ForkHistoryEditLock.ts";
+import { forkHistoryEditEffectFilter } from "../fork/historyEdit/lock/orchestratorGates.ts";
 
 export const OrchestrationEffectRequestV2 = Schema.Union([
   Schema.Struct({
@@ -338,6 +341,7 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
   EffectOutboxV2,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const forkHistoryEditLock = yield* ForkHistoryEditLock.ForkHistoryEditLock; // fork: history edit lock
     const available = yield* Queue.dropping<void>(64);
     const cancellationSignals = new Map<string, Deferred.Deferred<void>>();
     const settledSignals = new Map<string, Deferred.Deferred<void>>();
@@ -657,9 +661,11 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
         function* ({ workerId, excludeRestartContinuations = false, maxRunningTitleGenerations }) {
           const now = yield* DateTime.now;
           const nowIso = DateTime.formatIso(now);
+          const forkLocked = yield* forkHistoryEditLock.lockedThreadIds; // fork: history edit lock
           const eligible = sql`
             FROM orchestration_v2_effect_outbox AS candidate
             WHERE ${claimableCandidatePredicate(nowIso, excludeRestartContinuations, maxRunningTitleGenerations)}
+              AND ${forkHistoryEditEffectFilter(sql, forkLocked)}
               AND ${excludeRestartContinuations ? sql`candidate.effect_type != 'provider-runtime.continue'` : sql`1 = 1`}
           `;
           const deletedThreadCleanup = sql`
@@ -729,10 +735,12 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
         function* ({
           maxRunningTitleGenerations,
         }: { readonly maxRunningTitleGenerations?: number } = {}) {
+          const forkLocked = yield* forkHistoryEditLock.lockedThreadIds; // fork: history edit lock
           const rows = yield* sql<{ readonly available_at: string | null }>`
             SELECT candidate.available_at AS available_at
             FROM orchestration_v2_effect_outbox AS candidate
             WHERE ${claimableCandidatePredicate(undefined, false, maxRunningTitleGenerations)}
+              AND ${forkHistoryEditEffectFilter(sql, forkLocked)}
             ORDER BY candidate.available_at, candidate.created_at, candidate.effect_id
             LIMIT 1
           `.pipe(NodeSqliteClient.readOnly, Effect.withTracerEnabled(false));
@@ -887,7 +895,7 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
 
     return service;
   }),
-);
+).pipe(Layer.provide(ForkHistoryEditLock.layer)); // fork: history edit lock shared with the orchestrator
 
 export const layerPruneWorker = Layer.effectDiscard(
   Effect.gen(function* () {

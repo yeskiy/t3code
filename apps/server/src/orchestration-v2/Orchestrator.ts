@@ -166,8 +166,13 @@ import {
   visibleConversationItems,
   visibleDeltaRunOrdinals,
 } from "./ContextHandoffService.ts";
-// fork: transcript edit
+// fork: history edit hidden items and edit lock
 import { forkVisibleTurnItems } from "../fork/historyEdit/visibleItems.ts";
+import * as ForkHistoryEditLock from "../fork/historyEdit/lock/ForkHistoryEditLock.ts";
+import {
+  FORK_HISTORY_EDIT_LOCKED_DETAIL,
+  forkHistoryEditGate,
+} from "../fork/historyEdit/lock/orchestratorGates.ts";
 import { forkIsFailedRunHandoffBoundary } from "../fork/rewind/failedRunHandoffBoundary.ts";
 import { notificationTurnItem } from "@t3tools/provider-core/server/notification";
 import {
@@ -1929,6 +1934,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const runtimePolicy = yield* RuntimePolicyV2;
   const threadForkService = yield* ThreadForkServiceV2;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+  const forkHistoryEditLock = yield* ForkHistoryEditLock.ForkHistoryEditLock; // fork: history edit lock
   // Usage snapshots repeat the running turn. Once the queue is empty, only parking
   // another steer under the thread lock can give this attempt something to deliver.
   const checkedSteers = new Map<
@@ -2822,6 +2828,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       },
     ) {
       if (!(yield* projectionStore.canStartQueuedRun(threadId))) return;
+      if (yield* forkHistoryEditLock.isLocked(threadId)) return; // fork: history edit lock
       const recentRuns: ProjectionRecordFilter["recentCommandRuns"] = {
         omitOlderCompletedRuns: true,
         keepRunIds: [options?.failedRunId, options?.endedRunId, options?.queuedRunId].flatMap(
@@ -9016,12 +9023,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? undefined
         : projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
     const queueBehindRun = activeRun ?? worktreeMissingRun ?? steerFollowUpSource;
+    // fork: history edit lock queues messages from other senders behind the edit
+    const forkHeld =
+      (yield* forkHistoryEditGate(forkHistoryEditLock, command.threadId, command)) === "hold";
     const pendingMergeBackTransfers = pendingMergeBackTransfersForThread(projection);
     const startsOrQueuesRun =
       dispatchMode.type === "defer_start" ||
       dispatchMode.type === "start_immediately" ||
       dispatchMode.type === "queue_after_active";
-    const shouldQueue = queueBehindRun !== undefined && startsOrQueuesRun;
+    const shouldQueue = (queueBehindRun !== undefined || forkHeld) && startsOrQueuesRun;
     // An explicit pick queued ahead reaches the thread only when its run starts. A goal or
     // restart command that stops the active run goes first, so nothing queued applies before it.
     // Buffered provider wakes drain output their own provider already produced.
@@ -9083,13 +9093,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const queueProviderThread =
         activeProviderThread ??
         projection.providerThreads.find(
-          (candidate) => candidate.id === queueBehindRun.providerThreadId,
+          (candidate) => candidate.id === queueBehindRun?.providerThreadId,
         );
       if (queueProviderThread === undefined) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: `Active run ${queueBehindRun.id} has no provider thread for queued dispatch.`,
+          cause: `Active run ${queueBehindRun?.id ?? "none"} has no provider thread for queued dispatch.`,
         });
       }
       const now = yield* DateTime.now;
@@ -9145,7 +9155,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const attemptId = idAllocator.derive.runAttempt({ runId, attemptOrdinal: 1 });
       const rootNodeId = idAllocator.derive.rootNode({ runId });
       const checkpointScope =
-        queueBehindRun.status === "preparing" || worktreeMissingRun !== undefined
+        queueBehindRun?.status === "preparing" || worktreeMissingRun !== undefined
           ? null
           : yield* runtimePolicy.resolve({ thread: projection.thread, modelSelection }).pipe(
               Effect.flatMap((resolvedRuntimePolicy) =>
@@ -18791,6 +18801,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
       if (shell !== null) yield* refuseAboveDispatchModeLimit(command, threadId, shell);
     }
+    // fork: history edit lock refuses client sends and queue actions on a locked thread
+    const forkGate = yield* forkHistoryEditGate(
+      forkHistoryEditLock,
+      commandThreadId(command),
+      command,
+    );
+    if (forkGate === "refuse") {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: FORK_HISTORY_EDIT_LOCKED_DETAIL,
+      });
+    }
 
     // The run-end release can lag behind a new send; start the queue first so the send waits behind it.
     // A restart continuation resumes the ended run, so it must not be overtaken by the queue.
@@ -19872,6 +19895,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       Stream.mapError((cause) => new OrchestratorDomainEventStreamError({ cause })),
     );
 
+  // fork: history edit lock starts the queue that waited for the edit
+  yield* forkHistoryEditLock.onRelease((threadId) =>
+    threadDispatch.withLock(threadId, startNextQueuedRun(threadId)).pipe(Effect.ignore),
+  );
+
   return OrchestratorV2.of({
     resumeQueuedRuns,
     recoverDelegatedTasks,
@@ -20177,5 +20205,12 @@ export const layer: Layer.Layer<
   | ThreadForkServiceV2
 > = Layer.effect(OrchestratorV2, makeOrchestrator()).pipe(
   // Layers memoize by reference, so this is the tracker ThreadLaunchService holds workspaces in.
-  Layer.provide(Layer.merge(ThreadCommandExecutor.layer, WorktreeSetupTracker.layer)),
+  Layer.provide(
+    // fork: history edit lock shared with the effect outbox
+    Layer.mergeAll(
+      ThreadCommandExecutor.layer,
+      WorktreeSetupTracker.layer,
+      ForkHistoryEditLock.layer,
+    ),
+  ),
 );

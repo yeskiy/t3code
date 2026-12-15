@@ -29,6 +29,7 @@ export const Story = {
   runningTurn: Step.runningTurn,
   turnStarts: Step.turnStarts,
   turnInterrupts: Step.turnInterrupts,
+  forkHistoryEditLock: Step.forkHistoryEditLock, // fork: history edit lock
 };
 
 /** The provider boundary: operation tokens matching any instance, error builders, and events. */

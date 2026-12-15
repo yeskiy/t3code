@@ -72,6 +72,13 @@ export type Step =
       readonly _tag: "Reconcile";
       readonly trigger: "startup" | "shutdown";
       readonly abortInFlightCalls: boolean;
+    }
+  // fork: history edit lock; `before` dispatches without settling, then the lock changes.
+  | {
+      readonly _tag: "ForkHistoryEditLock";
+      readonly threadId: ThreadId;
+      readonly action: "lock" | "unlock";
+      readonly before?: CommandBuilder;
     };
 
 /** Story steps may be grouped; the runner flattens groups so reports point at the inner step. */
@@ -164,6 +171,13 @@ export const browserFocus = (threadId: ThreadId, expected: boolean): Step => ({
 export const resumeQueuedRuns = (): Step => ({ _tag: "ResumeQueuedRuns" });
 
 export const advance = (by: Duration.Input): Step => ({ _tag: "Advance", by });
+
+// fork: takes or ends the history edit lease, after an optional command that is not settled.
+export const forkHistoryEditLock = (
+  threadId: ThreadId,
+  action: "lock" | "unlock",
+  before?: CommandBuilder,
+): Step => ({ _tag: "ForkHistoryEditLock", threadId, action, ...(before ? { before } : {}) });
 
 /** `abortInFlightCalls` models a process death: in-flight provider calls never return. */
 export const reconcile = (
