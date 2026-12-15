@@ -14,61 +14,29 @@ import { Button } from "~/components/ui/button";
 import type { WorkLogEntry } from "~/session-logic";
 import { environmentThreadDetails } from "~/state/threads";
 import type { ForkMoveTarget } from "./foregroundToolContext";
-import {
-  isMovableToolCall,
-  isMovableTurnItem,
-  isStoppableToolCall,
-  isStoppableTurnItem,
-} from "./runningToolCall.logic";
-import {
-  useForkMoveToolCall,
-  useForkStopToolCall,
-  useForkToolBackgroundEnabled,
-} from "./useForkForegroundToolTracker";
+import { isMovableToolCall, isMovableTurnItem } from "./runningToolCall.logic";
+import { useForkMoveToolCall, useForkToolBackgroundEnabled } from "./useForkForegroundToolTracker";
 
-function ToolCallActionButtons(props: {
-  readonly target: ForkMoveTarget;
-  readonly movable: boolean;
-  readonly stoppable: boolean;
-}) {
+/** Only Move to background: the Background work details own the Stop for one item. */
+function MoveToBackgroundButton(props: { readonly target: ForkMoveTarget }) {
   const move = useForkMoveToolCall();
-  const stop = useForkStopToolCall();
   const [pending, setPending] = useState(false);
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5">
-      {props.movable ? (
-        <Button
-          variant="ghost-muted"
-          size="micro"
-          disabled={pending}
-          onClick={(event) => {
-            event.stopPropagation();
-            setPending(true);
-            void move(props.target).finally(() => setPending(false));
-          }}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          Move to background
-        </Button>
-      ) : null}
-      {props.stoppable ? (
-        <Button
-          variant="ghost-destructive"
-          size="micro"
-          aria-label="Stop this command"
-          title="Stop this command"
-          disabled={pending}
-          onClick={(event) => {
-            event.stopPropagation();
-            setPending(true);
-            void stop(props.target).finally(() => setPending(false));
-          }}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          Stop
-        </Button>
-      ) : null}
-    </span>
+    <Button
+      variant="ghost-muted"
+      size="micro"
+      title="Move to background (Ctrl+B)"
+      aria-keyshortcuts="Control+B"
+      disabled={pending}
+      onClick={(event) => {
+        event.stopPropagation();
+        setPending(true);
+        void move(props.target).finally(() => setPending(false));
+      }}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      Move to background
+    </Button>
   );
 }
 
@@ -83,19 +51,22 @@ function SubagentActionButtons(props: {
     (thread) =>
       thread != null && deriveThreadStructureRuntime(thread.projection)?.status === "waiting",
   );
-  const input = { runLive: props.isWorking, enabled: props.enabled, turnWaitingOnly };
-  const movable = isMovableTurnItem(props.item, input);
-  const stoppable = isStoppableTurnItem(props.item, input);
-  if (!movable && !stoppable) return null;
+  if (
+    !isMovableTurnItem(props.item, {
+      runLive: props.isWorking,
+      enabled: props.enabled,
+      turnWaitingOnly,
+    })
+  ) {
+    return null;
+  }
   return (
-    <ToolCallActionButtons
+    <MoveToBackgroundButton
       target={{
         environmentId: props.threadRef.environmentId,
         threadId: props.threadRef.threadId,
         itemId: props.item.id as TurnItemId,
       }}
-      movable={movable}
-      stoppable={stoppable}
     />
   );
 }
@@ -129,21 +100,14 @@ export function ForkMoveToBackgroundButton(props: ForkMoveToBackgroundButtonProp
     props.entry !== undefined
       ? isMovableToolCall(props.entry, input)
       : isMovableTurnItem(props.item, input);
-  const stoppable =
-    props.entry !== undefined
-      ? isStoppableToolCall(props.entry, input)
-      : isStoppableTurnItem(props.item, input);
-  if (!movable && !stoppable) return null;
-  const itemId = (props.entry !== undefined ? props.entry.id : props.item.id) as TurnItemId;
+  if (!movable) return null;
   return (
-    <ToolCallActionButtons
+    <MoveToBackgroundButton
       target={{
         environmentId: threadRef.environmentId,
         threadId: threadRef.threadId,
-        itemId,
+        itemId: (props.entry !== undefined ? props.entry.id : props.item.id) as TurnItemId,
       }}
-      movable={movable}
-      stoppable={stoppable}
     />
   );
 }

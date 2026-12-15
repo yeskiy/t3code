@@ -115,7 +115,7 @@ export function useForkForegroundToolTracker(input: {
   }, [focused, environmentId, threadId, moveItemId, stopItemId]);
 }
 
-export function useForkStopToolCall() {
+function useForkStopToolCall() {
   const stop = useAtomCommand(forkStopToolCall);
   return async (target: ForkMoveTarget) => {
     const result = await stop({

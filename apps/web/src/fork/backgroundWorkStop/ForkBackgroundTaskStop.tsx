@@ -20,6 +20,11 @@ import {
 } from "./backgroundTaskStop.logic";
 import { useForkBackgroundTaskStop } from "./useForkBackgroundTaskStop";
 
+/** Mark a row with this group class; its Stop then shows on hover, on focus, and on touch screens. */
+export const FORK_TASK_ROW = "group/fork-task";
+const FORK_TASK_STOP_REVEAL =
+  "inline-flex pointer-events-none opacity-0 group-hover/fork-task:pointer-events-auto group-hover/fork-task:opacity-100 group-has-focus-visible/fork-task:pointer-events-auto group-has-focus-visible/fork-task:opacity-100 data-stopping:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100";
+
 interface ForkBackgroundTaskStopProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -28,6 +33,8 @@ interface ForkBackgroundTaskStopProps {
   readonly label?: string;
   /** Keeps the column when this task has no Stop, so the statuses line up. */
   readonly reserveSpace?: boolean;
+  /** Shows the Stop only while a `FORK_TASK_ROW` row has the pointer or the focus. */
+  readonly revealOnHover?: boolean;
 }
 
 export function ForkBackgroundTaskStopButton(props: ForkBackgroundTaskStopProps) {
@@ -42,12 +49,12 @@ export function ForkBackgroundTaskStopButton(props: ForkBackgroundTaskStopProps)
   }
   const label =
     props.label ?? backgroundTaskLabel(props.task, backgroundTaskItem(props.task, props.turnItems));
-  return (
+  const button = (
     <SharedTooltipTrigger
       render={
         <Button
           size="icon-xs"
-          variant="ghost-destructive"
+          variant="ghost-muted"
           aria-label={`Stop ${label}`}
           disabled={stopping}
           onClick={() => {
@@ -61,9 +68,20 @@ export function ForkBackgroundTaskStopButton(props: ForkBackgroundTaskStopProps)
       {stopping ? (
         <Spinner aria-hidden size="xs" />
       ) : (
-        <SquareIcon aria-hidden className="size-3 fill-current" />
+        <SquareIcon aria-hidden className="size-3 fill-current text-destructive" />
       )}
     </SharedTooltipTrigger>
+  );
+  return props.revealOnHover === true ? (
+    <span
+      data-slot="fork-task-stop"
+      data-stopping={stopping || undefined}
+      className={FORK_TASK_STOP_REVEAL}
+    >
+      {button}
+    </span>
+  ) : (
+    button
   );
 }
 
@@ -75,7 +93,7 @@ export function ForkBackgroundTaskActions(
   return (
     <span className="flex shrink-0 items-center gap-2 self-center">
       {children}
-      <ForkBackgroundTaskStopButton {...stop} reserveSpace />
+      <ForkBackgroundTaskStopButton {...stop} reserveSpace revealOnHover />
     </span>
   );
 }

@@ -64,14 +64,14 @@ const renderButton = (input: {
   );
 
 describe("ForkMoveToBackgroundButton", () => {
-  it("shows Move to background and Stop this command on a running Claude command in a live run", async () => {
+  it("shows only Move to background on a running Claude command in a live run", async () => {
     await using screen = await renderButton({
       status: "running",
       canOperateThread: true,
       isWorking: true,
     });
     await expect.element(screen.getByRole("button", { name: "Move to background" })).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Stop this command" })).toBeVisible();
+    expect(screen.container.textContent).not.toContain("Stop");
   });
 
   it.each([
@@ -117,11 +117,9 @@ describe("ForkMoveToBackgroundButton", () => {
       { router: false },
     );
     const moveButton = screen.getByRole("button", { name: "Move to background" });
-    const stopButton = screen.getByRole("button", { name: "Stop this command" });
     await expect.element(moveButton).toBeVisible();
-    await expect.element(stopButton).toBeVisible();
     expect(moveButton.element().parentElement?.closest("button")).toBeNull();
-    expect(stopButton.element().parentElement?.closest("button")).toBeNull();
+    expect(screen.container.querySelector('[aria-label="Stop this command"]')).toBeNull();
   });
 
   it("shows on a running Claude subagent lifecycle row without nesting buttons", async () => {
@@ -166,14 +164,12 @@ describe("ForkMoveToBackgroundButton", () => {
       </TimelineRowCtx>,
     );
     const moveButton = screen.getByRole("button", { name: "Move to background" });
-    const stopButton = screen.getByRole("button", { name: "Stop this command" });
     await expect.element(moveButton).toBeVisible();
-    await expect.element(stopButton).toBeVisible();
     expect(moveButton.element().parentElement?.closest("button")).toBeNull();
-    expect(stopButton.element().parentElement?.closest("button")).toBeNull();
+    expect(screen.container.querySelector('[aria-label="Stop this command"]')).toBeNull();
   });
 
-  it("hides Move to background and keeps Stop on an already-backgrounded Claude subagent row", async () => {
+  it("shows no action on an already-backgrounded Claude subagent row", async () => {
     const bgSubagentItem = {
       id: TurnItemId.make("item-sub-bg-1"),
       threadId: ThreadId.make("thread"),
@@ -215,9 +211,8 @@ describe("ForkMoveToBackgroundButton", () => {
         </TimelineRowActivityCtx>
       </TimelineRowCtx>,
     );
+    await expect.element(screen.getByText("Background subagent")).toBeVisible();
     expect(screen.container.textContent).not.toContain("Move to background");
-    const stopButton = screen.getByRole("button", { name: "Stop this command" });
-    await expect.element(stopButton).toBeVisible();
-    expect(stopButton.element().parentElement?.closest("button")).toBeNull();
+    expect(screen.container.querySelector('[aria-label="Stop this command"]')).toBeNull();
   });
 });
