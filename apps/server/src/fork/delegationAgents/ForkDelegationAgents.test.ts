@@ -477,4 +477,150 @@ describe("ForkDelegationAgents", () => {
       }).pipe(Effect.provide(NodeServices.layer)),
     );
   });
+
+  describe("edits", () => {
+    const draft = {
+      name: "tester",
+      description: "Runs tests.",
+      roles: ["test"],
+      limits: ["no-delegation" as const],
+      skills: [],
+      defaults: [{ driver: "claudeAgent", model: "claude-opus-5-5" }],
+      body: "Run the tests.",
+    };
+
+    it.effect("lists an unparseable file and duplicate roles as problems instead of failing", () =>
+      Effect.gen(function* () {
+        const { agentsDir, skillsDir, storePath } = yield* writeFixtures;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* fs.writeFileString(path.join(agentsDir, "bad.md"), "no frontmatter");
+        yield* fs.writeFileString(
+          path.join(agentsDir, "second.md"),
+          "---\nname: second\ndescription: Also designs.\nroles: [design]\n---\n",
+        );
+        const service = yield* make({ agentsDir, storePath, skillRoots: [skillsDir] });
+        const all = yield* service.describe({ includeInstructions: false });
+        expect(all.find((agent) => agent.name === "bad")).toMatchObject({
+          broken: true,
+          problem: expect.stringContaining("has no frontmatter"),
+        });
+        expect(all.find((agent) => agent.name === "second")?.problem).toBe(
+          "Role design is in more than one agent: second, writer.",
+        );
+        expect(all.find((agent) => agent.name === "worker")?.problem).toBeUndefined();
+      }).pipe(Effect.provide(NodeServices.layer)),
+    );
+
+    it.effect("creates an agent, refuses a second create, and refuses a taken role", () =>
+      Effect.gen(function* () {
+        const { agentsDir, skillsDir, storePath } = yield* writeFixtures;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const service = yield* make({ agentsDir, storePath, skillRoots: [skillsDir] });
+
+        const saved = yield* service.save({ agent: draft });
+        expect(saved).toMatchObject({ name: "tester", roles: ["test"], body: "Run the tests." });
+        expect(yield* fs.readFileString(path.join(agentsDir, "tester.md"))).toBe(
+          "---\nname: tester\ndescription: Runs tests.\nroles: [test]\nlimits: [no-delegation]\ndefaults:\n  claudeAgent: {model: claude-opus-5-5}\n---\n\nRun the tests.\n",
+        );
+        expect((yield* Effect.flip(service.save({ agent: draft }))).message).toBe(
+          "Agent tester already exists.",
+        );
+        expect(
+          (yield* Effect.flip(
+            service.save({ agent: { ...draft, name: "other", roles: ["research"] } }),
+          )).message,
+        ).toBe("Role research is in more than one agent: researcher, other.");
+      }).pipe(Effect.provide(NodeServices.layer)),
+    );
+
+    it.effect("updates in place and keeps comments and unknown keys of the frontmatter", () =>
+      Effect.gen(function* () {
+        const { agentsDir, skillsDir, storePath } = yield* writeFixtures;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const file = path.join(agentsDir, "writer.md");
+        yield* fs.writeFileString(
+          file,
+          "---\n# Hand-written note\nname: writer\ndescription: Technical writer.\ncolor: blue\nroles: [design]\n---\n\nWrite crisp prose.\n",
+        );
+        const service = yield* make({ agentsDir, storePath, skillRoots: [skillsDir] });
+        yield* service.save({
+          previousName: "writer",
+          agent: {
+            name: "writer",
+            description: "Writes docs.",
+            roles: [],
+            limits: [],
+            skills: ["ste-base"],
+            defaults: [],
+            body: "Write short prose.",
+          },
+        });
+        expect(yield* fs.readFileString(file)).toBe(
+          "---\n# Hand-written note\nname: writer\ndescription: Writes docs.\ncolor: blue\nskills: [ste-base]\n---\n\nWrite short prose.\n",
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
+    );
+
+    it.effect("renames the file and removes agents", () =>
+      Effect.gen(function* () {
+        const { agentsDir, skillsDir, storePath } = yield* writeFixtures;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const service = yield* make({ agentsDir, storePath, skillRoots: [skillsDir] });
+        yield* service.save({
+          previousName: "worker",
+          agent: { ...draft, name: "builder", roles: ["implementation"] },
+        });
+        expect(yield* fs.exists(path.join(agentsDir, "worker.md"))).toBe(false);
+        expect(yield* fs.exists(path.join(agentsDir, "builder.md"))).toBe(true);
+
+        yield* service.remove("builder");
+        expect(yield* fs.exists(path.join(agentsDir, "builder.md"))).toBe(false);
+        expect((yield* Effect.flip(service.remove("builder"))).message).toBe(
+          "Agent builder is no longer defined.",
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
+    );
+
+    it.effect("refuses an agent whose rendered text passes the 32 KB cap", () =>
+      Effect.gen(function* () {
+        const { agentsDir, skillsDir, storePath } = yield* writeFixtures;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const service = yield* make({ agentsDir, storePath, skillRoots: [skillsDir] });
+        const error = yield* Effect.flip(
+          service.save({ agent: { ...draft, body: "x".repeat(FORK_AGENT_TEXT_MAX_BYTES) } }),
+        );
+        expect(error.message).toContain(`The cap is ${FORK_AGENT_TEXT_MAX_BYTES} bytes.`);
+        expect(yield* fs.exists(path.join(agentsDir, "tester.md"))).toBe(false);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    );
+
+    it.effect("refuses to write or remove an agent file that is a link", () =>
+      Effect.gen(function* () {
+        const { dir, agentsDir, skillsDir, storePath } = yield* writeFixtures;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const outside = path.join(dir, "outside.md");
+        yield* fs.writeFileString(outside, "---\nname: linked\ndescription: Outside.\n---\n");
+        const linked = yield* fs.symlink(outside, path.join(agentsDir, "linked.md")).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+        if (!linked) return;
+        const service = yield* make({ agentsDir, storePath, skillRoots: [skillsDir] });
+        const error = yield* Effect.flip(
+          service.save({ previousName: "linked", agent: { ...draft, name: "linked" } }),
+        );
+        expect(error.message).toContain("is a link");
+        expect((yield* Effect.flip(service.remove("linked"))).message).toContain("is a link");
+        expect(yield* fs.readFileString(outside)).toBe(
+          "---\nname: linked\ndescription: Outside.\n---\n",
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
+    );
+  });
 });

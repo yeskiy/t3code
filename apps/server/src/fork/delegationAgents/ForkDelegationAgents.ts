@@ -1,4 +1,10 @@
-import type { ForkAgentDetail, ForkTurnAgent, ServerSettings, ThreadId } from "@t3tools/contracts";
+import type {
+  ForkAgentDetail,
+  ForkAgentDraft,
+  ForkTurnAgent,
+  ServerSettings,
+  ThreadId,
+} from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
@@ -17,7 +23,12 @@ import {
   DEFAULT_CLAUDE_SYNCED_SKILLS_INSTANCE,
   resolveSyncedSkillsForClaudeInstance,
 } from "../syncedSkills/ClaudeSyncedSkills.ts";
-import { ForkAgentError, parseAgentFile, type ForkAgentDefinition } from "./agentFile.ts";
+import {
+  ForkAgentError,
+  parseAgentFile,
+  renderAgentFile,
+  type ForkAgentDefinition,
+} from "./agentFile.ts";
 import { readSkillText, skillRoots } from "./skillText.ts";
 
 export const FORK_AGENT_TEXT_MAX_BYTES = 32 * 1024;
@@ -58,6 +69,11 @@ export class ForkDelegationAgents extends Context.Service<
       readonly name?: string | undefined;
       readonly threadId?: ThreadId | undefined;
     }) => Effect.Effect<ReadonlyArray<ForkAgentDetail>, ForkAgentError>;
+    readonly save: (input: {
+      readonly previousName?: string | undefined;
+      readonly agent: ForkAgentDraft;
+    }) => Effect.Effect<ForkAgentDetail, ForkAgentError>;
+    readonly remove: (name: string) => Effect.Effect<void, ForkAgentError>;
   }
 >()("t3/fork/delegationAgents/ForkDelegationAgents") {}
 
@@ -78,11 +94,14 @@ export const make = Effect.fn("fork.ForkDelegationAgents.make")(function* (input
   );
   const store = yield* Ref.make(stored);
 
-  const list = Effect.gen(function* () {
+  const fileOf = (name: string) => path.join(input.agentsDir, `${name}.md`);
+
+  /** Every agent file, parsed or failed, sorted by file name. */
+  const readEntries = Effect.gen(function* () {
     const names = yield* fs
       .readDirectory(input.agentsDir)
       .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-    const agents = yield* Effect.forEach(
+    return yield* Effect.forEach(
       names.filter((name) => name.endsWith(".md")).toSorted(),
       (name) => {
         const file = path.join(input.agentsDir, name);
@@ -91,23 +110,36 @@ export const make = Effect.fn("fork.ForkDelegationAgents.make")(function* (input
             (cause) => new ForkAgentError({ detail: `Agent file ${file} cannot be read.`, cause }),
           ),
           Effect.flatMap((text) => parseAgentFile({ path: file, text })),
+          Effect.result,
+          Effect.map((result) => ({ fileName: name.slice(0, -3), result })),
         );
       },
     );
+  }).pipe(Effect.provide(services));
+
+  const duplicateRole = (agents: ReadonlyArray<ForkAgentDefinition>) => {
     const owners = agents.flatMap((agent) =>
       agent.roles.map((role) => [role, agent.name] as const),
     );
     const duplicate = owners.find(
       ([role], index) => owners.findIndex(([other]) => other === role) !== index,
     );
-    if (duplicate !== undefined) {
-      const holders = owners.filter(([role]) => role === duplicate[0]).map(([, name]) => name);
-      return yield* new ForkAgentError({
-        detail: `Role ${duplicate[0]} is in more than one agent: ${holders.join(", ")}.`,
-      });
-    }
-    return agents;
-  }).pipe(Effect.provide(services));
+    return duplicate === undefined
+      ? undefined
+      : new ForkAgentError({
+          detail: `Role ${duplicate[0]} is in more than one agent: ${owners
+            .filter(([role]) => role === duplicate[0])
+            .map(([, name]) => name)
+            .join(", ")}.`,
+        });
+  };
+
+  const list = Effect.gen(function* () {
+    const entries = yield* readEntries;
+    const agents = yield* Effect.forEach(entries, (entry) => Effect.fromResult(entry.result));
+    const duplicate = duplicateRole(agents);
+    return duplicate === undefined ? agents : yield* duplicate;
+  });
 
   const resolveRoots = input.extraSkillRoots
     ? input.extraSkillRoots.pipe(
@@ -237,8 +269,16 @@ export const make = Effect.fn("fork.ForkDelegationAgents.make")(function* (input
         ? request.name
         : (yield* Ref.get(store))[request.threadId]?.agent;
     if (request.threadId !== undefined && wanted === undefined) return [];
-    const agents = (yield* list).filter((agent) => wanted === undefined || agent.name === wanted);
-    if (wanted !== undefined && agents.length === 0) {
+    const entries = yield* readEntries;
+    const parsed = entries.flatMap((entry) =>
+      entry.result._tag === "Success" ? [entry.result.success] : [],
+    );
+    const shown = entries.filter(
+      (entry) =>
+        wanted === undefined ||
+        (entry.result._tag === "Success" ? entry.result.success.name : entry.fileName) === wanted,
+    );
+    if (wanted !== undefined && shown.length === 0) {
       return [
         {
           name: wanted,
@@ -251,10 +291,153 @@ export const make = Effect.fn("fork.ForkDelegationAgents.make")(function* (input
         },
       ] satisfies ReadonlyArray<ForkAgentDetail>;
     }
-    return yield* Effect.forEach(agents, (agent) => detailOf(agent, request.includeInstructions));
+    return yield* Effect.forEach(shown, (entry) => {
+      if (entry.result._tag === "Failure") {
+        return Effect.succeed({
+          name: entry.fileName,
+          description: "",
+          roles: [],
+          limits: [],
+          skills: [],
+          defaults: [],
+          problem: entry.result.failure.message,
+          broken: true,
+        } satisfies ForkAgentDetail);
+      }
+      const agent = entry.result.success;
+      const duplicate = duplicateRole(
+        parsed.filter(
+          (other) => other === agent || other.roles.some((role) => agent.roles.includes(role)),
+        ),
+      );
+      return detailOf(agent, request.includeInstructions).pipe(
+        Effect.map((detail): ForkAgentDetail => ({
+          ...detail,
+          ...(request.includeInstructions ? { body: agent.body } : {}),
+          ...(duplicate === undefined || detail.problem !== undefined
+            ? {}
+            : { problem: duplicate.message }),
+        })),
+      );
+    });
   });
 
-  return ForkDelegationAgents.of({ list, resolveForTask, record, forThread, describe });
+  /** Refuses an agent file that is a link, so a write never leaves the agents folder. */
+  const assertPlainFile = Effect.fn("ForkDelegationAgents.assertPlainFile")(function* (
+    file: string,
+  ) {
+    const isLink = yield* fs.readLink(file).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+    if (isLink) {
+      return yield* new ForkAgentError({
+        detail: `Agent file ${file} is a link. Edit the file it points to by hand.`,
+      });
+    }
+    const exists = yield* fs
+      .exists(file)
+      .pipe(
+        Effect.mapError(
+          (cause) => new ForkAgentError({ detail: `Agent file ${file} cannot be read.`, cause }),
+        ),
+      );
+    return exists ? ("file" as const) : ("missing" as const);
+  });
+
+  const save = Effect.fn("ForkDelegationAgents.save")(
+    function* (request: {
+      readonly previousName?: string | undefined;
+      readonly agent: ForkAgentDraft;
+    }) {
+      const target = fileOf(request.agent.name);
+      const previous =
+        request.previousName === undefined ? undefined : fileOf(request.previousName);
+      const renamed = previous !== undefined && previous !== target;
+      const targetKind = yield* assertPlainFile(target);
+      const previousKind = previous === undefined ? undefined : yield* assertPlainFile(previous);
+      if (previous !== undefined && previousKind === "missing") {
+        return yield* new ForkAgentError({
+          detail: `Agent ${request.previousName} is no longer defined.`,
+        });
+      }
+      if ((previous === undefined || renamed) && targetKind !== "missing") {
+        return yield* new ForkAgentError({ detail: `Agent ${request.agent.name} already exists.` });
+      }
+      const previousText =
+        previous === undefined
+          ? undefined
+          : yield* fs.readFileString(previous).pipe(Effect.orElseSucceed(() => undefined));
+      const text = renderAgentFile(request.agent, previousText);
+      const agent = yield* parseAgentFile({ path: target, text });
+      const others = (yield* readEntries).flatMap((entry) =>
+        entry.result._tag === "Success" &&
+        entry.result.success.name !== request.previousName &&
+        entry.result.success.name !== agent.name
+          ? [entry.result.success]
+          : [],
+      );
+      const duplicate = duplicateRole([...others, agent]);
+      if (duplicate !== undefined) return yield* duplicate;
+      yield* instructionsOf(agent);
+      yield* fs
+        .makeDirectory(input.agentsDir, { recursive: true })
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new ForkAgentError({ detail: `Folder ${input.agentsDir} cannot be created.`, cause }),
+          ),
+        );
+      yield* writeFileStringAtomically({ filePath: target, contents: text }).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ForkAgentError({ detail: `Agent file ${target} cannot be written.`, cause }),
+        ),
+      );
+      if (renamed) {
+        yield* fs
+          .remove(previous)
+          .pipe(
+            Effect.mapError(
+              (cause) =>
+                new ForkAgentError({ detail: `Agent file ${previous} cannot be removed.`, cause }),
+            ),
+          );
+      }
+      return yield* detailOf(agent, true).pipe(
+        Effect.map((detail) => ({ ...detail, body: agent.body })),
+      );
+    },
+    (effect) => writeLock.withPermits(1)(effect).pipe(Effect.provide(services)),
+  );
+
+  const remove = Effect.fn("ForkDelegationAgents.remove")(
+    function* (name: string) {
+      const file = fileOf(name);
+      if ((yield* assertPlainFile(file)) === "missing") {
+        return yield* new ForkAgentError({ detail: `Agent ${name} is no longer defined.` });
+      }
+      yield* fs
+        .remove(file)
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new ForkAgentError({ detail: `Agent file ${file} cannot be removed.`, cause }),
+          ),
+        );
+    },
+    (effect) => writeLock.withPermits(1)(effect).pipe(Effect.provide(services)),
+  );
+
+  return ForkDelegationAgents.of({
+    list,
+    resolveForTask,
+    record,
+    forThread,
+    describe,
+    save,
+    remove,
+  });
 });
 
 export const layer = Layer.effect(

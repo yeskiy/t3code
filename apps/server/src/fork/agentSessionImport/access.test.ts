@@ -15,6 +15,8 @@ const agentsWith = (limits: ReadonlyArray<ForkAgentLimit> | undefined) =>
         limits === undefined ? undefined : { name: "agent", limits, instructions: "" },
       ),
     describe: () => Effect.succeed([]),
+    save: () => Effect.die("unused"),
+    remove: () => Effect.die("unused"),
   });
 
 const callerThreadId = ThreadId.make("caller");

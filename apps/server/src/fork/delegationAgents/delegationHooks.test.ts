@@ -53,6 +53,8 @@ const fakeAgents = (
   record: () => Effect.void,
   forThread: () => Effect.undefined,
   describe: () => Effect.succeed([]),
+  save: () => Effect.die("unused"),
+  remove: () => Effect.die("unused"),
   ...overrides,
 });
 

@@ -71,6 +71,8 @@ const harness = (options: {
                     : { name: "researcher", limits: options.limits, instructions: "" },
                 ),
               describe: () => Effect.succeed([]),
+              save: () => Effect.die("unused"),
+              remove: () => Effect.die("unused"),
             }),
           ),
           Layer.succeed(
