@@ -19,14 +19,17 @@ export const FORK_PROVIDER_LABELS: Record<AgentSessionSource, string> = {
   pi: "Pi",
 };
 
-export const forkFormatBytes = (bytes: number): string =>
+const forkFormatBytes = (bytes: number): string =>
   bytes >= 1024 * 1024
     ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
     : bytes >= 1024
       ? `${Math.round(bytes / 1024)} KB`
       : `${bytes} B`;
 
-const dateFormat = new Intl.DateTimeFormat(undefined, {
+// Fork UI copy is English, so dates and counts use one English format.
+export const forkCount = (value: number) => value.toLocaleString("en-US");
+
+const dateFormat = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   month: "short",
   day: "numeric",
@@ -57,7 +60,7 @@ function ForkSessionListRow(props: ForkSessionListProps & { readonly row: ForkSe
   const meta = [
     row.lastActiveAt === null ? null : dateFormat.format(new Date(row.lastActiveAt)),
     forkFormatBytes(row.sizeBytes),
-    row.messageCount === null ? null : `${row.messageCount.toLocaleString()} messages`,
+    row.messageCount === null ? null : `${forkCount(row.messageCount)} messages`,
   ].filter((part) => part !== null);
   return (
     <div
@@ -135,7 +138,7 @@ export function ForkSessionList(props: ForkSessionListProps) {
         keyExtractor={(row) => row.key}
         renderItem={({ item }) => <ForkSessionListRow {...props} row={item} />}
         extraData={props}
-        estimatedItemSize={92}
+        estimatedItemSize={79}
         drawDistance={800}
         recycleItems={false}
         className="min-h-0 flex-1 overflow-x-hidden"

@@ -215,6 +215,8 @@ describe("ForkSessionImportView", () => {
     });
     await expect.element(screen.getByText("Import result")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Open thread" })).toBeVisible();
+    await expect.element(screen.getByText("Refused", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText(refusal)).toBeVisible();
   });
 
   it("shows the files that the scan could not list", async () => {

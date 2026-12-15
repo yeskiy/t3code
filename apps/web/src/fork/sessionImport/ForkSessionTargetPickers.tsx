@@ -4,6 +4,7 @@ import { CheckIcon, ChevronDownIcon, FolderPlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { MiddleTruncate } from "~/components/ui/middle-truncate";
 import {
   Combobox,
   ComboboxEmpty,
@@ -117,7 +118,9 @@ export function ForkProjectPicker(props: {
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate">{item.title}</span>
                 {item.root === "" ? null : (
-                  <span className="truncate text-muted-foreground text-xs">{item.root}</span>
+                  <span className="block max-w-[17rem] text-muted-foreground text-xs">
+                    <MiddleTruncate value={item.root} />
+                  </span>
                 )}
               </span>
               {item.id === props.value ? <CheckIcon className="ml-auto" /> : null}

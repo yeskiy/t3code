@@ -7,7 +7,7 @@ import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "~/components/Com
 import { SettingsRow, SettingsSection } from "~/components/settings/settingsLayout";
 import { Button } from "~/components/ui/button";
 
-export const FORK_SESSION_IMPORT_PATH = "/import-sessions";
+const FORK_SESSION_IMPORT_PATH = "/import-sessions";
 
 type Navigate = AnyRouter["navigate"];
 

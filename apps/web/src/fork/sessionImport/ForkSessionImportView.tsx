@@ -6,6 +6,7 @@ import type {
   ForkSessionResolveResult,
   ForkSessionRow,
   ForkSessionRunInput,
+  ForkSessionRunOutcome,
   ForkSessionRunResult,
   ProjectId,
   ThreadId,
@@ -39,7 +40,7 @@ import {
   ForkSessionImportReview,
   forkCanImport,
 } from "./ForkSessionImportReview";
-import { FORK_PROVIDER_LABELS, ForkSessionList } from "./ForkSessionList";
+import { FORK_PROVIDER_LABELS, ForkSessionList, forkCount } from "./ForkSessionList";
 import {
   type ForkImportInstance,
   type ForkImportProject,
@@ -63,7 +64,7 @@ export interface ForkSessionImportViewProps {
 }
 
 const plural = (count: number, one: string, many: string) =>
-  `${count.toLocaleString()} ${count === 1 ? one : many}`;
+  `${forkCount(count)} ${count === 1 ? one : many}`;
 
 export function ForkSessionImportView(props: ForkSessionImportViewProps) {
   const [filters, setFilters] = useState<ForkSessionFilters>(defaultFilters);
@@ -135,7 +136,24 @@ export function ForkSessionImportView(props: ForkSessionImportViewProps) {
         setReview(
           typeof result === "string"
             ? { type: "error", message: result }
-            : { type: "result", outcomes: result.outcomes },
+            : {
+                type: "result",
+                outcomes: [
+                  ...result.outcomes,
+                  ...resolved
+                    .filter((item) => !forkCanImport(item))
+                    .map((item): ForkSessionRunOutcome => ({
+                      key: item.key,
+                      status: item.guard.type === "refused" ? "refused" : "failed",
+                      threadId: null,
+                      copiedTo: null,
+                      message:
+                        item.guard.type === "refused"
+                          ? item.guard.message
+                          : item.problems.join(" "),
+                    })),
+                ],
+              },
         ),
       );
   };
@@ -152,7 +170,7 @@ export function ForkSessionImportView(props: ForkSessionImportViewProps) {
           {done === null
             ? progress === null
               ? "Finding session files"
-              : `Reading ${progress.filesRead.toLocaleString()} of ${progress.filesFound.toLocaleString()} files`
+              : `Reading ${forkCount(progress.filesRead)} of ${forkCount(progress.filesFound)} files`
             : plural(done.totalRows, "session", "sessions")}
         </span>
         <Button
@@ -207,7 +225,7 @@ export function ForkSessionImportView(props: ForkSessionImportViewProps) {
           <span className="tabular-nums">
             {visible.length === rows.size
               ? plural(rows.size, "session", "sessions")
-              : `${visible.length.toLocaleString()} of ${plural(rows.size, "session", "sessions")}`}
+              : `${forkCount(visible.length)} of ${plural(rows.size, "session", "sessions")}`}
           </span>
           {visible.length === 0 || allVisibleSelected ? null : (
             <Button
@@ -216,7 +234,7 @@ export function ForkSessionImportView(props: ForkSessionImportViewProps) {
               size="xs"
               onClick={() => setSelected(selectAllMatching(selected, visible))}
             >
-              Select all {visible.length.toLocaleString()} matching
+              Select all {forkCount(visible.length)} matching
             </Button>
           )}
         </div>
@@ -262,7 +280,7 @@ export function ForkSessionImportView(props: ForkSessionImportViewProps) {
             aria-label="Selection"
           >
             <span className="font-medium text-sm tabular-nums">
-              {selected.size.toLocaleString()} selected
+              {forkCount(selected.size)} selected
             </span>
             <Button
               type="button"

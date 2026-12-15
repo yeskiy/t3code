@@ -61,7 +61,7 @@ export const defaultFilters: ForkSessionFilters = {
 const normalizeFolder = (folder: string) => folder.replaceAll("\\", "/").toLowerCase();
 
 /** The local calendar day of an ISO time, as `YYYY-MM-DD`. */
-export const localDay = (iso: string): string =>
+const localDay = (iso: string): string =>
   ((date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`)(
     new Date(iso),

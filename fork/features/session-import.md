@@ -14,15 +14,15 @@ The upstream `/welcome` page keeps its project-first import.
 
 ## Page
 
-| Area          | Content                                                                                                                                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Header        | The scan progress ("Reading N of M files"), the session count, and Refresh                                                                                                                                         |
-| Cut notice    | A warning that lists each group of files that the scan could not list, with the count and the reason                                                                                                               |
-| Filters       | Search (title, first prompt, session ID), folder (free text with suggestions), provider, instance, date range, All / New / Imported, sort                                                                          |
-| List          | One row per session file: title, first prompt, provider, folder, last activity, size, message count, the "Imported into" badge, and the target project and instance of the row                                     |
-| Selection bar | The count, Clear, "Select all N matching", "Set project for selection", "Set instance for selection" (only instances that every selected row can use), Review import                                               |
-| Review dialog | Each item with its target, the mode ("In place" or "Copy to <folder>"), the workspace guard verdict, and the problems. The import button counts only items that the guard allows and that have no blocking problem |
-| Result        | The status of each item, a link to each thread, the copy path, and the message of a refused or failed item                                                                                                         |
+| Area          | Content                                                                                                                                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Header        | The scan progress ("Reading N of M files"), the session count, and Refresh                                                                                                                                               |
+| Cut notice    | A warning that lists each group of files that the scan could not list, with the count and the reason                                                                                                                     |
+| Filters       | Search (title, first prompt, session ID), folder (free text with suggestions), provider, instance, date range, All / New / Imported, sort                                                                                |
+| List          | One row per session file: title, first prompt, provider, folder, last activity, size, message count, the "Imported into" badge, and the target project and instance of the row                                           |
+| Selection bar | The count, Clear, "Select all N matching", "Set project for selection", "Set instance for selection" (only instances that every selected row can use), Review import                                                     |
+| Review dialog | Each item with its target, the mode ("In place" or "Copy to project folder"), the workspace guard verdict, and the problems. The import button counts only items that the guard allows and that have no blocking problem |
+| Result        | The status of each item, a link to each thread, the copy path, and the message of a refused or failed item                                                                                                               |
 
 "New project from folder" in the project picker uses the native folder dialog. For this reason, it shows only in the desktop app.
 

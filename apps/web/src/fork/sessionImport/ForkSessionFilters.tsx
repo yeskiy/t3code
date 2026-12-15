@@ -13,6 +13,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { MiddleTruncate } from "~/components/ui/middle-truncate";
 import { Menu, MenuCheckboxItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import {
   Select,
@@ -126,12 +127,15 @@ export function ForkSessionFiltersBar(props: {
               placeholder="Folder contains"
               showClear={filters.folder !== ""}
             />
-            <AutocompletePopup align="start" className="w-[32rem] max-w-[90vw]">
+            <AutocompletePopup align="end" className="w-[min(36rem,calc(100vw-2rem))]">
               <AutocompleteEmpty>No matching folders</AutocompleteEmpty>
               <AutocompleteList>
                 {(folder: string) => (
                   <AutocompleteItem key={folder} value={folder}>
-                    <span className="min-w-0 flex-1 truncate">{folder}</span>
+                    <MiddleTruncate
+                      value={folder}
+                      className="min-w-0 max-w-[min(31rem,calc(100vw-7rem))] flex-1"
+                    />
                     <span className="ml-auto text-muted-foreground text-xs tabular-nums">
                       {props.folders.find((option) => option.folder === folder)?.count}
                     </span>

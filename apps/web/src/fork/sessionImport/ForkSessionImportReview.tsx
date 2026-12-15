@@ -123,16 +123,21 @@ export function ForkSessionImportReview(props: ForkSessionImportReviewProps) {
                     </TableCell>
                     <TableCell className="max-w-64">
                       {item.mode === "copy" ? (
-                        <span className="block break-all">Copy to {item.targetRoot}</span>
+                        "Copy to project folder"
                       ) : item.mode === "in-place" ? (
                         "In place"
                       ) : (
                         <span className="text-muted-foreground">None</span>
                       )}
                     </TableCell>
-                    <TableCell className="max-w-80 whitespace-normal">
+                    <TableCell className="w-96 max-w-96 whitespace-normal">
                       {item.guard.type === "refused" ? (
-                        <span className="text-destructive-foreground">{item.guard.message}</span>
+                        <>
+                          <Badge variant="error">Refused</Badge>
+                          <span className="mt-1 block wrap-anywhere text-destructive-foreground text-xs">
+                            {item.guard.message}
+                          </span>
+                        </>
                       ) : (
                         <Badge variant={item.blocked ? "error" : "success"}>
                           {item.blocked ? "Blocked" : "Allowed"}
