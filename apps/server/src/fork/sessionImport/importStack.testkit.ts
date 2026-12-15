@@ -117,89 +117,52 @@ export const makeForkImportStack = Effect.fn("sessionImport.testkit.makeForkImpo
         );
       }),
     ).pipe(Layer.provide(layerProjectStore));
-    const layerProjectService = ProjectService.layer.pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          layerProjectStore,
-          layerSeedProjects,
-          layerProjections,
-          layerSink,
-          layerIds,
-          LegacyV1ThreadImporter.layer.pipe(Layer.provide(layerSink)),
-          layerConfig,
-          layerSettings,
-          ProjectEnrichmentService.layer.pipe(
-            Layer.provide(
-              Layer.mergeAll(
-                Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
-                  resolve: () => Effect.succeed(null),
-                }),
-                ProjectFaviconResolver.layer.pipe(
-                  Layer.provide(
-                    Layer.mergeAll(
-                      layerWorkspacePaths,
-                      T3ProjectFileLoader.layer.pipe(Layer.provide(NodeServices.layer)),
-                      NodeServices.layer,
-                    ),
-                  ),
-                ),
-              ),
+    const layerAdapterRegistry = ProviderAdapterRegistry.layerFromAdapters([]);
+    const layerBase = Layer.mergeAll(
+      layerDatabase,
+      layerNode,
+      layerSettings,
+      layerConfig,
+      layerWorkspacePaths,
+      layerProjectStore,
+      layerSink,
+      layerProjections,
+      layerRuntimes,
+      layerIds,
+      Layer.succeed(
+        ProjectionMaintenance.ProjectionMaintenanceV2,
+        yield* ProjectionMaintenance.ProjectionMaintenanceV2,
+      ),
+      Layer.succeed(ThreadCommandExecutor.ThreadCommandExecutor, yield* ThreadCommandExecutor.make),
+    );
+    const layerProjectSupport = Layer.mergeAll(
+      layerSeedProjects,
+      LegacyV1ThreadImporter.layer,
+      ProjectEnrichmentService.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+              resolve: () => Effect.succeed(null),
+            }),
+            ProjectFaviconResolver.layer.pipe(
+              Layer.provide(T3ProjectFileLoader.layer.pipe(Layer.provide(NodeServices.layer))),
             ),
           ),
-        ).pipe(
-          Layer.provideMerge(layerDatabase),
-          Layer.provideMerge(layerWorkspacePaths),
-          Layer.provideMerge(layerNode),
         ),
       ),
     );
-    const layerAdapterRegistry = ProviderAdapterRegistry.layerFromAdapters([]);
     const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
       { name: `fork-session-import-${CLAUDE_MODEL_SELECTION.instanceId}` },
       layerAdapterRegistry,
       { databaseLayer: layerDatabase, runEffectWorker: false },
     );
-    const layerScanner = AgentSessionScanner.layer.pipe(
-      Layer.provide(
-        Layer.mergeAll(layerConfig, layerSettings, layerProjectStore, layerRuntimes, layerNode),
-      ),
-    );
-    const layerImporter = AgentSessionImporter.layer.pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          layerOrchestrator,
-          layerProjectService,
-          layerAdapterRegistry,
-          layerSink,
-          layerSettings,
-          layerIds,
-          layerRuntimes,
-          layerScanner,
-          Layer.succeed(
-            ProjectionMaintenance.ProjectionMaintenanceV2,
-            yield* ProjectionMaintenance.ProjectionMaintenanceV2,
-          ),
-          Layer.succeed(
-            ThreadCommandExecutor.ThreadCommandExecutor,
-            yield* ThreadCommandExecutor.make,
-          ),
-        ),
-      ),
-    );
     const context = yield* Layer.build(
       ForkSessionImport.makeLayer(input.options).pipe(
-        Layer.provideMerge(
-          Layer.mergeAll(
-            layerImporter,
-            layerProjectService,
-            layerProjectStore,
-            layerSettings,
-            layerConfig,
-            layerRuntimes,
-            layerProjections,
-            layerNode,
-          ),
-        ),
+        Layer.provideMerge(AgentSessionImporter.layer),
+        Layer.provideMerge(Layer.mergeAll(AgentSessionScanner.layer, layerOrchestrator)),
+        Layer.provideMerge(Layer.mergeAll(ProjectService.layer, layerAdapterRegistry)),
+        Layer.provideMerge(layerProjectSupport),
+        Layer.provideMerge(layerBase),
       ),
     );
     return {

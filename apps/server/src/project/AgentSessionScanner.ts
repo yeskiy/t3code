@@ -46,9 +46,9 @@ import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { piHome, resolvePiSessionsDir } from "@t3tools/provider-pi/server/usage";
 import * as ServerSettings from "../serverSettings.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
-// fork: import picked Claude sessions by id
+// fork: session import picks sessions and their limits
 import {
-  type ForkPickedTranscript,
+  type ForkPickedOptions,
   forkPickedCandidates,
 } from "../fork/sessionImport/pickedTranscripts.ts";
 import { parseGitfileTarget } from "./worktreeContainer.ts";
@@ -263,7 +263,7 @@ export class AgentSessionScanner extends Context.Service<
     readonly recentThreads: (
       workspaceRoot: string,
       completedSources?: ReadonlyArray<AgentSessionImportSource>,
-      picked?: ReadonlyArray<ForkPickedTranscript>, // fork: import picked Claude sessions by id
+      picked?: ForkPickedOptions, // fork: session import picks sessions and their limits
     ) => Stream.Stream<AgentSessionRecentThread, AgentSessionScanError>;
   }
 >()("t3/project/AgentSessionScanner") {}
@@ -633,6 +633,7 @@ function parseAgentSessionRecords(
   records: ReadonlyArray<DecodedTranscriptRecord>,
   claudeFields: ClaudeFields,
   droppedMessageCount: number,
+  maxMessages = MAX_IMPORTED_MESSAGES, // fork: session import full history
 ): AgentSessionThread | "empty" | null {
   if (input.source === "claudeAgent" && claudeFields.customTitle === CLAUDE_COMPACTION_TITLE)
     return "empty";
@@ -730,7 +731,7 @@ function parseAgentSessionRecords(
     hasAssistantMessage ||= message.role === "assistant";
     conversationMessageCount += 1;
     messages.push(message);
-    if (messages.length > MAX_IMPORTED_MESSAGES) messages.shift();
+    if (messages.length > maxMessages) messages.shift(); // fork: session import
   };
 
   const hasMatchingCodexEventInTurn = (text: string) => {
@@ -865,7 +866,7 @@ function parseAgentSessionRecords(
   const { codexResponseUser: _codexResponseUser, ...visibleFirstUserMessage } = firstUserMessage;
   const retainedMessages = firstUserMessageRetained
     ? visibleMessages
-    : [visibleFirstUserMessage, ...visibleMessages.slice(-(MAX_IMPORTED_MESSAGES - 1))];
+    : [visibleFirstUserMessage, ...visibleMessages.slice(-(maxMessages - 1))]; // fork: session import
 
   return {
     source: input.source,
@@ -915,7 +916,7 @@ function shouldRetainDecodedRecord(
 
 // The import shows only the first user message and the latest messages, so a
 // long Claude session holds just those and counts the rest as dropped.
-function createClaudeHistoryWindow() {
+function createClaudeHistoryWindow(maxMessages = MAX_IMPORTED_MESSAGES /* fork: session import */) {
   const recent: Array<{ readonly record: DecodedTranscriptRecord; readonly bytes: number }> = [];
   let firstUser: DecodedTranscriptRecord | undefined;
   let droppedMessageCount = 0;
@@ -924,7 +925,7 @@ function createClaudeHistoryWindow() {
     push: (record: DecodedTranscriptRecord, bytes: number): number => {
       if (firstUser === undefined && claudeRole(record) === "user") firstUser = record;
       recent.push({ record, bytes });
-      if (recent.length <= MAX_IMPORTED_MESSAGES) return 0;
+      if (recent.length <= maxMessages) return 0;
       const evicted = recent.shift();
       if (evicted === undefined || evicted.record === firstUser) return 0;
       droppedMessageCount += 1;
@@ -1465,6 +1466,7 @@ export const make = Effect.gen(function* () {
     source: AgentSessionSource,
     decompressionBudget: { bytesRemaining: number },
     prefix?: { readonly endByteOffset: number; readonly historyBytes: number },
+    forkLimits?: ForkPickedOptions, // fork: session import history limits
   ) {
     const compressed = isCompressedTranscript(filePath);
     const readToEnd = compressed && prefix === undefined;
@@ -1486,7 +1488,7 @@ export const make = Effect.gen(function* () {
             }
             const readChunk = yield* transcriptChunkReader(file, filePath);
             const records: Array<DecodedTranscriptRecord> = [];
-            const claudeHistory = createClaudeHistoryWindow();
+            const claudeHistory = createClaudeHistoryWindow(forkLimits?.maxMessages); // fork: session import
             let cwd = Option.none<string>();
             let claudeFields = emptyClaudeFields;
             let historyBytes = prefix?.historyBytes ?? 0;
@@ -1494,7 +1496,11 @@ export const make = Effect.gen(function* () {
             let bytesRead = 0;
             const reserve = (bytes: number) => {
               recordBytes += bytes;
-              if (historyBytes + recordBytes > MAX_IMPORT_HISTORY_BYTES) {
+              // fork: session import history limit
+              if (
+                historyBytes + recordBytes >
+                (forkLimits?.maxHistoryBytes ?? MAX_IMPORT_HISTORY_BYTES)
+              ) {
                 throw new TranscriptJsonLimitError({
                   message: "Transcript selected history exceeds the 32 MiB memory budget",
                 });
@@ -2265,7 +2271,7 @@ export const make = Effect.gen(function* () {
   const prepareRecentThreads = Effect.fn("AgentSessionScanner.prepareRecentThreads")(function* (
     workspaceRoot: string,
     completedSources: ReadonlyArray<AgentSessionImportSource>,
-    picked?: ReadonlyArray<ForkPickedTranscript>, // fork: import picked Claude sessions by id
+    picked?: ForkPickedOptions, // fork: session import picks sessions and their limits
   ) {
     const root = path.resolve(expandHomePath(workspaceRoot, homeDir));
     const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
@@ -2281,7 +2287,7 @@ export const make = Effect.gen(function* () {
     let candidates: RawCandidate[];
     // fork: picked sessions skip discovery and the recent-thread window
     if (picked !== undefined) {
-      candidates = [...forkPickedCandidates(picked)];
+      candidates = [...forkPickedCandidates(picked.transcripts)];
     } else if (cached === null || cached.metadataTruncated) {
       cachedCandidates = yield* collectCandidates();
       candidates = cachedCandidates.candidates;
@@ -2360,7 +2366,7 @@ export const make = Effect.gen(function* () {
       const expanded = expandHomePath(candidate.cwd, homeDir);
       if (!path.isAbsolute(expanded)) continue;
       const resolved = path.resolve(expanded);
-      if (!(yield* belongsToRoot(resolved))) continue;
+      if (picked?.skipRootMatch !== true && !(yield* belongsToRoot(resolved))) continue; // fork: session import
 
       for (const transcript of candidate.transcripts) {
         if (
@@ -2465,6 +2471,7 @@ export const make = Effect.gen(function* () {
           "codex",
           decompressionBudget,
           { endByteOffset: base.end_byte_offset, historyBytes },
+          picked, // fork: session import history limits
         );
         if (inherited === null) return null;
         historyBytes = inherited.historyBytes;
@@ -2516,6 +2523,8 @@ export const make = Effect.gen(function* () {
             identity,
             candidate.source,
             decompressionBudget,
+            undefined,
+            picked, // fork: session import history limits
           );
           if (snapshot === null) {
             return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
@@ -2528,10 +2537,14 @@ export const make = Effect.gen(function* () {
             yield* projectCwd(snapshot.cwd.value, transcript.projectRoots),
             homeDir,
           );
-          if (!path.isAbsolute(expandedCwd) || !(yield* belongsToRoot(path.resolve(expandedCwd)))) {
+          if (
+            !path.isAbsolute(expandedCwd) ||
+            (picked?.skipRootMatch !== true && !(yield* belongsToRoot(path.resolve(expandedCwd)))) // fork: session import
+          ) {
             return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
           }
-          const worktree = yield* rootWorktree(path.resolve(expandedCwd));
+          const worktree =
+            picked?.skipRootMatch === true ? null : yield* rootWorktree(path.resolve(expandedCwd)); // fork: session import
 
           const inheritedRecords =
             candidate.source === "codex"
@@ -2559,6 +2572,7 @@ export const make = Effect.gen(function* () {
               : [...inheritedRecords, ...snapshot.records],
             snapshot.claudeFields,
             snapshot.droppedMessageCount,
+            picked?.maxMessages, // fork: session import full history
           );
           if (parsedThread === "empty") {
             // null means an unreadable history base, which may hold the conversation.

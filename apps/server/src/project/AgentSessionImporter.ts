@@ -39,7 +39,13 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import type { ForkPickedTranscript } from "../fork/sessionImport/pickedTranscripts.ts"; // fork: picked sessions
+// fork: session import picks sessions and keeps one thread per physical file
+import {
+  type ForkPickedOptions,
+  forkFileOwners,
+  forkIsSecondCopy,
+  forkRecordFileOwner,
+} from "../fork/sessionImport/pickedTranscripts.ts";
 import { forkCheckWorkspaceGuard } from "../fork/workspaceGuard/workspaceGuard.ts"; // fork: instance workspace guard
 import * as AgentSessionScanner from "./AgentSessionScanner.ts";
 import * as ProjectService from "./ProjectService.ts";
@@ -158,7 +164,7 @@ const make = Effect.gen(function* () {
   const ceiling = settingsService.managedPolicy?.limits?.maxRuntimeMode;
   const importRecentAgentThreads = Effect.fn("importRecentAgentThreadsV2")(function* (
     input: AgentSessionImportInput,
-    picked?: ReadonlyArray<ForkPickedTranscript>, // fork: import picked Claude sessions by id
+    picked?: ForkPickedOptions, // fork: session import picks sessions and their limits
   ) {
     const project = yield* projects.getById(input.projectId).pipe(
       Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-projects", cause })),
@@ -218,6 +224,7 @@ const make = Effect.gen(function* () {
       );
     })).flat();
     const outcomes = scanner.recentThreads(project.workspaceRoot, completedSources, picked); // fork: picked sessions
+    const forkOwners = forkFileOwners(completedSources); // fork: one thread per physical file
     const importedThreadIds = new Set<ThreadId>();
     let importedCount = 0;
     let skippedCount = 0;
@@ -240,6 +247,11 @@ const make = Effect.gen(function* () {
           if (importedThreadIds.has(threadId)) {
             yield* runtimes.recordImportedTranscript({ threadId, source }).pipe(Effect.ignore);
           }
+          return;
+        }
+        // fork: a second instance that sees an imported physical file makes no second thread
+        if (forkIsSecondCopy(forkOwners, source)) {
+          skippedCount += 1;
           return;
         }
         // fork: instance workspace guard skips a session the instance may not import here
@@ -514,6 +526,7 @@ const make = Effect.gen(function* () {
           ),
         );
         if (imported === true) {
+          forkRecordFileOwner(forkOwners, source); // fork: one thread per physical file
           importedThreadIds.add(threadId);
           importedCount += 1;
         } else if (imported === false) {

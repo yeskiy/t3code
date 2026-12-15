@@ -4,6 +4,7 @@ import {
   FORK_DELEGATION_AGENTS_WS_METHODS,
   FORK_TOOL_CALL_WS_METHODS,
   FORK_TRANSCRIPT_EDIT_WS_METHODS,
+  FORK_SESSION_IMPORT_WS_METHODS, // fork: session import
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -37,6 +38,10 @@ const RPC_AGGREGATES = {
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.restore]: "orchestration",
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.deleteBackup]: "orchestration",
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.blockText]: "orchestration",
+  // fork: session import.
+  [FORK_SESSION_IMPORT_WS_METHODS.catalog]: "workspace",
+  [FORK_SESSION_IMPORT_WS_METHODS.resolve]: "workspace",
+  [FORK_SESSION_IMPORT_WS_METHODS.run]: "workspace",
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getTurnItem]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getTurnDiff]: "orchestration",

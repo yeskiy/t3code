@@ -21,9 +21,7 @@ const ancestors = (path: Path.Path, directory: string): ReadonlyArray<string> =>
     : [directory, ...ancestors(path, path.dirname(directory))];
 
 /** The main checkout of the linked worktree that holds `cwd`, or none. */
-export const forkMainCheckout = Effect.fn("fork.sessionImport.mainCheckout")(function* (
-  cwd: string,
-) {
+const forkMainCheckout = Effect.fn("fork.sessionImport.mainCheckout")(function* (cwd: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const withGit = yield* Effect.findFirst(ancestors(path, path.resolve(cwd)), (directory) =>

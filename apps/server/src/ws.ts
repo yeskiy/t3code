@@ -165,6 +165,9 @@ import { forkDelegationAgentsRpcHandlers } from "./fork/delegationAgents/delegat
 // fork: transcript edit.
 import { ForkTranscriptEdit } from "./fork/transcriptEdit/ForkTranscriptEdit.ts";
 import { forkTranscriptEditRpcHandlers } from "./fork/transcriptEdit/transcriptEditRpc.ts";
+// fork: session import
+import { ForkSessionImport } from "./fork/sessionImport/ForkSessionImport.ts";
+import { forkSessionImportRpcHandlers } from "./fork/sessionImport/sessionImportRpc.ts";
 // fork: instance workspace guard
 import { isForkWorkspaceGuardRefusedError } from "./fork/workspaceGuard/workspaceGuard.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
@@ -3337,6 +3340,7 @@ const layerWsRpc = (
         const forkToolCalls = yield* ForkToolCallControl.ForkToolCallControl; // fork: Move to background
         const forkDelegationAgents = yield* ForkDelegationAgents; // fork: delegation agent views
         const forkTranscriptEdit = yield* ForkTranscriptEdit; // fork: transcript edit
+        const forkSessionImport = yield* ForkSessionImport; // fork: session import
         const intakeContext = yield* Effect.context<
           | ThreadManagementService.ThreadManagementService
           | ThreadLaunchService.ThreadLaunchService
@@ -3639,6 +3643,8 @@ const layerWsRpc = (
           }),
           // fork: transcript edit.
           ...forkTranscriptEditRpcHandlers(forkTranscriptEdit),
+          // fork: session import.
+          ...forkSessionImportRpcHandlers(forkSessionImport),
           [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: (input) =>
             threadManagement.forceStopThread(input),
           [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: (input) =>

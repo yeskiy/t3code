@@ -20,7 +20,7 @@ import * as Schema from "effect/Schema";
 import { resolveCodexHomeLayout } from "../../provider/Drivers/CodexHomeLayout.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 
-export const FORK_SESSION_PROVIDERS = ["claudeAgent", "codex", "pi"] as const;
+const FORK_SESSION_PROVIDERS = ["claudeAgent", "codex", "pi"] as const;
 
 export interface ForkInstanceSessionRoot {
   readonly provider: AgentSessionSource;

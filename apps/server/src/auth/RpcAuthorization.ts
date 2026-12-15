@@ -33,6 +33,7 @@ import {
   FORK_TOOL_CALL_WS_METHODS, // fork: Move to background RPC
   FORK_DELEGATION_AGENTS_WS_METHODS, // fork: delegation agent views
   FORK_TRANSCRIPT_EDIT_WS_METHODS, // fork: transcript edit
+  FORK_SESSION_IMPORT_WS_METHODS, // fork: session import
   RpcScopeAuthorization,
   WS_METHODS,
   WsRpcGroup,
@@ -66,6 +67,10 @@ export const RPC_REQUIRED_SCOPES = {
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.save]: AuthOrchestrationOperateScope,
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.restore]: AuthOrchestrationOperateScope,
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.deleteBackup]: AuthOrchestrationOperateScope,
+  // fork: session import reads the catalog and verdicts; the run writes threads and copies.
+  [FORK_SESSION_IMPORT_WS_METHODS.catalog]: AuthOrchestrationReadScope,
+  [FORK_SESSION_IMPORT_WS_METHODS.resolve]: AuthOrchestrationReadScope,
+  [FORK_SESSION_IMPORT_WS_METHODS.run]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.getTurnDiff]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.getFullThreadDiff]: AuthOrchestrationReadScope,

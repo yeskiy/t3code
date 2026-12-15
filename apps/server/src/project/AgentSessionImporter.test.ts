@@ -628,6 +628,36 @@ it.effect("skips a session whose workspace the importing instance may not use", 
   }).pipe(Effect.scoped, Effect.provide(persistence)),
 );
 
+// fork: session import keeps one thread per physical file
+it.effect("imports one thread when two Claude instances see one physical file", () =>
+  Effect.gen(function* () {
+    const events = yield* EventStore.EventStoreV2;
+    const personal = candidate(
+      CLAUDE_MODEL_SELECTION,
+      "4446e98a-0000-4000-8000-000000000002",
+      "claudeAgent",
+    );
+    const workInstance = ProviderInstanceId.make("claudeWork");
+    const work = {
+      ...personal,
+      source: {
+        ...personal.source,
+        providerInstanceId: workInstance,
+        filePath: personal.source.filePath.replace(
+          personal.source.providerInstanceId,
+          "claudeWork",
+        ),
+      },
+      thread: { ...personal.thread, providerInstanceId: workInstance },
+    };
+    const importer = yield* makeImporter([personal, work]);
+    expect(yield* importer.run).toEqual({ importedCount: 1, skippedCount: 1 });
+    expect(yield* events.read({ threadId: importId(work) }).pipe(Stream.runCollect)).toHaveLength(
+      0,
+    );
+  }).pipe(Effect.scoped, Effect.provide(persistence)),
+);
+
 it.effect("re-import brings a continued transcript into an import thread with no runs", () =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;

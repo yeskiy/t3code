@@ -84,6 +84,12 @@ import {
   WsForkTranscriptRestoreRpc,
   WsForkTranscriptSaveRpc,
 } from "./forkTranscriptEdit.ts";
+// fork: session import.
+import {
+  WsForkSessionCatalogRpc,
+  WsForkSessionResolveRpc,
+  WsForkSessionRunRpc,
+} from "./forkSessionImport.ts";
 import {
   ProviderAuthCancelInput,
   ProviderAuthCompleteInput,
@@ -3017,4 +3023,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsForkTranscriptRestoreRpc,
   WsForkTranscriptDeleteBackupRpc,
   WsForkTranscriptBlockTextRpc,
+  // fork: session import.
+  WsForkSessionCatalogRpc,
+  WsForkSessionResolveRpc,
+  WsForkSessionRunRpc,
 ).middleware(RpcScopeAuthorization);

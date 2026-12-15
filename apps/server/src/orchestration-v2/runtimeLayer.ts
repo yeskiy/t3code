@@ -78,6 +78,7 @@ import * as ForkToolCallControl from "../fork/ForkToolCallControl.ts";
 import * as ForkDelegationAgents from "../fork/delegationAgents/ForkDelegationAgents.ts";
 // fork: transcript edit
 import * as ForkTranscriptEdit from "../fork/transcriptEdit/ForkTranscriptEdit.ts";
+import * as ForkSessionImport from "../fork/sessionImport/ForkSessionImport.ts"; // fork: session import
 // fork: real rollback failure reason.
 import { layerForkRollbackFailureClientMessage } from "../fork/rewind/rollbackFailureMessage.ts";
 
@@ -472,6 +473,10 @@ export const layerProduction = Layer.mergeAll(
   ),
   layerAgentSessionScannerProvided,
   layerAgentSessionImporterProvided,
+  // fork: session import
+  ForkSessionImport.layer.pipe(
+    Layer.provide(Layer.merge(layerAgentSessionImporterProvided, ProviderSessionRuntime.layer)),
+  ),
   EffectOutbox.layerPruneWorker.pipe(Layer.provide(EffectOutbox.layer)),
 ).pipe(
   Layer.provide(ResourceCleanupService.layer.pipe(Layer.provide(layerScheduledTaskProvided))),

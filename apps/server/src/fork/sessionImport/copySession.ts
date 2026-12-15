@@ -25,7 +25,7 @@ const isInside = (path: Path.Path, root: string, target: string): boolean => {
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export const forkReplaceSessionId = (text: string, oldId: string, newId: string): string =>
+const forkReplaceSessionId = (text: string, oldId: string, newId: string): string =>
   text.replace(
     new RegExp(`("(?:sessionId|session_id)"\\s*:\\s*")${escapeRegExp(oldId)}(")`, "g"),
     `$1${newId}$2`,
