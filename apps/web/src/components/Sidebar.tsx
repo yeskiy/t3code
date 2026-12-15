@@ -201,12 +201,6 @@ import {
   isThreadTriageAction,
   threadActionRequiresOperate,
 } from "./threadActionMenu.logic";
-// fork: transcript edit menu items
-import {
-  isForkTranscriptMenuAction,
-  readForkTranscriptMenuState,
-  runForkTranscriptMenuAction,
-} from "~/fork/transcriptEdit/threadMenu";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { popOutThread } from "../threadPopoutActions";
 import {
@@ -3290,7 +3284,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
                 canRename: !fromSearch,
-                forkTranscript: readForkTranscriptMenuState(threadRef, thread.providerInstanceId), // fork: transcript edit
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
                 isPoppedOut: wasPoppedOut,
@@ -3331,12 +3324,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 );
           if (preset) attemptSnooze(threadRef, preset);
           return;
-        }
-        // fork: transcript edit Select mode and backups open the thread first
-        if (isForkTranscriptMenuAction(clicked.value)) {
-          return runForkTranscriptMenuAction(clicked.value, threadRef, () =>
-            navigateToThread(threadRef),
-          );
         }
         switch (clicked.value) {
           case "group":

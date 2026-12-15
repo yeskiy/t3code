@@ -96,7 +96,5 @@ export * from "./forkInstanceIdleTimeout.ts";
 export * from "./forkDelegationTargets.ts";
 // fork: instance workspace guard
 export * from "./forkWorkspaceGuard.ts";
-// fork: transcript edit.
-export * from "./forkTranscriptEdit.ts";
 
 export * from "./readAloud.ts";

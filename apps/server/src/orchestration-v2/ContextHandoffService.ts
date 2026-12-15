@@ -33,7 +33,7 @@ import { createOrchestrationV2TurnItemVisibility } from "@t3tools/shared/orchest
 import { turnItemsSinceContextBoundary } from "./contextBoundary.ts";
 import type { ProjectionStoreV2Shape, ProviderSwitchHistoryItem } from "./ProjectionStore.ts";
 // fork: transcript edit
-import { forkVisibleTurnItems } from "../fork/transcriptEdit/visibleItems.ts";
+import { forkVisibleTurnItems } from "../fork/historyEdit/visibleItems.ts";
 
 export class ContextHandoffPrepareError extends Schema.TaggedError<ContextHandoffPrepareError>()(
   "ContextHandoffPrepareError",

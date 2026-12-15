@@ -68,7 +68,7 @@ import * as ContextHandoffService from "./ContextHandoffService.ts";
 // fork: rewind across recovered Claude sessions
 import { withReplacedClaudeSession } from "../fork/rewind/claudeSessionHistory.ts";
 // fork: transcript edit
-import { forkVisibleTurnItems } from "../fork/transcriptEdit/visibleItems.ts";
+import { forkVisibleTurnItems } from "../fork/historyEdit/visibleItems.ts";
 // fork: instance workspace guard
 import {
   forkCheckWorkspaceGuard,

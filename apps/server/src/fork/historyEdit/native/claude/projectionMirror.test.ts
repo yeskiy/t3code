@@ -14,8 +14,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import * as TurnItemPositionStore from "../../orchestration-v2/TurnItemPositionStore.ts";
-import * as SqlitePersistence from "../../persistence/Sqlite.ts";
+import * as TurnItemPositionStore from "../../../../orchestration-v2/TurnItemPositionStore.ts";
+import * as SqlitePersistence from "../../../../persistence/Sqlite.ts";
 import { FIXTURE_TEXT, handoffFixtureText } from "./core/fixtures.ts";
 import { parseJsonl } from "./core/jsonl.ts";
 import { applyOp, applyOps } from "./core/ops.ts";

@@ -7,7 +7,7 @@ import type {
   TurnItemId,
 } from "@t3tools/contracts";
 
-import { claudeSessionOfTurn } from "../rewind/claudeSessionHistory.ts";
+import { claudeSessionOfTurn } from "../../../rewind/claudeSessionHistory.ts";
 import { activePath, blocks, buildUnits, byUuid, entries, type Unit } from "./core/model.ts";
 import type { Entry, Transcript } from "./core/types.ts";
 
@@ -479,7 +479,7 @@ export const lastCompactionItemId = (
 };
 
 // A provider turn cursor that names a Claude message, not a T3 placeholder.
-export const isRealCursor = (nativeId: string | null | undefined): nativeId is string =>
+const isRealCursor = (nativeId: string | null | undefined): nativeId is string =>
   typeof nativeId === "string" && !nativeId.startsWith("turn:");
 
 // The last visible item of the turns that an earlier Claude session holds. The session list decides,

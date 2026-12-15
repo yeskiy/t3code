@@ -167,7 +167,7 @@ import {
   visibleDeltaRunOrdinals,
 } from "./ContextHandoffService.ts";
 // fork: transcript edit
-import { forkVisibleTurnItems } from "../fork/transcriptEdit/visibleItems.ts";
+import { forkVisibleTurnItems } from "../fork/historyEdit/visibleItems.ts";
 import { forkIsFailedRunHandoffBoundary } from "../fork/rewind/failedRunHandoffBoundary.ts";
 import { notificationTurnItem } from "@t3tools/provider-core/server/notification";
 import {

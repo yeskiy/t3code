@@ -638,8 +638,6 @@ type MessagesTimelineRowContent =
       /** The group's tool source, so a client can show an icon the provider didn't send. */
       toolSourceKey?: string;
       hasFailure: boolean;
-      // fork: transcript edit selects the hidden entries of a collapsed group.
-      groupedEntries?: WorkLogEntry[];
     }
   | {
       /** Images the agent opened in the tool group above, kept visible while the group is collapsed. */
@@ -2595,7 +2593,6 @@ export function deriveMessagesTimelineRows(
             hasFailure:
               latestToolEntry !== undefined &&
               workEntryDisplayIndicatesToolFailure(latestToolEntry),
-            groupedEntries: visibleGroupedEntries, // fork: transcript edit
           });
           if (expanded) {
             nextRows.push(

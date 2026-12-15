@@ -102,13 +102,6 @@ import {
   ForkStopBackgroundConfirmHost,
   openForkStopBackgroundConfirm,
 } from "~/fork/stopScope/ForkStopBackgroundConfirmHost";
-// fork: transcript edit save bar, send block, backups dialog, and keys
-import { ForkTranscriptBackupsDialogHost } from "~/fork/transcriptEdit/ForkTranscriptBackupsDialog";
-import { useForkTranscriptCommands } from "~/fork/transcriptEdit/transcriptEditCommands";
-import {
-  useForkTranscriptBannerItems,
-  useForkTranscriptSendBlock,
-} from "~/fork/transcriptEdit/forkTranscriptBannerItems";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
@@ -3151,13 +3144,6 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
-  // fork: transcript edit save bar and send block
-  const forkTranscriptBannerItems = useForkTranscriptBannerItems(
-    routeThreadKey,
-    isServerThread ? routeThreadRef : null,
-    legendListRef,
-  );
-  const forkTranscriptSendBlock = useForkTranscriptSendBlock(routeThreadKey);
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
@@ -3269,7 +3255,7 @@ export default function ChatView(props: ChatViewProps) {
         messages,
       ),
     ];
-  })().concat(forkTranscriptBannerItems) as ComposerBannerStackItem[]; // fork: transcript save bar
+  })() as ComposerBannerStackItem[];
 
   if (
     terminalUiLaunchContext !== null &&
@@ -3339,11 +3325,6 @@ export default function ChatView(props: ChatViewProps) {
   });
   const forkMoveToBackground = useForkMoveToBackgroundShortcut(); // fork: Move to background
   const forkStopToolCall = useForkStopToolCallShortcut(); // fork: Stop running tool call
-  // fork: transcript edit Select mode, undo, and redo keys
-  const forkTranscriptCommands = useForkTranscriptCommands(
-    routeThreadKey,
-    isServerThread ? routeThreadRef : null,
-  );
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
   const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
     if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
@@ -3424,7 +3405,6 @@ export default function ChatView(props: ChatViewProps) {
       // fork: Ctrl+B Move to background and bindable Stop running tool call
       "toolCall.moveToBackground": ({ event }) => forkMoveToBackground(event),
       "toolCall.stop": ({ event }) => forkStopToolCall(event),
-      ...forkTranscriptCommands, // fork: transcript edit
     },
     fallback: (command) => {
       const scriptId = projectScriptIdFromCommand(command);
@@ -4496,8 +4476,7 @@ export default function ChatView(props: ChatViewProps) {
                                               ? gt`Messages loading`
                                               : worktreeSetupBlocksSend
                                                 ? gt`Preparing worktree`
-                                                : (forkTranscriptSendBlock ??
-                                                  projectCloneSendBlockReason))) // fork: transcript edit
+                                                : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
@@ -4941,12 +4920,6 @@ export default function ChatView(props: ChatViewProps) {
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}
         onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}
-      />
-      {/* fork: transcript backups dialog */}
-      <ForkTranscriptBackupsDialogHost
-        threadKey={routeThreadKey}
-        threadRef={isServerThread ? routeThreadRef : null}
-        timestampFormat={timestampFormat}
       />
     </div>
   );

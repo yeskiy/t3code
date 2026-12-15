@@ -60,14 +60,6 @@ type WhenToken =
   | { type: "lparen" }
   | { type: "rparen" };
 
-// fork: transcript edit Select mode, undo, and redo.
-const FORK_TRANSCRIPT_PENDING = "forkTranscriptPending && !terminalFocus && !editableFocus";
-const FORK_TRANSCRIPT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
-  { key: "mod+z", command: "forkTranscript.undo", when: FORK_TRANSCRIPT_PENDING },
-  { key: "mod+shift+z", command: "forkTranscript.redo", when: FORK_TRANSCRIPT_PENDING },
-  { key: "mod+alt+s", command: "forkTranscript.selectMode", when: "!terminalFocus" },
-];
-
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
   // fork: Ctrl+B moves the running tool call to the background; otherwise it toggles the sidebar.
@@ -183,8 +175,6 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+s", command: "thread.settle", when: "!terminalFocus" },
   { key: "mod+shift+p", command: "thread.pin", when: "!terminalFocus" },
   { key: "mod+z", command: "thread.undo", when: "!terminalFocus && !editableFocus" },
-  // fork: transcript edit keys; the undo and redo rules apply only while changes are pending.
-  ...FORK_TRANSCRIPT_KEYBINDINGS,
   ...THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
     key: `mod+${index + 1}`,
     command,
@@ -465,7 +455,6 @@ const FORK_RULE_BASES: Partial<
   Record<string, { readonly command: string; readonly anyWhen: boolean }>
 > = {
   "toolCall.moveToBackground": { command: "sidebar.toggle", anyWhen: false },
-  "forkTranscript.undo": { command: "thread.undo", anyWhen: true },
 };
 function orderForkToolCallKeybindings(
   rules: ReadonlyArray<ResolvedKeybindingRule>,

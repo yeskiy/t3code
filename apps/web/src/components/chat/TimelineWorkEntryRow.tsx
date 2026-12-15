@@ -70,8 +70,6 @@ import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2It
 import { SubagentNotificationLink } from "./V2LifecycleRow";
 // fork: Move to background
 import { ForkMoveToBackgroundButton } from "~/fork/toolCallBackground/ForkMoveToBackgroundButton";
-// fork: transcript edit
-import { ForkEditRowButton } from "~/fork/transcriptEdit/ForkEditRowButton";
 import {
   TimelineRowCtx,
   TimelineRowActivityCtx,
@@ -803,9 +801,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               timestampFormat={timestampFormat}
             />
           ) : null}
-          {/* fork: Move to background, transcript edit */}
+          {/* fork: Move to background */}
           <ForkMoveToBackgroundButton entry={workEntry} />
-          <ForkEditRowButton projectedItem={workEntry.projectedItem} reveal="work" />
           {createdThread ? (
             <button
               type="button"

@@ -1,4 +1,3 @@
-import { type ForkTranscriptBackup, ForkTranscriptEditError } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -7,12 +6,25 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+import * as Schema from "effect/Schema";
 
 import { parseJsonl } from "./core/jsonl.ts";
 import { conversationKey } from "./core/key.ts";
 import type { Transcript } from "./core/types.ts";
 
 export const BACKUPS_KEPT = 20;
+
+export interface ForkTranscriptBackup {
+  readonly name: string;
+  readonly source: "t3" | "legacy";
+  readonly createdAt: string;
+  readonly size: number;
+}
+
+export class ForkTranscriptEditError extends Schema.TaggedError<ForkTranscriptEditError>()(
+  "ForkTranscriptEditError",
+  { code: Schema.Literals(["badBackup", "writeFailed"]), detail: Schema.String },
+) {}
 
 const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const T3_BACKUP_PATTERN = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z\.jsonl$/;

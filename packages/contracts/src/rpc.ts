@@ -76,16 +76,6 @@ import {
   WsForkSaveDelegationAgentRpc,
   WsForkRemoveDelegationAgentRpc,
 } from "./forkDelegationAgent.ts";
-// fork: transcript edit.
-import {
-  WsForkTranscriptBackupsRpc,
-  WsForkTranscriptBlockTextRpc,
-  WsForkTranscriptDeleteBackupRpc,
-  WsForkTranscriptLoadRpc,
-  WsForkTranscriptPreviewRpc,
-  WsForkTranscriptRestoreRpc,
-  WsForkTranscriptSaveRpc,
-} from "./forkTranscriptEdit.ts";
 import {
   ProviderAuthCancelInput,
   ProviderAuthCompleteInput,
@@ -3013,12 +3003,4 @@ export const WsRpcGroup = RpcGroup.make(
   WsForkThreadDelegationAgentRpc,
   WsForkSaveDelegationAgentRpc,
   WsForkRemoveDelegationAgentRpc,
-  // fork: transcript edit.
-  WsForkTranscriptLoadRpc,
-  WsForkTranscriptPreviewRpc,
-  WsForkTranscriptSaveRpc,
-  WsForkTranscriptBackupsRpc,
-  WsForkTranscriptRestoreRpc,
-  WsForkTranscriptDeleteBackupRpc,
-  WsForkTranscriptBlockTextRpc,
 ).middleware(RpcScopeAuthorization);

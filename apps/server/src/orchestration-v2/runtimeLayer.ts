@@ -76,8 +76,6 @@ import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 import * as ForkToolCallControl from "../fork/ForkToolCallControl.ts";
 // fork: agent definitions
 import * as ForkDelegationAgents from "../fork/delegationAgents/ForkDelegationAgents.ts";
-// fork: transcript edit
-import * as ForkTranscriptEdit from "../fork/transcriptEdit/ForkTranscriptEdit.ts";
 // fork: real rollback failure reason.
 import { layerForkRollbackFailureClientMessage } from "../fork/rewind/rollbackFailureMessage.ts";
 
@@ -423,18 +421,6 @@ export const layerCore = Layer.mergeAll(
   ),
   // fork: agent definitions shared by RunExecutionService and OrchestratorMcpService
   ForkDelegationAgents.layer,
-  // fork: transcript edit
-  ForkTranscriptEdit.layer.pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        layerEventSink,
-        ThreadCommandExecutor.layer,
-        layerProviderSessionManagerProvided,
-        layerOrchestratorProvided,
-        IdAllocator.layer,
-      ),
-    ),
-  ),
   layerProviderContinuationWorkerProvided,
   layerThreadTitleRegenerationProvided,
 );

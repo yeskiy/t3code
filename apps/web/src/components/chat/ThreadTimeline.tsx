@@ -11,7 +11,7 @@ import {
 } from "../ChatView.logic";
 import { MessagesTimeline } from "./MessagesTimeline";
 // fork: transcript edit
-import { withoutForkHiddenItems } from "../../fork/transcriptEdit/hiddenItems.logic";
+import { withoutForkHiddenItems } from "../../fork/historyEdit/hiddenItems.logic";
 
 /**
  * The timeline with the streamed text. ChatView reads the thread through its quiet

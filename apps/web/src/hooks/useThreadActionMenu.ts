@@ -33,12 +33,6 @@ import {
   type ThreadActionMenuId,
   type ThreadActionMenuState,
 } from "../components/threadActionMenu.logic";
-// fork: transcript edit menu items
-import {
-  isForkTranscriptMenuAction,
-  readForkTranscriptMenuState,
-  runForkTranscriptMenuAction,
-} from "../fork/transcriptEdit/threadMenu";
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
@@ -190,7 +184,6 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-        forkTranscript: readForkTranscriptMenuState(threadRef, thread.providerInstanceId), // fork: transcript edit
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -244,10 +237,6 @@ export function useThreadActionMenu(input: {
           failureToast(title, squashAtomCommandFailure(result), m);
         }
       };
-      // fork: transcript edit Select mode and backups
-      if (isForkTranscriptMenuAction(action)) {
-        return runForkTranscriptMenuAction(action, threadRef, async () => {});
-      }
       switch (action) {
         case "group":
           openThreadGroupDialog({ kind: "add", threads: [thread] });

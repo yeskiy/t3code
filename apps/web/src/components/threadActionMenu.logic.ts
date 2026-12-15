@@ -3,12 +3,6 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
-// fork: transcript edit menu items
-import {
-  forkTranscriptMenuItems,
-  type ForkTranscriptMenuId,
-  type ForkTranscriptMenuState,
-} from "../fork/transcriptEdit/threadMenu.logic";
 
 export type ThreadActionMenuId =
   | "find"
@@ -41,8 +35,7 @@ export type ThreadActionMenuId =
   | "copy-thread"
   | "copy-thread-id"
   | "archive"
-  | "delete"
-  | ForkTranscriptMenuId; // fork: transcript edit
+  | "delete";
 
 /** `group` opens the dialog. `group:<id>` joins that group. `groups` is the submenu itself. */
 export type GroupMenuId = "groups" | "group" | `group:${string}` | "ungroup";
@@ -147,7 +140,6 @@ export interface ThreadActionMenuState {
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
-  readonly forkTranscript?: ForkTranscriptMenuState | null; // fork: transcript edit
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -695,7 +687,6 @@ export function buildThreadActionMenuItems(
       children: copyChildren(state.branch, resolve),
     },
     { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
-    ...forkTranscriptMenuItems(state.forkTranscript), // fork: transcript edit
     {
       id: "archive",
       label: resolve(msg("Archive thread")),
