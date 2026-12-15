@@ -65,6 +65,8 @@ export const STATIC_KEYBINDING_COMMANDS = [
   // fork: Move to background and stop for the running tool call of the focused thread.
   "toolCall.moveToBackground",
   "toolCall.stop",
+  // fork: history edit, no default binding.
+  "forkHistoryEdit.open",
   "navigation.back",
   "navigation.forward",
   "terminal.toggle",
