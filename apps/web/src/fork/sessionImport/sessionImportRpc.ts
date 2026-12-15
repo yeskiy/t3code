@@ -14,7 +14,6 @@ export const forkSessionCatalog = createEnvironmentRpcSubscriptionAtomFamily(
     label: "environment-data:fork:session-import:catalog",
     tag: FORK_SESSION_IMPORT_WS_METHODS.catalog,
     completeWhen: (state: ForkCatalogState) => state.done !== null,
-    completedTtlMs: 5 * 60_000,
     transform: (events) => events.pipe(Stream.scan(() => emptyCatalogState, reduceCatalogEvent)),
   },
 );

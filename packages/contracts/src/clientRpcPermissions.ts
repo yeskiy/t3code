@@ -19,6 +19,8 @@ import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { FORK_TOOL_CALL_WS_METHODS } from "./forkToolCall.ts";
 // fork: transcript edit.
 import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "./forkTranscriptEdit.ts";
+// fork: session import.
+import { FORK_SESSION_IMPORT_WS_METHODS } from "./forkSessionImport.ts";
 import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
@@ -106,6 +108,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.save]: AuthOrchestrationOperateScope,
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.restore]: AuthOrchestrationOperateScope,
   [FORK_TRANSCRIPT_EDIT_WS_METHODS.deleteBackup]: AuthOrchestrationOperateScope,
+  // fork: session import.
+  [FORK_SESSION_IMPORT_WS_METHODS.resolve]: AuthOrchestrationReadScope,
+  [FORK_SESSION_IMPORT_WS_METHODS.run]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,
   [WS_METHODS.workflowsResume]: AuthOrchestrationOperateScope,
