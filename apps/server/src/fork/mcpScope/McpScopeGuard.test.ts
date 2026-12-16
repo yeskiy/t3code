@@ -73,6 +73,7 @@ import { Workflows } from "../../workflows/Workflows.ts";
 import { TaskFolders } from "../../workspace/TaskFolders.ts";
 import { applyForkMcpSessionCapabilities } from "./McpScopeGuard.ts";
 import * as McpSignIn from "../../mcpApps/McpSignIn.ts";
+import * as HomeWidgets from "../../homeWidgets.ts";
 import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 
 const environmentId = EnvironmentId.make("env-fork-mcp-scope-test");
@@ -119,6 +120,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ThreadHandoff.ThreadHandoff)({}),
   Layer.mock(HandoffImport.HandoffImport)({}),
   Layer.mock(HostResources)({}),
+  Layer.mock(HomeWidgets.HomeWidgetService)({}),
   Layer.mock(ThreadLaunchService)({}),
   Layer.mock(ThreadManagementService)({}),
   Layer.mock(ThreadSearch)({}),
