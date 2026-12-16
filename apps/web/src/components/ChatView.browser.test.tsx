@@ -568,7 +568,8 @@ it("Escape in the empty composer shows Stop as Stopping, like a click", async ()
     // AppRoot brings its own router.
     router: false,
   });
-  await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
+  // fork: a running turn labels the composer Stop "Stop turn"
+  await expect.element(page.getByRole("button", { name: "Stop turn", exact: true })).toBeVisible();
 
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("{Escape}");
