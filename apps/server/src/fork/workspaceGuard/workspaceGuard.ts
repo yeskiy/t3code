@@ -12,12 +12,22 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../../config.ts";
-import type * as ProjectService from "../../project/ProjectService.ts";
+import type { ProjectStoreV2Error } from "../../orchestration-v2/ProjectStore.ts";
+import type { ProjectOperationError } from "../../project/ProjectService.ts";
 import type * as ServerSettings from "../../serverSettings.ts";
 
 export interface ForkWorkspaceGuardDeps {
   readonly settings: Pick<ServerSettings.ServerSettingsService["Service"], "getSettings">;
-  readonly projects: Pick<ProjectService.ProjectService["Service"], "getById">;
+  /** Reads only the workspace root, so the project service and the v2 project store both fit. */
+  readonly projects: {
+    readonly getById: (
+      projectId: ProjectId,
+      options: { readonly includeDeleted: boolean },
+    ) => Effect.Effect<
+      Option.Option<{ readonly workspaceRoot: string }>,
+      ProjectOperationError | ProjectStoreV2Error
+    >;
+  };
   /** The T3 data folders. Without them, the check reads `ServerConfig` from the context. */
   readonly paths?: Pick<ServerConfig.ServerConfig["Service"], "baseDir" | "worktreesDir">;
 }
