@@ -1,13 +1,16 @@
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 const FORK_PREPARE_TIMEOUT = Duration.seconds(120);
+const OUTPUT_GRACE = Duration.seconds(1);
 const TAIL_LINES = 20;
 const TAIL_MAX_BYTES = 4096;
 
@@ -60,11 +63,16 @@ export const runPrepareCommand = Effect.fn("fork.runPrepareCommand")(function* (
           stderr: "pipe",
         }),
       );
-      const output = yield* Stream.merge(child.stdout, child.stderr).pipe(
+      const output = yield* Ref.make("");
+      const reader = yield* Stream.merge(child.stdout, child.stderr).pipe(
         Stream.decodeText(),
-        Stream.mkString,
+        Stream.runForEach((text) => Ref.update(output, (all) => all + text)),
+        Effect.forkScoped,
       );
-      return { exitCode: Number(yield* child.exitCode), output };
+      const exitCode = Number(yield* child.exitCode);
+      // A background service that the command starts can hold the pipes open after the exit.
+      yield* Fiber.join(reader).pipe(Effect.timeoutOption(OUTPUT_GRACE));
+      return { exitCode, output: yield* Ref.get(output) };
     }),
   ).pipe(
     Effect.mapError(

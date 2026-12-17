@@ -31,6 +31,17 @@ describe("runPrepareCommand", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.live("finishes on exit while a started service still holds the output pipes", () =>
+    Effect.gen(function* () {
+      const [duration] = yield* Effect.timed(
+        run(
+          "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 10000)'], { stdio: 'inherit', detached: true }).unref()",
+        ),
+      );
+      expect(Duration.toMillis(duration)).toBeLessThan(5000);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.live("fails with reason timeout", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(run("setTimeout(() => {}, 60000)", Duration.millis(500)));
