@@ -6,7 +6,10 @@ import * as NodeModule from "node:module";
 import * as NodeVM from "node:vm";
 import { assert, describe, it } from "@effect/vitest";
 import { t3CodeOrchestrationSections } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
+import {
+  PULL_REQUEST_LINKING_INSTRUCTIONS,
+  forkPullRequestLinkingInstructions, // fork: per-provider MCP tool scope
+} from "@t3tools/provider-core/server/runtimeInstructions";
 
 import {
   PI_T3_COMPACTION_EXTENSION_SOURCE,
@@ -123,6 +126,20 @@ describe("Pi orchestration prompt section", () => {
       );
       assert.include(JSON.stringify(sections), "## T3 Code browser");
     }
+  });
+
+  // fork: per-provider MCP tool scope
+  it("uses the forge CLI PR text when the PR work tools are off", async () => {
+    const bridge = await loadMcpBridge({ pullRequestWorkTools: false });
+    const result = await bridge.handlers.get("before_agent_start")!(
+      { systemPrompt: "base" },
+      { ui: { notify: assert.fail } },
+    );
+    assert.notInclude(result!.systemPrompt, PULL_REQUEST_LINKING_INSTRUCTIONS);
+    assert.include(
+      result!.systemPrompt,
+      forkPullRequestLinkingInstructions(PULL_REQUEST_LINKING_INSTRUCTIONS, false),
+    );
   });
 
   it("routes delegation according to the active Pi tools on each turn", async () => {

@@ -968,6 +968,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
     readonly agentFeedback?: AgentFeedbackMode;
     readonly browserToolsAvailable?: boolean;
     readonly deviceToolsAvailable?: boolean;
+    readonly forkPullRequestWorkTools?: boolean | undefined; // fork: false selects the forge CLI PR text
     readonly homeWidgetsAvailable?: boolean;
     readonly subscriptionSharing?: boolean;
     readonly appContext?: ProviderAdapter.ProviderAdapterTurnInput["appContext"];
@@ -1011,6 +1012,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
               model: input.modelSelection.model,
               reasoningEffort: effort ?? undefined,
               agentFeedback: input.agentFeedback ?? "off",
+              pullRequestWorkTools: input.forkPullRequestWorkTools, // fork: per-provider MCP tool scope
             },
             {
               browser: input.browserToolsAvailable ?? true,
@@ -8997,6 +8999,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               agentFeedback: turnInput.agentFeedback ?? "off",
               browserToolsAvailable: mcpSession?.browserToolsAvailable ?? true,
               deviceToolsAvailable: mcpSession?.capabilities?.has("device") ?? false,
+              forkPullRequestWorkTools: mcpSession?.forkPullRequestWorkTools, // fork: PR prompt variant
               homeWidgetsAvailable: Option.exists(
                 yield* Effect.serviceOption(FeatureFlags.FeatureFlags),
                 (flags) => flags.homeWidgets,

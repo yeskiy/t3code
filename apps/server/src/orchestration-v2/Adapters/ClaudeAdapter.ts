@@ -2822,6 +2822,7 @@ export function makeClaudeQueryOptions(input: {
   readonly toolSearchOverride?: "true";
   // fork: per-instance launch
   readonly forkLaunch?: ForkClaudeLaunch;
+  readonly forkPullRequestWorkTools?: boolean | undefined; // fork: false selects the forge CLI PR text
   /**
    * The adapter found Claude in Chrome and no explicit choice, so the process starts with
    * CLAUDE_CODE_ENABLE_CFC=1. Claude Code still lets user and managed settings turn it off.
@@ -2984,6 +2985,7 @@ export function makeClaudeQueryOptions(input: {
           harness: "Claude Code",
           agentFeedback,
           runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
+          pullRequestWorkTools: input.forkPullRequestWorkTools, // fork: per-provider MCP tool scope
         }) +
           (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
             ? ""
@@ -15728,6 +15730,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...forkUserMcpServersOption(mcpOverrides.mcpServers, forkLaunch),
             browserToolsAvailable: mcpSession?.capabilities?.has("preview") === true,
             deviceToolsAvailable: mcpSession?.capabilities?.has("device") === true,
+            forkPullRequestWorkTools: mcpSession?.forkPullRequestWorkTools, // fork: PR prompt variant
             homeWidgetsAvailable: Option.exists(
               yield* Effect.serviceOption(FeatureFlags.FeatureFlags),
               (flags) => flags.homeWidgets,

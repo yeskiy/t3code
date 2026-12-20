@@ -16,7 +16,10 @@ import * as Scope from "effect/Scope";
 import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
+import {
+  PULL_REQUEST_LINKING_INSTRUCTIONS,
+  forkPullRequestLinkingInstructions, // fork: per-provider MCP tool scope
+} from "@t3tools/provider-core/server/runtimeInstructions";
 import type { AntigravityAuth } from "../../provider/AntigravityAuth.ts";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import {
@@ -175,7 +178,11 @@ export function makeAntigravityAcpAdapterFlavor(
             ...input,
             ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
             clientFileReads: true,
-            sessionSystemPromptAppend: PULL_REQUEST_LINKING_INSTRUCTIONS,
+            // fork: per-provider MCP tool scope picks the PR text variant
+            sessionSystemPromptAppend: forkPullRequestLinkingInstructions(
+              PULL_REQUEST_LINKING_INSTRUCTIONS,
+              input.forkPullRequestWorkTools,
+            ),
             eagerMcpServers: ["t3-code"],
           }),
         )

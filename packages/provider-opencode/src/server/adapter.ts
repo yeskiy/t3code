@@ -3767,6 +3767,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                 model: turn.modelSelection.model,
                 agentFeedback: hasT3Mcp ? turn.agentFeedback : "off",
                 runtimePolicy: turn.runtimePolicy,
+                pullRequestWorkTools: mcpSession?.forkPullRequestWorkTools, // fork: PR prompt variant
               }),
             ]
               .filter(Boolean)

@@ -5055,6 +5055,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           harness: "OpenCode",
           model: turnInput.modelSelection.model,
           runtimePolicy: turnInput.runtimePolicy,
+          pullRequestWorkTools: mcpSession?.forkPullRequestWorkTools, // fork: PR prompt variant
         }),
         t3OrchestrationSystemPrompt(
           mcpAvailable,

@@ -297,6 +297,7 @@ export interface AcpAdapterRuntimeInput {
   readonly onOutgoingResponse?: AcpSessionRuntime.AcpSessionRuntimeOptions["onOutgoingResponse"];
   readonly onIncomingRequest?: AcpSessionRuntime.AcpSessionRuntimeOptions["onIncomingRequest"];
   readonly onUndecodableNotification?: AcpSessionRuntime.AcpSessionRuntimeOptions["onUndecodableNotification"];
+  readonly forkPullRequestWorkTools?: boolean | undefined; // fork: false selects the forge CLI PR text
 }
 
 export type AcpAdapterNativeLogging = Pick<
@@ -1198,6 +1199,7 @@ interface AcpMcpContext {
   readonly authorization?: string;
   /** Only proxy mode reaches the stdio and MCP-over-ACP bridges; Copilot lists every tool there. */
   readonly bridgeToolExposure?: McpProviderSession.McpToolExposureMode;
+  readonly forkPullRequestWorkTools?: boolean | undefined; // fork: false selects the forge CLI PR text
 }
 
 function mcpToolExposureMode(
@@ -1353,6 +1355,7 @@ export function acpMcpContext(
     endpoint: session.endpoint,
     authorization: session.authorizationHeader,
     ...(bridgeToolExposure === undefined ? {} : { bridgeToolExposure }),
+    forkPullRequestWorkTools: session.forkPullRequestWorkTools, // fork: PR prompt variant
     processEnvironment: {
       // The thread id every process the agent starts inherits, so a tool run
       // from its shell can find its T3 thread. Claude and Codex sessions set
@@ -3972,6 +3975,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             mcpServers: mcpContext.servers,
             acpMcpServers: mcpContext.acpServers,
             httpMcpServers: mcpContext.httpServers,
+            forkPullRequestWorkTools: mcpContext.forkPullRequestWorkTools, // fork: PR prompt variant
             ...(mcpContext.processEnvironment === undefined
               ? {}
               : { processEnvironment: mcpContext.processEnvironment }),
@@ -12221,6 +12225,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             harness: flavor.runtimeHarness ?? driver,
             model: turnInput.modelSelection.model,
             runtimePolicy: turnInput.runtimePolicy,
+            pullRequestWorkTools: mcpSession?.forkPullRequestWorkTools, // fork: PR prompt variant
             pullRequestLinking:
               sessionSetup === null ||
               flavor.sessionCarriesPullRequestLinking?.(sessionSetup.initializeResult) !== true,

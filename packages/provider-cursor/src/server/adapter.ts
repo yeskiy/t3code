@@ -2957,6 +2957,9 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             harness: "Cursor",
             model: turnInput.modelSelection.model,
             runtimePolicy: turnInput.runtimePolicy,
+            // fork: per-provider MCP tool scope picks the PR text variant
+            pullRequestWorkTools: (yield* mcpSessions.read(turnInput.threadId))
+              ?.forkPullRequestWorkTools,
           });
           // Resend only on a new/compacted/rewound conversation or when the instructions change.
           const sendRuntimeInstructions = delivered.runtime !== runtimeInstructions;

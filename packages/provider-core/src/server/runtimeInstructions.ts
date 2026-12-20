@@ -1,6 +1,9 @@
 import type { AgentFeedbackMode } from "@t3tools/contracts";
 
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
+import { forkPullRequestLinkingInstructions } from "../fork/pullRequestLinking.ts"; // fork: per-provider MCP tool scope
+
+export { forkPullRequestLinkingInstructions }; // fork: per-provider MCP tool scope
 
 /** None while agent feedback is off, so users who never opt in pay no context for it. */
 const AGENT_FEEDBACK_INSTRUCTIONS = {
@@ -24,6 +27,7 @@ export function buildRuntimeInstructions(runtime: {
   readonly reasoningEffort?: string | undefined;
   /** False when the session's system prompt already carries the linking instructions. */
   readonly pullRequestLinking?: boolean;
+  readonly pullRequestWorkTools?: boolean | undefined; // fork: false selects the forge CLI text
   /** Adds the folder list of a multi-folder thread. */
   readonly runtimePolicy?: Pick<ProviderAdapterRuntimePolicy, "cwd" | "workspace"> | undefined;
 }): string {
@@ -43,7 +47,7 @@ export function buildRuntimeInstructions(runtime: {
   const linked =
     runtime.pullRequestLinking === false
       ? runtimeInfo
-      : `${runtimeInfo}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
+      : `${runtimeInfo}\n\n${forkPullRequestLinkingInstructions(PULL_REQUEST_LINKING_INSTRUCTIONS, runtime.pullRequestWorkTools)}`; // fork: per-provider MCP tool scope
   return [linked + feedback, ...(workspace === "" ? [] : [workspace])].join("\n\n");
 }
 

@@ -891,6 +891,7 @@ export const layerWithOptions = (
                   enabled: true,
                   browser: rawBrowserToolsAvailable,
                   device: rawDeviceToolsAvailable,
+                  pullRequestWorkTools: true,
                 }
               : yield* serverSettings.value.getSettings.pipe(
                   Effect.map((settings) =>
@@ -906,6 +907,7 @@ export const layerWithOptions = (
                     enabled: true,
                     browser: false,
                     device: false,
+                    pullRequestWorkTools: false,
                   })),
                 );
             if (!forkMcpAccess.enabled) {
@@ -969,6 +971,7 @@ export const layerWithOptions = (
                 yield* Effect.gen(function* () {
                   yield* mcpSessions.set({
                     ...existing,
+                    forkPullRequestWorkTools: forkMcpAccess.pullRequestWorkTools, // fork: PR prompt variant
                     mcpProject,
                     ...gatewaySignInRequiredFor(threadId),
                     tools: yield* routeThroughGateway(
@@ -1008,6 +1011,7 @@ export const layerWithOptions = (
             });
             yield* mcpSessions.set({
               ...credential.config,
+              forkPullRequestWorkTools: forkMcpAccess.pullRequestWorkTools, // fork: PR prompt variant
               subagent,
               mcpProject,
               ...gatewaySignInRequiredFor(threadId),
