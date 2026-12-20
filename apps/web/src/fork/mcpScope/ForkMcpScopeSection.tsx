@@ -15,6 +15,7 @@ import {
   SettingsSection,
 } from "~/components/settings/settingsLayout";
 import { Badge } from "~/components/ui/badge";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
   Select,
   SelectItem,
@@ -22,15 +23,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import {
   FORK_MCP_MODE_LABELS,
   FORK_MCP_PRESET_OPTIONS,
   buildForkMcpGroupTogglePatch,
   buildForkMcpPresetPatch,
+  buildForkMcpResetPatch,
+  buildForkMcpToolTogglePatch,
   countEnabledForkMcpTools,
   describeForkMcpScopeMode,
+  forkMcpGroupToolState,
+  forkMcpToolLabel,
   isForkMcpScopePreset,
 } from "./mcpScope.logic";
 
@@ -55,7 +59,7 @@ export function ForkMcpScopeSection({
   onUpdateScopes,
 }: ForkMcpScopeSectionProps) {
   const [selectedId, setSelectedId] = useState<ProviderInstanceId | null>(null);
-  const [showToolNames, setShowToolNames] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(() => new Set());
 
   if (providers.length === 0) return null;
 
@@ -73,12 +77,10 @@ export function ForkMcpScopeSection({
         title="Provider"
         description="Choose how much of the T3 Code MCP server this provider receives. Disabled tools are hidden and rejected on the server."
         resetAction={
-          resolved.mode !== "full" && !disabled ? (
+          stored !== undefined && !disabled ? (
             <SettingResetButton
               ariaLabel={`Reset ${activeProvider.label} integration to Full`}
-              onClick={() =>
-                onUpdateScopes(buildForkMcpPresetPatch(activeProvider.instanceId, "full"))
-              }
+              onClick={() => onUpdateScopes(buildForkMcpResetPatch(activeProvider.instanceId))}
             />
           ) : null
         }
@@ -123,7 +125,11 @@ export function ForkMcpScopeSection({
             </Badge>
           </span>
         }
-        description={describeForkMcpScopeMode(resolved.mode)}
+        description={
+          resolved.disabledTools.size === 0
+            ? describeForkMcpScopeMode(resolved.mode)
+            : `${describeForkMcpScopeMode(resolved.mode)} ${resolved.disabledTools.size} single ${resolved.disabledTools.size === 1 ? "tool is" : "tools are"} off in every preset.`
+        }
         control={
           <div inert={disabled} aria-disabled={disabled || undefined}>
             <ToggleGroup
@@ -132,7 +138,7 @@ export function ForkMcpScopeSection({
               onValueChange={(values) => {
                 const next = values[0];
                 if (typeof next === "string" && isForkMcpScopePreset(next)) {
-                  onUpdateScopes(buildForkMcpPresetPatch(activeProvider.instanceId, next));
+                  onUpdateScopes(buildForkMcpPresetPatch(activeProvider.instanceId, next, stored));
                 }
               }}
             >
@@ -160,19 +166,12 @@ export function ForkMcpScopeSection({
             ? `Always active while MCP is enabled: ${FORK_MCP_CORE_TOOLS.join(", ")}. Switch to Off to remove the T3 MCP server completely.`
             : "T3 MCP is turned off for this provider. New sessions start without the T3 MCP server, and live calls are rejected."
         }
-        control={
-          <button
-            type="button"
-            className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            onClick={() => setShowToolNames((current) => !current)}
-          >
-            {showToolNames ? "Hide tool names" : "Show tool names"}
-          </button>
-        }
       />
 
       {FORK_MCP_TOOL_GROUPS.map((group) => {
-        const checked = resolved.enabled && resolved.groups[group.id];
+        const state = forkMcpGroupToolState(resolved, group);
+        const groupOn = state !== "off";
+        const expanded = expandedGroups.has(group.id);
         return (
           <SettingsRow
             key={group.id}
@@ -180,23 +179,36 @@ export function ForkMcpScopeSection({
               <span className="inline-flex items-center gap-2">
                 <span>{group.label}</span>
                 <Badge variant="outline" size="sm">
-                  {String(group.tools.length)}
+                  {state === "mixed"
+                    ? `${group.tools.filter((tool) => !resolved.disabledTools.has(tool)).length} of ${group.tools.length}`
+                    : String(group.tools.length)}
                 </Badge>
               </span>
             }
             description={
               <span className="block space-y-1">
                 <span className="block">{group.description}</span>
-                {showToolNames ? (
-                  <span className="block font-mono text-2xs text-muted-foreground/80">
-                    {group.tools.join(", ")}
-                  </span>
-                ) : null}
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-label={`${expanded ? "Hide" : "Show"} ${group.label} tools`}
+                  className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  onClick={() =>
+                    setExpandedGroups((current) =>
+                      current.has(group.id)
+                        ? new Set([...current].filter((id) => id !== group.id))
+                        : new Set([...current, group.id]),
+                    )
+                  }
+                >
+                  {expanded ? "Hide tools" : "Show tools"}
+                </button>
               </span>
             }
             control={
-              <Switch
-                checked={checked}
+              <Checkbox
+                checked={state === "on"}
+                indeterminate={state === "mixed"}
                 disabled={disabled}
                 aria-label={`${group.label} tools for ${activeProvider.label}`}
                 onCheckedChange={(nextChecked) => {
@@ -205,13 +217,43 @@ export function ForkMcpScopeSection({
                       activeProvider.instanceId,
                       stored,
                       group.id,
-                      Boolean(nextChecked),
+                      state === "mixed" || Boolean(nextChecked),
                     ),
                   );
                 }}
               />
             }
-          />
+          >
+            {expanded ? (
+              <ul className="grid gap-1.5 pt-1 pb-2 pl-1 sm:grid-cols-2">
+                {group.tools.map((tool) => (
+                  <li key={tool}>
+                    <label className="flex items-center gap-2 text-xs">
+                      <Checkbox
+                        checked={groupOn && !resolved.disabledTools.has(tool)}
+                        disabled={disabled || !groupOn}
+                        aria-label={`${tool} for ${activeProvider.label}`}
+                        onCheckedChange={(nextChecked) =>
+                          onUpdateScopes(
+                            buildForkMcpToolTogglePatch(
+                              activeProvider.instanceId,
+                              stored,
+                              tool,
+                              Boolean(nextChecked),
+                            ),
+                          )
+                        }
+                      />
+                      <span className="font-mono text-foreground">{tool}</span>
+                      <span className="truncate text-muted-foreground">
+                        {forkMcpToolLabel(tool)}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </SettingsRow>
         );
       })}
     </SettingsSection>

@@ -8,8 +8,10 @@ import {
   type ForkMcpScopeMode,
   type ForkMcpScopePreset,
   type ForkMcpScopesPatch,
+  type ForkMcpToolGroupDefinition,
   type ForkMcpToolGroupId,
   type ProviderInstanceId,
+  type ResolvedForkMcpScope,
   forkMcpProviderScopeForPreset,
   normalizeForkMcpProviderScope,
   resolveForkMcpProviderScope,
@@ -64,20 +66,54 @@ export function describeForkMcpScopeMode(mode: ForkMcpScopeMode): string {
 export function countEnabledForkMcpTools(stored: ForkMcpProviderScope | undefined): number {
   const resolved = resolveForkMcpProviderScope(stored);
   if (!resolved.enabled) return 0;
-  let total = FORK_MCP_CORE_TOOLS.length;
-  for (const group of FORK_MCP_TOOL_GROUPS) {
-    if (resolved.groups[group.id]) total += group.tools.length;
-  }
-  return total;
+  return FORK_MCP_TOOL_GROUPS.filter((group) => resolved.groups[group.id]).reduce<number>(
+    (total, group) =>
+      total + group.tools.filter((tool) => !resolved.disabledTools.has(tool)).length,
+    FORK_MCP_CORE_TOOLS.length,
+  );
+}
+
+export type ForkMcpGroupToolState = "on" | "off" | "mixed";
+
+export function forkMcpGroupToolState(
+  resolved: ResolvedForkMcpScope,
+  group: ForkMcpToolGroupDefinition,
+): ForkMcpGroupToolState {
+  if (!resolved.enabled || !resolved.groups[group.id]) return "off";
+  return group.tools.some((tool) => resolved.disabledTools.has(tool)) ? "mixed" : "on";
+}
+
+/** A readable label from a tool name, such as "Pull request create" for pull_request_create. */
+const TOOL_LABEL_ACRONYMS: Readonly<Record<string, string>> = {
+  ci: "CI",
+  html: "HTML",
+  mcp: "MCP",
+};
+
+export function forkMcpToolLabel(tool: string): string {
+  const words = tool
+    .replace(/^t3_/u, "")
+    .split("_")
+    .map((word) => TOOL_LABEL_ACRONYMS[word] ?? word)
+    .join(" ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function buildForkMcpResetPatch(instanceId: ProviderInstanceId): ForkMcpScopesPatch {
+  return { [instanceId]: null };
 }
 
 export function buildForkMcpPresetPatch(
   instanceId: ProviderInstanceId,
   preset: ForkMcpScopePreset,
+  currentStored?: ForkMcpProviderScope,
 ): ForkMcpScopesPatch {
-  return { [instanceId]: forkMcpProviderScopeForPreset(preset) };
+  return {
+    [instanceId]: forkMcpProviderScopeForPreset(preset, currentStored?.disabledTools ?? []),
+  };
 }
 
+/** Turning a group on also turns its single tools back on; turning it off keeps the list. */
 export function buildForkMcpGroupTogglePatch(
   instanceId: ProviderInstanceId,
   currentStored: ForkMcpProviderScope | undefined,
@@ -88,7 +124,32 @@ export function buildForkMcpGroupTogglePatch(
   const baseGroups = current.enabled ? current.groups : FORK_MCP_PRESET_GROUPS.minimal;
   const nextGroups = { ...baseGroups, [groupId]: checked };
   const nextEnabled = current.enabled || checked;
-  return { [instanceId]: normalizeForkMcpProviderScope(nextEnabled, nextGroups) };
+  const groupTools = new Set(
+    FORK_MCP_TOOL_GROUPS.find((group) => group.id === groupId)?.tools ?? [],
+  );
+  const nextDisabled = [...current.disabledTools].filter(
+    (tool) => !checked || !groupTools.has(tool),
+  );
+  return {
+    [instanceId]: normalizeForkMcpProviderScope(nextEnabled, nextGroups, nextDisabled),
+  };
+}
+
+export function buildForkMcpToolTogglePatch(
+  instanceId: ProviderInstanceId,
+  currentStored: ForkMcpProviderScope | undefined,
+  tool: string,
+  checked: boolean,
+): ForkMcpScopesPatch {
+  const current = resolveForkMcpProviderScope(currentStored);
+  const others = [...current.disabledTools].filter((name) => name !== tool);
+  return {
+    [instanceId]: normalizeForkMcpProviderScope(
+      current.enabled,
+      current.groups,
+      checked ? others : [...others, tool],
+    ),
+  };
 }
 
 export function isForkMcpScopePreset(value: string): value is ForkMcpScopePreset {

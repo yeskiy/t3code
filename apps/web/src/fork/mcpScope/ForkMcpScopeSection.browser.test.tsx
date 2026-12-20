@@ -37,7 +37,7 @@ describe("ForkMcpScopeSection", () => {
       [claudeId]: { preset: "standard" },
     });
 
-    await userEvent.click(screen.getByRole("switch", { name: "Themes tools for Claude" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Themes tools for Claude" }));
     expect(onUpdateScopes).toHaveBeenLastCalledWith({
       [claudeId]: {
         preset: "custom",
@@ -45,8 +45,47 @@ describe("ForkMcpScopeSection", () => {
       },
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Show tool names" }));
-    await expect.element(screen.getByText(/t3_theme_read, t3_theme_set/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Show Themes tools" }));
+    await expect.element(screen.getByText("t3_theme_read")).toBeVisible();
+  });
+
+  it("switches a single tool off and shows the group as mixed", async () => {
+    const onUpdateScopes = vi.fn();
+    const scopes: ForkMcpScopes = { [claudeId]: { preset: "full", disabledTools: ["ci_logs"] } };
+
+    // router: false because this section renders standalone without TanStack Router links.
+    await using screen = await render(
+      <ForkMcpScopeSection
+        providers={providers}
+        defaultInstanceId={claudeId}
+        scopes={scopes}
+        disabled={false}
+        onUpdateScopes={onUpdateScopes}
+      />,
+      { router: false },
+    );
+
+    await expect
+      .element(screen.getByRole("checkbox", { name: "Pull requests and CI tools for Claude" }))
+      .toHaveAttribute("aria-checked", "mixed");
+    await expect.element(screen.getByText(/1 single tool is off in every preset/)).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show Pull requests and CI tools" }));
+    await expect
+      .element(screen.getByRole("checkbox", { name: "ci_logs for Claude" }))
+      .not.toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "ci_rerun for Claude" }));
+    expect(onUpdateScopes).toHaveBeenLastCalledWith({
+      [claudeId]: { preset: "full", disabledTools: ["ci_logs", "ci_rerun"] },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Minimal" }));
+    expect(onUpdateScopes).toHaveBeenLastCalledWith({
+      [claudeId]: { preset: "minimal", disabledTools: ["ci_logs"] },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Reset Claude integration to Full" }));
+    expect(onUpdateScopes).toHaveBeenLastCalledWith({ [claudeId]: null });
   });
 
   it("shows reset button and off notice when a provider is set to Off", async () => {

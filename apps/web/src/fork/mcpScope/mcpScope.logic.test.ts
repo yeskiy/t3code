@@ -4,12 +4,17 @@ import {
   FORK_MCP_PRESET_GROUPS,
   FORK_MCP_TOOL_GROUPS,
   ProviderInstanceId,
+  resolveForkMcpProviderScope,
 } from "@t3tools/contracts";
 import {
   buildForkMcpGroupTogglePatch,
   buildForkMcpPresetPatch,
+  buildForkMcpResetPatch,
+  buildForkMcpToolTogglePatch,
   countEnabledForkMcpTools,
   describeForkMcpScopeMode,
+  forkMcpGroupToolState,
+  forkMcpToolLabel,
 } from "./mcpScope.logic";
 
 describe("mcpScope.logic", () => {
@@ -67,5 +72,38 @@ describe("mcpScope.logic", () => {
     expect(countEnabledForkMcpTools({ preset: "minimal" })).toBe(FORK_MCP_CORE_TOOLS.length);
     expect(countEnabledForkMcpTools({ preset: "off" })).toBe(0);
     expect(describeForkMcpScopeMode("standard")).toContain("Standard");
+  });
+
+  it("writes single tools, keeps them across presets, and clears a group's tools when it turns on", () => {
+    const off = buildForkMcpToolTogglePatch(claude, undefined, "ci_logs", false);
+    expect(off).toEqual({ [claude]: { preset: "full", disabledTools: ["ci_logs"] } });
+    expect(buildForkMcpToolTogglePatch(claude, off[claude] ?? undefined, "ci_logs", true)).toEqual({
+      [claude]: null,
+    });
+    expect(buildForkMcpPresetPatch(claude, "standard", off[claude] ?? undefined)).toEqual({
+      [claude]: { preset: "standard", disabledTools: ["ci_logs"] },
+    });
+    expect(buildForkMcpResetPatch(claude)).toEqual({ [claude]: null });
+
+    const groupOff = buildForkMcpGroupTogglePatch(
+      claude,
+      off[claude] ?? undefined,
+      "pullRequests",
+      false,
+    );
+    expect(groupOff[claude]?.disabledTools).toEqual(["ci_logs"]);
+    expect(
+      buildForkMcpGroupTogglePatch(claude, groupOff[claude] ?? undefined, "pullRequests", true),
+    ).toEqual({ [claude]: null });
+
+    const resolved = resolveForkMcpProviderScope(off[claude] ?? undefined);
+    const pullRequests = FORK_MCP_TOOL_GROUPS.find((group) => group.id === "pullRequests")!;
+    expect(forkMcpGroupToolState(resolved, pullRequests)).toBe("mixed");
+    expect(countEnabledForkMcpTools(off[claude] ?? undefined)).toBe(
+      countEnabledForkMcpTools(undefined) - 1,
+    );
+    expect(forkMcpToolLabel("pull_request_create")).toBe("Pull request create");
+    expect(forkMcpToolLabel("t3_thread_send")).toBe("Thread send");
+    expect(forkMcpToolLabel("ci_logs")).toBe("CI logs");
   });
 });
