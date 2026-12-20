@@ -292,7 +292,7 @@ function detectForkMcpScopeMode(enabled: boolean, groups: ForkMcpGroupStates): F
 }
 
 /** Keeps only grouped catalog tools, once each, in catalog order. */
-export function sanitizeForkMcpDisabledTools(
+function sanitizeForkMcpDisabledTools(
   tools: ReadonlyArray<string> | undefined,
 ): ReadonlyArray<string> {
   const requested = new Set(tools ?? []);
