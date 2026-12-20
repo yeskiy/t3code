@@ -233,6 +233,8 @@ export type ForkMcpGroupOverrides = typeof ForkMcpGroupOverrides.Type;
 export const ForkMcpProviderScope = Schema.Struct({
   preset: ForkMcpScopeMode,
   groups: Schema.optionalKey(ForkMcpGroupOverrides),
+  /** Grouped tools turned off one by one; unknown and core tool names have no effect. */
+  disabledTools: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type ForkMcpProviderScope = typeof ForkMcpProviderScope.Type;
 
@@ -251,6 +253,7 @@ export interface ResolvedForkMcpScope {
   readonly enabled: boolean;
   readonly mode: ForkMcpScopeMode;
   readonly groups: ForkMcpGroupStates;
+  readonly disabledTools: ReadonlySet<string>;
 }
 
 const STANDARD_ENABLED_GROUPS: ReadonlySet<ForkMcpToolGroupId> = new Set([
@@ -288,14 +291,30 @@ function detectForkMcpScopeMode(enabled: boolean, groups: ForkMcpGroupStates): F
   return "custom";
 }
 
+/** Keeps only grouped catalog tools, once each, in catalog order. */
+export function sanitizeForkMcpDisabledTools(
+  tools: ReadonlyArray<string> | undefined,
+): ReadonlyArray<string> {
+  const requested = new Set(tools ?? []);
+  return FORK_MCP_TOOL_GROUPS.flatMap((group) => group.tools).filter((tool) => requested.has(tool));
+}
+
 export function resolveForkMcpProviderScope(
   stored: ForkMcpProviderScope | undefined,
 ): ResolvedForkMcpScope {
   if (stored === undefined) {
-    return { enabled: true, mode: "full", groups: FORK_MCP_PRESET_GROUPS.full };
+    return {
+      enabled: true,
+      mode: "full",
+      groups: FORK_MCP_PRESET_GROUPS.full,
+      disabledTools: new Set(),
+    };
   }
+  const disabledTools: ReadonlySet<string> = new Set(
+    sanitizeForkMcpDisabledTools(stored.disabledTools),
+  );
   if (stored.preset === "off") {
-    return { enabled: false, mode: "off", groups: FORK_MCP_PRESET_GROUPS.off };
+    return { enabled: false, mode: "off", groups: FORK_MCP_PRESET_GROUPS.off, disabledTools };
   }
   const base =
     stored.preset === "custom"
@@ -306,31 +325,45 @@ export function resolveForkMcpProviderScope(
     enabled: true,
     mode: detectForkMcpScopeMode(true, groups),
     groups,
+    disabledTools,
   };
 }
 
-/** Returns null when the scope matches the default Full preset so settings.json stays sparse. */
+const withDisabledTools = (
+  scope: ForkMcpProviderScope,
+  disabledTools: ReadonlyArray<string>,
+): ForkMcpProviderScope | null => {
+  const tools = sanitizeForkMcpDisabledTools(disabledTools);
+  if (tools.length === 0) return scope.preset === "full" ? null : scope;
+  return { ...scope, disabledTools: tools };
+};
+
+/** Returns null for the default Full scope with no disabled tools so settings.json stays sparse. */
 export function normalizeForkMcpProviderScope(
   enabled: boolean,
   groups: ForkMcpGroupStates,
+  disabledTools: ReadonlyArray<string> = [],
 ): ForkMcpProviderScope | null {
   const mode = detectForkMcpScopeMode(enabled, groups);
-  if (mode === "full") return null;
-  if (mode === "off" || mode === "standard" || mode === "minimal") {
-    return { preset: mode };
-  }
-  return { preset: "custom", groups: makeGroupStates((id) => groups[id]) };
+  return withDisabledTools(
+    mode === "custom"
+      ? { preset: "custom", groups: makeGroupStates((id) => groups[id]) }
+      : { preset: mode },
+    disabledTools,
+  );
 }
 
 export function forkMcpProviderScopeForPreset(
   preset: ForkMcpScopePreset,
+  disabledTools: ReadonlyArray<string> = [],
 ): ForkMcpProviderScope | null {
-  return preset === "full" ? null : { preset };
+  return withDisabledTools({ preset }, disabledTools);
 }
 
 export function isForkMcpToolAllowed(scope: ResolvedForkMcpScope, toolName: string): boolean {
   if (!scope.enabled) return false;
   if (FORK_MCP_CORE_TOOL_SET.has(toolName)) return true;
+  if (scope.disabledTools.has(toolName)) return false;
   const groupId = FORK_MCP_TOOL_TO_GROUP.get(toolName);
   if (groupId !== undefined) return scope.groups[groupId] === true;
   // Uncategorized tools stay allowed only under Full; restricted scopes fail closed.

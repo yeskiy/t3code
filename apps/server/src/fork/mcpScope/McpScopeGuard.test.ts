@@ -71,7 +71,10 @@ import { GitVcsDriver } from "../../vcs/GitVcsDriver.ts";
 import { VcsStatusBroadcaster } from "../../vcs/VcsStatusBroadcaster.ts";
 import { Workflows } from "../../workflows/Workflows.ts";
 import { TaskFolders } from "../../workspace/TaskFolders.ts";
-import { applyForkMcpSessionCapabilities } from "./McpScopeGuard.ts";
+import {
+  FORK_MCP_PULL_REQUEST_WORK_TOOLS,
+  applyForkMcpSessionCapabilities,
+} from "./McpScopeGuard.ts";
 import * as McpSignIn from "../../mcpApps/McpSignIn.ts";
 import * as HomeWidgets from "../../homeWidgets.ts";
 import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
@@ -388,6 +391,27 @@ it.effect("enforces per-provider MCP scopes on tools/list, tools/call, and tool_
       expect((yield* codex.call("send_to_user")).error?.code).toBe(-32602);
       expect((yield* codex.call("t3_submit_output")).error?.code).toBe(-32602);
 
+      // A disabled tool is hidden, refused, and not found, even under Full; core tools stay.
+      yield* settingsService.updateSettings({
+        forkMcpScopes: {
+          [codexId]: {
+            preset: "full",
+            disabledTools: ["preview_open", "send_to_user", "not_a_tool"],
+          },
+        },
+      });
+      expect(yield* codex.list()).toEqual([
+        "delegate_task",
+        "request_secret",
+        "send_to_user",
+        "t3_submit_output",
+        "t3_thread_send",
+      ]);
+      expect((yield* codex.call("preview_open")).error?.code).toBe(-32602);
+      expect((yield* codex.call("send_to_user")).result?.structuredContent).toEqual({ ok: true });
+      const searchDisabledTool = yield* deferredCodex.call("tool_search", { query: "browser" });
+      expect(searchDisabledTool.result?.structuredContent).toEqual({ tools: [] });
+
       // Resetting back to Full restores all tools immediately.
       yield* settingsService.updateSettings({
         forkMcpScopes: { [codexId]: null },
@@ -414,7 +438,7 @@ it("maps provider MCP scopes to session capabilities and off state", () => {
       browserToolsAvailable: true,
       deviceToolsAvailable: true,
     }),
-  ).toEqual({ enabled: true, browser: true, device: true });
+  ).toEqual({ enabled: true, browser: true, device: true, pullRequestWorkTools: true });
 
   expect(
     applyForkMcpSessionCapabilities({
@@ -423,7 +447,7 @@ it("maps provider MCP scopes to session capabilities and off state", () => {
       browserToolsAvailable: true,
       deviceToolsAvailable: true,
     }),
-  ).toEqual({ enabled: false, browser: false, device: false });
+  ).toEqual({ enabled: false, browser: false, device: false, pullRequestWorkTools: false });
 
   expect(
     applyForkMcpSessionCapabilities({
@@ -437,5 +461,30 @@ it("maps provider MCP scopes to session capabilities and off state", () => {
       browserToolsAvailable: true,
       deviceToolsAvailable: true,
     }),
-  ).toEqual({ enabled: true, browser: false, device: true });
+  ).toEqual({ enabled: true, browser: false, device: true, pullRequestWorkTools: true });
+
+  const prWorkFlag = (disabledTools: ReadonlyArray<string>) =>
+    applyForkMcpSessionCapabilities({
+      forkMcpScopes: { [codexId]: { preset: "full", disabledTools } },
+      providerInstanceId: codexId,
+      browserToolsAvailable: true,
+      deviceToolsAvailable: true,
+    }).pullRequestWorkTools;
+  expect(prWorkFlag(FORK_MCP_PULL_REQUEST_WORK_TOOLS)).toBe(false);
+  expect(prWorkFlag(FORK_MCP_PULL_REQUEST_WORK_TOOLS.filter((tool) => tool !== "ci_logs"))).toBe(
+    true,
+  );
+  expect(
+    applyForkMcpSessionCapabilities({
+      forkMcpScopes: {
+        [codexId]: {
+          preset: "custom",
+          groups: { ...FORK_MCP_PRESET_GROUPS.full, pullRequests: false },
+        },
+      },
+      providerInstanceId: codexId,
+      browserToolsAvailable: true,
+      deviceToolsAvailable: true,
+    }).pullRequestWorkTools,
+  ).toBe(false);
 });

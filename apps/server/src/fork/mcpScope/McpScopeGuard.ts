@@ -11,6 +11,21 @@ import * as Option from "effect/Option";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 
+/** The PR and CI work tools that the forge CLI can replace; link and watch tools stay apart. */
+export const FORK_MCP_PULL_REQUEST_WORK_TOOLS = [
+  "ci_logs",
+  "ci_rerun",
+  "pull_request_read",
+  "pull_request_list",
+  "pull_request_create",
+  "pull_request_update",
+  "pull_request_respond",
+  "pull_request_review",
+  "pull_request_merge",
+  "read_pull_request_guide",
+  "write_pull_request_guides",
+] as const;
+
 const FAIL_CLOSED_SCOPE: ResolvedForkMcpScope = resolveForkMcpProviderScope({ preset: "off" });
 
 export function applyForkMcpSessionCapabilities(input: {
@@ -22,15 +37,20 @@ export function applyForkMcpSessionCapabilities(input: {
   readonly enabled: boolean;
   readonly browser: boolean;
   readonly device: boolean;
+  /** Selects the tools-on or the forge CLI variant of the pull request prompt text. */
+  readonly pullRequestWorkTools: boolean;
 } {
   const scope = resolveForkMcpProviderScope(input.forkMcpScopes[input.providerInstanceId]);
   if (!scope.enabled) {
-    return { enabled: false, browser: false, device: false };
+    return { enabled: false, browser: false, device: false, pullRequestWorkTools: false };
   }
   return {
     enabled: true,
     browser: input.browserToolsAvailable && scope.groups.preview,
     device: input.deviceToolsAvailable && scope.groups.devices,
+    pullRequestWorkTools: FORK_MCP_PULL_REQUEST_WORK_TOOLS.some((tool) =>
+      isForkMcpToolAllowed(scope, tool),
+    ),
   };
 }
 

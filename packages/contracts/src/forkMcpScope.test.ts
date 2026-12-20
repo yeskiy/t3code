@@ -100,4 +100,59 @@ describe("forkMcpScope", () => {
     expect(isForkMcpToolAllowed(resolved, "html_render")).toBe(false);
     expect(isForkMcpToolAllowed(resolved, "t3_submit_output")).toBe(true);
   });
+
+  it("decodes stored scopes without a disabled list and resolves them as before", () => {
+    const decoded = decodeForkMcpProviderScope({ preset: "standard" });
+    expect(decoded).toEqual({ preset: "standard" });
+    const resolved = resolveForkMcpProviderScope(decoded);
+    expect(resolved.disabledTools.size).toBe(0);
+    expect(resolved.mode).toBe("standard");
+    expect(isForkMcpToolAllowed(resolved, "pull_request_create")).toBe(true);
+  });
+
+  it("allows a tool only when its group is on and the tool is not disabled", () => {
+    const resolved = resolveForkMcpProviderScope(
+      decodeForkMcpProviderScope({
+        preset: "full",
+        disabledTools: ["ci_logs", "pull_request_create", "send_to_user", "not_a_tool"],
+      }),
+    );
+    expect(resolved.mode).toBe("full");
+    expect([...resolved.disabledTools]).toEqual(["pull_request_create", "ci_logs"]);
+    expect(isForkMcpToolAllowed(resolved, "ci_logs")).toBe(false);
+    expect(isForkMcpToolAllowed(resolved, "pull_request_create")).toBe(false);
+    expect(isForkMcpToolAllowed(resolved, "link_pull_request")).toBe(true);
+    expect(isForkMcpToolAllowed(resolved, "send_to_user")).toBe(true);
+    expect(isForkMcpToolAllowed(resolved, "future_unknown_tool")).toBe(true);
+
+    const groupOff = resolveForkMcpProviderScope({
+      preset: "custom",
+      groups: { ...FORK_MCP_PRESET_GROUPS.full, pullRequests: false },
+      disabledTools: ["ci_logs"],
+    });
+    expect(isForkMcpToolAllowed(groupOff, "link_pull_request")).toBe(false);
+    expect(isForkMcpToolAllowed(groupOff, "ci_logs")).toBe(false);
+  });
+
+  it("keeps the disabled list sparse and across presets", () => {
+    expect(normalizeForkMcpProviderScope(true, FORK_MCP_PRESET_GROUPS.full, [])).toBeNull();
+    expect(
+      normalizeForkMcpProviderScope(true, FORK_MCP_PRESET_GROUPS.full, ["send_to_user", "x"]),
+    ).toBeNull();
+    expect(
+      normalizeForkMcpProviderScope(true, FORK_MCP_PRESET_GROUPS.full, ["ci_rerun", "ci_logs"]),
+    ).toEqual({ preset: "full", disabledTools: ["ci_logs", "ci_rerun"] });
+    expect(
+      normalizeForkMcpProviderScope(true, FORK_MCP_PRESET_GROUPS.standard, ["ci_logs", "ci_logs"]),
+    ).toEqual({ preset: "standard", disabledTools: ["ci_logs"] });
+    expect(forkMcpProviderScopeForPreset("off", ["ci_logs"])).toEqual({
+      preset: "off",
+      disabledTools: ["ci_logs"],
+    });
+    expect(forkMcpProviderScopeForPreset("full", ["ci_logs"])).toEqual({
+      preset: "full",
+      disabledTools: ["ci_logs"],
+    });
+    expect(forkMcpProviderScopeForPreset("minimal", [])).toEqual({ preset: "minimal" });
+  });
 });
