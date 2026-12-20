@@ -1,6 +1,6 @@
 # Per-provider MCP tool scope
 
-Control which T3 Code MCP tool groups each provider instance receives, up to turning the T3 MCP server off for a provider.
+Control which T3 Code MCP tool groups and single tools each provider instance receives, up to turning the T3 MCP server off for a provider.
 
 ## Problem
 
@@ -66,15 +66,52 @@ When a provider is set to `Off`, the T3 MCP server is not attached at all and al
 
 Toggling individual switches selects **Custom** whenever the enabled groups do not match a preset.
 
+## Single tools
+
+Each provider scope can also turn off single tools in `disabledTools`. The key holds tool names from the group table above.
+
+```json
+"forkMcpScopes": {
+  "claudeAgent": {
+    "preset": "full",
+    "disabledTools": ["pull_request_read", "pull_request_create", "ci_logs"]
+  }
+}
+```
+
+- **Allow rule:** a grouped tool is available only when its group is on and its name is not in `disabledTools`. Core tools stay on, and names that are not in a group have no effect.
+- **Presets:** the list works with every preset, `custom` included. A preset switch keeps the list, so a tool that is off stays off when its group comes back. Under `off` the list has no effect until the provider is on again.
+- **Sparse storage:** an empty list is not written, and Full with no disabled tools still stores no entry. `normalizeForkMcpProviderScope` sorts the list in catalog order and drops duplicates and names without a group.
+- **Group switch:** turning a group on also removes its tools from the list. Turning a group off keeps the list.
+- **Reset:** the reset button removes the whole entry, list included.
+- Stored scopes without `disabledTools` decode and behave as before.
+
+## Pull request prompt text
+
+The `<pull_request_linking>` block has two variants. `applyForkMcpSessionCapabilities` returns `pullRequestWorkTools`, which is true when at least one of these 11 tools is available: `ci_logs`, `ci_rerun`, `pull_request_read`, `pull_request_list`, `pull_request_create`, `pull_request_update`, `pull_request_respond`, `pull_request_review`, `pull_request_merge`, `read_pull_request_guide`, `write_pull_request_guides`.
+
+`ProviderSessionManager.prepareMcpSession` writes the value to `McpProviderSessionConfig.forkPullRequestWorkTools` on every prepare. The adapters pass it to `buildRuntimeInstructions` (`pullRequestWorkTools`), Antigravity passes it to its session system prompt, and Pi gets it as `T3_MCP_PR_WORK_TOOLS`. When the value is false, `forkPullRequestLinkingInstructions` (`packages/provider-core/src/fork/pullRequestLinking.ts`) replaces two parts of the upstream block:
+
+| Upstream text                                                                                                                                                       | Text while the 11 tools are off                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Host tools don't link for you.`                                                                                                                                    | `Forge MCP tools do not link for you. A shell gh pr create or glab mr create can link the PR already. Call link_pull_request anyway: a repeat is safe.`               |
+| `When pull_request_* tools are listed, use them, ci_logs and ci_rerun for PRs and checks, not forge CLIs, unless the user asks. pull_request_create links for you.` | `Do PR and CI work with the forge CLI (gh, az repos pr) or the forge MCP, then link each PR with link_pull_request, and watch it with watch_pull_request when asked.` |
+
+`PullRequestSyncReactor.changeRequestsCreatedBy` links a PR whose URL a shell `gh pr create` or `glab mr create` prints. It does not read `az repos pr create`, so the agent must still call `link_pull_request`, which reports `alreadyLinked` for a repeat. If the replacement no longer matches the upstream text after a merge, `pullRequestLinking.test.ts` fails. The `evals/mcp-tool-use` harness has no arm for the second variant, so its cases cover only the first.
+
 ## Server enforcement
 
 1. **HTTP MCP boundary (`McpScopeGuard.layerForkMcpScope`)**: registered globally in `McpHttpServer.layerMcpTransport` via `McpServer.visibility`. It checks every `tools/list` and `tools/call` request for thread callers against `ServerSettingsService`. Disabled tools disappear from `tools/list` and fail `tools/call` with MCP `-32602` (`InvalidParams`), including on live sessions that cached an earlier list. Unreadable settings fail closed (`Off`). Outside MCP clients (OAuth/CLI/peer links) are unaffected.
 2. **Deferred tool search (`McpToolExposure.search`)**: `tool_search` filters candidates with the same provider scope so disabled tools are never discovered or loaded.
-3. **Session setup (`ProviderSessionManager.prepareMcpSession`)**: when a provider is `Off`, T3 revokes any existing thread token and clears `McpProviderSessions` so the adapter launches without T3 MCP. When `preview` or `devices` is disabled, those capabilities are stripped before issuing the credential so adapters also omit browser and device prompt instructions. When the settings cannot be read, T3 still issues the session without browser and device capabilities, so the thread keeps its skill switches. The HTTP boundary rejects every T3 tool until the settings can be read.
+3. **Session setup (`ProviderSessionManager.prepareMcpSession`)**: when a provider is `Off`, T3 revokes any existing thread token and clears `McpProviderSessions` so the adapter launches without T3 MCP. When `preview` or `devices` is disabled, those capabilities are stripped before issuing the credential so adapters also omit browser and device prompt instructions. The same step selects the pull request prompt variant. When the settings cannot be read, T3 still issues the session without browser and device capabilities and with the forge CLI prompt variant, so the thread keeps its skill switches. The HTTP boundary rejects every T3 tool until the settings can be read.
+
+`tools/list`, `tools/call`, and `tool_search` all read `isForkMcpToolAllowed`, so a disabled single tool is hidden, refused with `-32602`, and not found, the same as a tool in a disabled group.
 
 ## Settings UI
 
-Available in **Settings > Providers > Agent integration** (`apps/web/src/fork/mcpScope/ForkMcpScopeSection.tsx`). Users pick a provider instance, choose a preset (`Full`, `Standard`, `Minimal`, `Off`), toggle individual tool groups, inspect the exact tool names per group, or reset a provider back to `Full`.
+Available in **Settings > Providers > Agent integration** (`apps/web/src/fork/mcpScope/ForkMcpScopeSection.tsx`). Users pick a provider instance, choose a preset (`Full`, `Standard`, `Minimal`, `Off`), toggle tool groups, or reset a provider back to `Full`.
+
+Each group has a checkbox and a collapsed **Show tools** list. The list has one checkbox for each tool, with the tool name and a label made from the name. A tool checkbox writes `disabledTools`. The group checkbox shows a mixed state and an "N of M" count when some of its tools are off, and a click on it turns the whole group on. Tool checkboxes are disabled while their group is off. The preset row says how many single tools are off. Core tools are not listed as checkboxes.
 
 ## Upstream hooks (`// fork:`)
 
@@ -86,3 +123,18 @@ Available in **Settings > Providers > Agent integration** (`apps/web/src/fork/mc
 - `apps/server/src/mcp/toolkits/toolSearch/handlers.ts`
 - `apps/server/src/orchestration-v2/ProviderSessionManager.ts`
 - `apps/web/src/components/settings/ProviderSettingsPanel.tsx`
+- `packages/provider-core/src/server/mcpSession.ts`
+- `packages/provider-core/src/server/runtimeInstructions.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`
+- `apps/server/src/provider/CodexDeveloperInstructions.ts`
+- `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+- `packages/provider-cursor/src/server/adapter.ts`
+- `packages/provider-muse/src/server/adapter.ts`
+- `packages/provider-opencode/src/server/adapter.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+- `packages/provider-pi/src/server/mcpExtensionSource.ts`
+- `packages/provider-pi/src/server/mcpInjection.ts`
+- `packages/provider-pi/src/server/mcpBridge.testkit.ts`
+- `packages/provider-pi/src/server/mcpExtensionSource.test.ts`
