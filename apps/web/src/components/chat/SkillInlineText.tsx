@@ -1,5 +1,9 @@
 import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
-import type { EnvironmentId, ScopedThreadRef, ServerProviderSkill } from "@t3tools/contracts";
+import {
+  providerSkillHasFile,
+  type ProviderMentionSkill,
+} from "@t3tools/client-runtime/providerSkills";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { T, useGT } from "gt-react";
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
@@ -15,7 +19,7 @@ import { ModelMentionChip } from "./ModelMentionChip";
 
 function SkillInlineText(props: {
   text: string;
-  skills: ReadonlyArray<ServerProviderSkill>;
+  skills: ReadonlyArray<ProviderMentionSkill>;
   threadRef: ScopedThreadRef | undefined;
   environmentId: EnvironmentId | null;
 }) {
@@ -72,7 +76,7 @@ function SkillInlineText(props: {
 
 export function renderSkillInlineMarkdownChildren(
   children: ReactNode,
-  skills: ReadonlyArray<ServerProviderSkill>,
+  skills: ReadonlyArray<ProviderMentionSkill>,
   threadRef: ScopedThreadRef | undefined,
   environmentId: EnvironmentId | null,
 ): ReactNode {
@@ -107,23 +111,23 @@ export function renderSkillInlineMarkdownChildren(
 }
 
 export function skillPopoverDescription(
-  skill: Pick<ServerProviderSkill, "description" | "shortDescription">,
+  skill: Pick<ProviderMentionSkill, "description" | "shortDescription">,
 ) {
   return skill.description?.trim() || skill.shortDescription?.trim() || null;
 }
 
 export function skillInstructionsOpener(
   threadRef: ScopedThreadRef | null | undefined,
-  skill: Pick<ServerProviderSkill, "path"> | undefined,
+  skill: Pick<ProviderMentionSkill, "path"> | undefined,
 ) {
-  if (!threadRef || !skill?.path) return undefined;
-  const skillPath = skill.path;
+  const path = skill?.path;
+  if (!threadRef || !path || !providerSkillHasFile({ path })) return undefined;
   // fork: open skill instruction files in OS default app when configured.
   return () =>
     void openForkFileOrFallback({
       environmentId: threadRef.environmentId,
-      path: skillPath,
-      fallback: () => useRightPanelStore.getState().openFile(threadRef, skillPath),
+      path,
+      fallback: () => useRightPanelStore.getState().openFile(threadRef, path),
     });
 }
 

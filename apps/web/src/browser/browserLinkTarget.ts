@@ -7,7 +7,7 @@ import {
 import { readForkOpenLinksIn } from "~/fork/externalOpen/forkExternalOpen"; // fork: external open
 import { readEnvironmentScope } from "~/state/session";
 import { isPreviewAvailableFor } from "./previewRuntime";
-import { isWebUrl } from "./webUrl";
+import { isWebUrl } from "@t3tools/shared/url";
 
 export { isWebUrl };
 
