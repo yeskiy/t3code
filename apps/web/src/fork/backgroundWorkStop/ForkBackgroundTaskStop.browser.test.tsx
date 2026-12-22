@@ -126,6 +126,13 @@ describe("Background work Stop per item", () => {
       .element(panel.getByRole("button", { name: "Stop Watching pull request #7" }))
       .not.toBeInTheDocument();
 
+    // A row that still moves with the opening panel leaves the pointer.
+    await Promise.all(
+      panel
+        .element()
+        .getAnimations()
+        .map((animation) => animation.finished),
+    );
     // The Stop shows only while its row has the pointer, as the upstream subagent Stop does.
     const hoverRowOf = (button: typeof command) =>
       userEvent.hover(button.element().closest(".group\\/fork-task") as HTMLElement);
