@@ -111,6 +111,7 @@ describe("Background work Stop per item", () => {
             turnItems,
             stopDisabled: false,
             stopping: false,
+            locale: undefined,
             onStop: async () => undefined,
             onOpenThread: () => undefined,
           }).background
@@ -118,11 +119,11 @@ describe("Background work Stop per item", () => {
       />,
     );
     await screen.getByRole("button", { name: "Details", exact: true }).click();
-    const dialog = page.getByRole("dialog");
-    const command = dialog.getByRole("button", { name: "Stop npx vite preview --port 5318" });
+    const panel = page.getByRole("region", { name: "Background work" });
+    const command = panel.getByRole("button", { name: "Stop npx vite preview --port 5318" });
     await expect.element(command).toBeVisible();
     await expect
-      .element(dialog.getByRole("button", { name: "Stop Watching pull request #7" }))
+      .element(panel.getByRole("button", { name: "Stop Watching pull request #7" }))
       .not.toBeInTheDocument();
 
     // The Stop shows only while its row has the pointer, as the upstream subagent Stop does.
@@ -136,10 +137,10 @@ describe("Background work Stop per item", () => {
     await expect.poll(() => opacityOf(command)).toBe("1");
     await command.click();
     await expect.element(command).toBeDisabled();
-    const research = dialog.getByRole("button", { name: "Stop Research the bug" });
+    const research = panel.getByRole("button", { name: "Stop Research the bug" });
     await hoverRowOf(research);
     await research.click();
-    const delegated = dialog.getByRole("button", { name: "Stop Fix the tests" });
+    const delegated = panel.getByRole("button", { name: "Stop Fix the tests" });
     await hoverRowOf(delegated);
     await delegated.click();
     expect(mocks.stop.mock.calls.map(([route]) => route)).toEqual([
@@ -147,7 +148,7 @@ describe("Background work Stop per item", () => {
       { kind: "subagent", threadId, subagentId: NodeId.make("node-research") },
       { kind: "subagent", threadId, subagentId: NodeId.make("node-delegated") },
     ]);
-    await expect.element(dialog.getByRole("button", { name: "Stop Fix the tests" })).toBeDisabled();
+    await expect.element(panel.getByRole("button", { name: "Stop Fix the tests" })).toBeDisabled();
   });
 });
 

@@ -224,11 +224,9 @@ describe("AntigravityAdapter post-settle hold wake", () => {
         assert.isNull(terminal.failure);
         assert.lengthOf(agy.prompts, 2, "never wakes more than once per turn");
         assert.lengthOf(agy.offers, 0);
-        assert.equal(
-          agy.commandStatus(),
-          "completed",
-          "the silent command is no longer left as live activity on a settled run",
-        );
+        // The command still runs in agy, detached; its own exit settles the row.
+        assert.equal(agy.commandStatus(), "running");
+        assert.isFalse(yield* agy.harness.session.hasPendingBackgroundWork!);
       }).pipe(Effect.provide(layerSession)),
   );
 
@@ -265,7 +263,8 @@ describe("AntigravityAdapter post-settle hold wake", () => {
       assert.isNull(terminal.failure);
       assert.lengthOf(agy.prompts, 1, "flavors without wakePrompt send no wake prompt");
       assert.lengthOf(agy.offers, 0, "a silent command produces no wake on its own");
-      assert.equal(agy.commandStatus(), "completed");
+      assert.equal(agy.commandStatus(), "running");
+      assert.isFalse(yield* agy.harness.session.hasPendingBackgroundWork!);
     }).pipe(Effect.provide(layerSession)),
   );
 

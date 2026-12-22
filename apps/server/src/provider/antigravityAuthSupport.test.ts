@@ -734,7 +734,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
 
   // fork: profile config/skills.json inherits user config and appends shared synced skill roots
   it.effect(
-    "writes profile config/skills.json for extraSkillRoots and restores user copy when cleared",
+    "writes profile config/skills.json for extraSkillRoots and returns it to upstream when cleared",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -750,12 +750,15 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         yield* fs.makeDirectory(path.dirname(userSkillsJson), { recursive: true });
         yield* fs.writeFileString(userSkillsJson, userContents);
 
-        yield* prepareAntigravityProfile({
-          profileDirectory,
-          userHome,
-          platform: "win32",
-          extraSkillRoots: [bucketDirectory],
-        });
+        // The overlay takes over the file that upstream wrote on an earlier launch.
+        for (const extraSkillRoots of [[], [bucketDirectory]]) {
+          yield* prepareAntigravityProfile({
+            profileDirectory,
+            userHome,
+            platform: "win32",
+            extraSkillRoots,
+          });
+        }
         expect(yield* fs.readFileString(userSkillsJson)).toBe(userContents);
         expect(decodeJson(yield* fs.readFileString(profileSkillsJson))).toEqual({
           inherits: [{ path: userSkillsJson.replaceAll("\\", "/") }],
@@ -768,7 +771,9 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
           platform: "win32",
           extraSkillRoots: [],
         });
-        expect(yield* fs.readFileString(profileSkillsJson)).toBe(userContents);
+        expect(decodeJson(yield* fs.readFileString(profileSkillsJson))).toEqual({
+          inherits: [{ path: userSkillsJson }],
+        });
       }),
   );
 

@@ -64,7 +64,10 @@ import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../../config.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
-import { normalizeAntigravitySessionUpdate } from "../../provider/acp/AntigravityProtocol.ts";
+import {
+  antigravityCommandOutlivesPrompt,
+  normalizeAntigravitySessionUpdate,
+} from "../../provider/acp/AntigravityProtocol.ts";
 import { ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE } from "../../provider/antigravityAuthSupport.ts";
 import * as ProviderInstanceRegistry from "../../provider/ProviderInstanceRegistry.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
@@ -541,6 +544,7 @@ const openRunningCommand = Effect.fn("openRunningCommand")(function* (
     readonly skipInitialReply?: boolean;
     readonly skipInitialUsage?: boolean;
     readonly hasPendingReply?: () => Effect.Effect<boolean>;
+    readonly withoutHoldWake?: boolean; // fork: settle on the first hold expiry, as upstream
     readonly onFollowUpPrompt?: (input: {
       readonly attempt: number;
       readonly prompt: ReadonlyArray<EffectAcpSchema.ContentBlock>;
@@ -568,6 +572,17 @@ const openRunningCommand = Effect.fn("openRunningCommand")(function* (
     ...(options.agentVersion ? { agentVersion: options.agentVersion } : {}),
     ...(options.hasPendingReply
       ? { flavorOverrides: { hasPendingReply: () => options.hasPendingReply!() } }
+      : {}),
+    // fork: the post-settle hold wake has its own tests in AntigravityAdapter.fork.test.ts.
+    ...(options.withoutHoldWake
+      ? {
+          flavorOverrides: {
+            postSettleCommandHold: {
+              timeout: "30 minutes",
+              isCommand: antigravityCommandOutlivesPrompt,
+            },
+          },
+        }
       : {}),
     runtime: {
       onPrompt: Effect.fn("runningCmd.onPrompt")(function* (payload, promptOptions, ctrl) {
@@ -3713,6 +3728,7 @@ describe("AntigravityAdapter mid-turn restart recovery", () => {
             agentVersion: "1.5.29",
             holdsFirstPrompt: true,
             skipInitialUsage: true,
+            withoutHoldWake: true,
             onFollowUpPrompt: ({ send }) =>
               Effect.gen(function* () {
                 yield* send(u.msg("The long build is still running."));

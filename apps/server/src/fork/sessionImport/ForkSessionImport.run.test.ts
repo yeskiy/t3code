@@ -6,7 +6,6 @@ import { expect, it } from "@effect/vitest";
 import { type ForkSessionImportItem, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 
@@ -89,8 +88,8 @@ const threadExists = (threadId: string) =>
 const runtimeCwd = (threadId: ThreadId) =>
   Effect.gen(function* () {
     const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
-    const runtime = yield* runtimes.getByThreadId({ threadId });
-    return Option.getOrUndefined(runtime)?.runtimePayload as { readonly cwd?: string } | undefined;
+    const runtime = (yield* runtimes.list()).find((row) => row.threadId === threadId);
+    return runtime?.runtimePayload as { readonly cwd?: string } | undefined;
   });
 
 const claudeStack = (

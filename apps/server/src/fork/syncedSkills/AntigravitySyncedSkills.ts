@@ -4,6 +4,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import { antigravityUserSkillDirectories } from "../../provider/Drivers/AntigravitySkills.ts";
+
 const SYNCED_SKILLS_MARKER_FILE = ".t3-fork-synced-skills.json";
 const RULE_COPIES_FILE = ".t3-rule-copies.json";
 const SKILLS_CONFIG_KEY = "config/skills.json";
@@ -16,6 +18,14 @@ const SkillsConfigFile = Schema.Struct({
   entries: Schema.Array(SkillsConfigEntry),
 });
 const encodeSkillsConfig = Schema.encodeSync(Schema.fromJsonString(SkillsConfigFile, { space: 2 }));
+const decodeSkillsReferences = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      inherits: Schema.optional(Schema.Array(SkillsConfigEntry)),
+      entries: Schema.optional(Schema.Array(SkillsConfigEntry)),
+    }),
+  ),
+);
 
 function formatAntigravityConfigPath(rawPath: string, platform: NodeJS.Platform): string {
   return platform === "win32" ? rawPath.replaceAll("\\", "/") : rawPath;
@@ -84,7 +94,18 @@ export const prepareAntigravitySyncedSkillsConfig = Effect.fn(
         const copiedSkillsJson = Option.getOrUndefined(decodeRuleCopies(copiesText ?? ""))?.[
           SKILLS_CONFIG_KEY
         ];
-        if (current !== copiedSkillsJson) {
+        // Upstream writes a file that only references the user's own ~/.gemini skills.
+        const references = Option.getOrUndefined(decodeSkillsReferences(current));
+        const userPaths = new Set([
+          userSkillsJson,
+          ...antigravityUserSkillDirectories(path, path.join(input.userHome, ".gemini")),
+        ]);
+        const upstreamGenerated =
+          references !== undefined &&
+          [...(references.inherits ?? []), ...(references.entries ?? [])].every((entry) =>
+            userPaths.has(entry.path),
+          );
+        if (current !== copiedSkillsJson && !upstreamGenerated) {
           yield* Effect.logWarning(
             "Skipping Antigravity synced skills overlay because profile config/skills.json was customized.",
             { profileSkillsJson },

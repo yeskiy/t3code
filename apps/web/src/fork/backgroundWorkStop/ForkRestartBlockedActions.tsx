@@ -15,7 +15,7 @@ import {
 import { BotIcon, SquareIcon, TerminalIcon } from "lucide-react";
 import { use, useState } from "react";
 
-import { deriveThreadPendingBackgroundTasks } from "~/components/ChatView.logic";
+import { deriveThreadPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import { TimelineRowCtx } from "~/components/chat/timelineRowContext";
 import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
