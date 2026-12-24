@@ -6,19 +6,18 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
-  ChatFileAttachment,
   EnvironmentId,
   MessageId,
-  type ModelSelection,
-  type OrchestrationV2TurnItem,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RunId,
-  type RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import { makeAcpAdapter, type AcpAdapterFlavor } from "@t3tools/provider-acp/server/adapter";
 import {
@@ -2403,6 +2402,17 @@ describe("AntigravityAdapter work after the prompt ends", () => {
         const steerAnswer = "It reads config/prod.yaml, falling back to config/default.yaml.";
         yield* agy.send(u.msg(steerAnswer));
         yield* agy.send(AGY_USAGE);
+        // A background subagent's approved tool call must not reopen the finished reply.
+        yield* agy.controller().requestPermission({
+          sessionId: SESSION_ID,
+          toolCall: {
+            toolCallId: "11111111-1111-4111-8111-111111111111:call_read",
+            kind: "read",
+            title: "Read config.yaml",
+            status: "pending",
+          },
+          options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
+        });
         const secondSteerId = MessageId.make("steer-2");
         yield* turn.steer("And which port does it use?", { messageId: secondSteerId });
         const secondSteerAnswer = "It listens on port 8080.";

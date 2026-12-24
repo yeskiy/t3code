@@ -3,7 +3,7 @@ import type {
   ContextMenuItem,
   ContextMenuSource,
   LocalApi,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import { getMessages, msg } from "gt-react";
 
 import { isSafeExternalBrowserUrl } from "./fork/externalOpen/externalOpen.logic"; // fork: external open

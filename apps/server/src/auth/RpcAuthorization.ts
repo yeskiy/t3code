@@ -1,18 +1,7 @@
+import { AssetCreateUrlInput } from "@t3tools/contracts/assets";
 import {
-  CLIENT_GUARDED_RPC_SCOPES,
-  type DeviceListInput,
-  clientRpcRequiredScopes,
-  containsSecretReference,
   authScopeRequiredResponse,
-  AssetCreateUrlInput,
   AuthAccessReadScope,
-  ServerSettingsPatch,
-  ProviderInstanceMutation,
-  requiredScopesForServerSettingsPatch,
-  requiredScopesForProjectMutation,
-  ProjectMutation,
-  SecretRequestAnswerInput,
-  SecretStorePastedInput,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
   AuthEnvironmentMaintainScope,
@@ -25,20 +14,34 @@ import {
   AuthRelayReadScope,
   AuthRelayWriteScope,
   AuthTerminalOperateScope,
+  AuthTerminalReadScope,
+  EnvironmentAuthorizationError,
+  type AuthEnvironmentScope,
+} from "@t3tools/contracts/auth";
+import {
+  CLIENT_GUARDED_RPC_SCOPES,
+  clientRpcRequiredScopes,
+} from "@t3tools/contracts/clientRpcPermissions";
+import type { DeviceListInput } from "@t3tools/contracts/device";
+import {
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadLaunchInput,
-  AuthTerminalReadScope,
-  type AuthEnvironmentScope,
-  EnvironmentAuthorizationError,
-  FORK_TOOL_CALL_WS_METHODS, // fork: Move to background RPC
-  FORK_DELEGATION_AGENTS_WS_METHODS, // fork: delegation agent views
-  FORK_TRANSCRIPT_EDIT_WS_METHODS, // fork: transcript edit
-  FORK_SESSION_IMPORT_WS_METHODS, // fork: session import
-  RpcScopeAuthorization,
-  WS_METHODS,
-  WsRpcGroup,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProjectMutation } from "@t3tools/contracts/project";
+import { ProviderInstanceMutation } from "@t3tools/contracts/providerInstance";
+import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
+import { SecretRequestAnswerInput, SecretStorePastedInput } from "@t3tools/contracts/secretRequest";
+import {
+  ServerSettingsPatch,
+  requiredScopesForServerSettingsPatch,
+  requiredScopesForProjectMutation,
+} from "@t3tools/contracts/settings";
+import { containsSecretReference } from "@t3tools/contracts/settingsSecretValue";
+import { FORK_DELEGATION_AGENTS_WS_METHODS } from "@t3tools/contracts/forkDelegationAgent"; // fork: delegation agent views
+import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts/forkSessionImport"; // fork: session import
+import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Move to background RPC
+import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts/forkTranscriptEdit"; // fork: transcript edit
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";

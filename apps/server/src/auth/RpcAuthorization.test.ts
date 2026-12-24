@@ -5,32 +5,31 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProjectId,
-  IssueTrackerKind,
-  SecretProviderId,
-  ThreadId,
-  TurnItemId,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSourceControlWriteScope,
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
-  CommandId,
   mcpClientScopes,
+} from "@t3tools/contracts/auth";
+import {
+  EnvironmentId,
+  ProjectId,
+  ThreadId,
+  TurnItemId,
+  CommandId,
   MessageId,
-  ORCHESTRATION_V2_WS_METHODS,
-  FORK_TOOL_CALL_WS_METHODS,
-  FORK_DELEGATION_AGENTS_WS_METHODS,
-  // fork: transcript edit
-  FORK_TRANSCRIPT_EDIT_WS_METHODS,
   RunId,
-  WS_METHODS,
-  WsRpcGroup,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { FORK_DELEGATION_AGENTS_WS_METHODS } from "@t3tools/contracts/forkDelegationAgent"; // fork: delegation agent views
+import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Move to background RPC
+import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts/forkTranscriptEdit"; // fork: transcript edit
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
+import { SecretProviderId } from "@t3tools/contracts/secretReference";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -591,6 +590,20 @@ describe("settings mutation authorization", () => {
           yield* client[WS_METHODS.serverUpdateSettings]({
             patch: {
               removeProjectMcpServer: { projectId: ProjectId.make("project"), name: "docs" },
+            },
+          }).pipe(Effect.flip),
+        ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
+        expect(
+          yield* client[WS_METHODS.serverUpdateSettings]({
+            patch: {
+              setProjectMcpServer: {
+                projectId: ProjectId.make("project"),
+                name: "docs",
+                server: {
+                  enabled: true,
+                  transport: { type: "stdio", command: "docs-mcp", args: [], env: [] },
+                },
+              },
             },
           }).pipe(Effect.flip),
         ).toMatchObject({ requiredPermission: AuthProvidersManageScope });

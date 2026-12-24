@@ -5,15 +5,13 @@ import {
   mergeWithDefaultKeybindings,
 } from "@t3tools/shared/keybindings";
 
-import {
-  EnvironmentId,
-  type KeybindingCommand,
-  type KeybindingShortcut,
-  type KeybindingWhenNode,
-  type ResolvedKeybindingsConfig,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import type {
+  KeybindingCommand,
+  KeybindingShortcut,
+  KeybindingWhenNode,
+  ResolvedKeybindingsConfig,
+} from "@t3tools/contracts/keybindings";
+import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { setForkMoveTarget } from "./fork/toolCallBackground/foregroundToolContext";
 import { setForkTranscriptShortcutReader } from "./fork/transcriptEdit/transcriptEditShortcuts";
 import {

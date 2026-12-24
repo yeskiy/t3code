@@ -1,4 +1,4 @@
-import type { ClientSettings } from "@t3tools/contracts";
+import type { ClientSettings } from "@t3tools/contracts/settings";
 import { arrayMove } from "@dnd-kit/sortable";
 import { msg } from "gt-react";
 import { FORK_THREAD_DETAILS_ITEMS } from "~/fork/artifacts/forkThreadDetailsItems"; // fork: artifacts panel

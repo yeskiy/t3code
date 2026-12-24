@@ -1,8 +1,6 @@
-import {
-  AuthPreviewOperateScope,
-  type BrowserLinkTarget,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { BrowserLinkTarget } from "@t3tools/contracts/settings";
 
 import { readForkOpenLinksIn } from "~/fork/externalOpen/forkExternalOpen"; // fork: external open
 import { readEnvironmentScope } from "~/state/session";

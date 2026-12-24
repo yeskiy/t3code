@@ -1,17 +1,16 @@
-import { ORCHESTRATION_V2_WS_METHODS, WS_METHODS, type WsRpcGroup } from "@t3tools/contracts";
-// fork: Move to background, delegation agent views, and transcript edit RPCs.
-import {
-  FORK_DELEGATION_AGENTS_WS_METHODS,
-  FORK_TOOL_CALL_WS_METHODS,
-  FORK_TRANSCRIPT_EDIT_WS_METHODS,
-  FORK_SESSION_IMPORT_WS_METHODS, // fork: session import
-} from "@t3tools/contracts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
+import { FORK_DELEGATION_AGENTS_WS_METHODS } from "@t3tools/contracts/forkDelegationAgent"; // fork: delegation agent views
+import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts/forkSessionImport"; // fork: session import
+import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Move to background RPC
+import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts/forkTranscriptEdit"; // fork: transcript edit
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
+import * as RpcSchema from "effect/rpc/RpcSchema";
 
 import { rpcRequestDuration, rpcRequestsTotal, withMetrics } from "./Metrics.ts";
 
@@ -327,6 +326,13 @@ const RPC_AGGREGATES = {
 
 /** Every RPC method name. A method tag outside this set is not a name from the code. */
 export const RPC_METHOD_NAMES: ReadonlySet<string> = new Set(Object.keys(RPC_AGGREGATES));
+
+/** RPCs that stream. Their duration is how long the stream stayed open, not how slow it was. */
+export const STREAMING_RPC_METHODS: ReadonlySet<string> = new Set(
+  [...WsRpcGroup.requests.values()]
+    .filter((rpc) => RpcSchema.isStreamSchema(rpc.successSchema))
+    .map((rpc) => rpc._tag),
+);
 
 const RPC_SPAN_PREFIX = "ws.rpc";
 const DEFAULT_RPC_SPAN_ATTRIBUTES = {

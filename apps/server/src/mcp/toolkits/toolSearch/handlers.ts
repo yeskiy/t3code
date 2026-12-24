@@ -1,4 +1,4 @@
-import { isForkMcpToolAllowed } from "@t3tools/contracts"; // fork: per-provider MCP tool scope
+import { isForkMcpToolAllowed } from "@t3tools/contracts/forkMcpScope"; // fork: per-provider MCP tool scope
 import * as Effect from "effect/Effect";
 
 import { readOptionalForkMcpScopeForProvider } from "../../../fork/mcpScope/McpScopeGuard.ts"; // fork: per-provider MCP tool scope
@@ -18,15 +18,13 @@ export const layer = McpToolAccess.toLayer(ToolSearchToolkit, {
       const exposure = yield* McpToolExposure.McpToolExposure;
       // fork: filter out tools disabled by the provider's MCP scope
       const forkScope = yield* readOptionalForkMcpScopeForProvider(scope.thread.providerInstanceId);
-      return {
-        tools: yield* exposure.search(scope.thread.providerSessionId, query, {
-          mode: scope.toolExposure,
-          allow:
-            forkScope === undefined
-              ? undefined
-              : (toolName: string) => isForkMcpToolAllowed(forkScope, toolName),
-        }),
-      };
+      return yield* exposure.search(scope.thread.providerSessionId, query, {
+        mode: scope.toolExposure,
+        allow:
+          forkScope === undefined
+            ? undefined
+            : (toolName: string) => isForkMcpToolAllowed(forkScope, toolName),
+      });
     }),
   ),
 });
