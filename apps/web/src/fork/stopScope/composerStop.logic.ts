@@ -1,5 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts";
+import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
 import { isPullRequestWatchTask } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 export type ComposerStopDecision = "stop-turn" | "confirm-stop-all" | "none";

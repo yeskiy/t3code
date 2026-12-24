@@ -1,8 +1,6 @@
-import type {
-  OrchestratorMcpFailure,
-  ProviderInstanceId,
-  ServerSettings,
-} from "@t3tools/contracts";
+import type { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 
 export const FORK_DELEGATION_TARGET_DISALLOWED_CONSTRAINT =

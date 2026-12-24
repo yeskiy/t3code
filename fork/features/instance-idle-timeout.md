@@ -26,8 +26,9 @@ The Settings row has a number field with a stepper (steps of 5) and a "minutes" 
    2. `providerInstances[runtime.instanceId].idleTimeoutMinutes * 60_000` when the instance sets a value, or 60 minutes when it does not. `readInstanceIdleTimeoutMinutes` returns the default. The 60 minutes also apply when the settings cannot be read.
    3. Only without a `ServerSettingsService` (some tests): `runtime.idleTimeoutMs` when the adapter sets its own value (Pi sets 30 minutes to keep its prompt cache warm), then the upstream default of 2 minutes with native resume or 30 minutes without it.
 2. `ProviderSessionManagerV2` reads the setting live from `ServerSettingsService` on each idle schedule, defer recheck, and idle thread unload.
-3. `ProviderInstanceRegistry` excludes `idleTimeoutMinutes` from `runtimeEqual`, so changing the value in Settings does not close or restart live provider instances.
-4. Forced closes through `ProviderSessionManager.detach` (such as settling a thread) stay unchanged.
+3. While a thread is open in a client, upstream keeps an idle Claude or Codex process for up to 8 minutes. A value below 8 minutes has full effect only when no client shows the thread.
+4. `ProviderInstanceRegistry` excludes `idleTimeoutMinutes` from `runtimeEqual`, so changing the value in Settings does not close or restart live provider instances.
+5. Forced closes through `ProviderSessionManager.detach` (such as settling a thread) stay unchanged.
 
 ## Release of a finished delegate
 
@@ -40,7 +41,7 @@ When a delegated child has its result and no unawaited background work, `Orchest
 | File                                                              | Change                                                                                                 |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `packages/contracts/src/providerInstance.ts`                      | Spread `ForkInstanceIdleTimeoutFields` into `ProviderInstanceConfig`.                                  |
-| `packages/contracts/src/index.ts`                                 | Re-export `./forkInstanceIdleTimeout.ts`.                                                              |
+| `packages/contracts/package.json`                                 | `./forkInstanceIdleTimeout` entry in `exports`.                                                        |
 | `apps/server/src/orchestration-v2/ProviderSessionManager.ts`      | Resolve `idleTimeoutFor(runtime)` from `ServerSettingsService` through `resolveInstanceIdleTimeoutMs`. |
 | `apps/server/src/orchestration-v2/Orchestrator.ts`                | Keep a finished delegate's session while the child has an active run.                                  |
 | `apps/server/src/provider/ProviderInstanceRegistry.ts`            | Exclude `idleTimeoutMinutes` in `withoutPresentation` so edits do not restart live instances.          |

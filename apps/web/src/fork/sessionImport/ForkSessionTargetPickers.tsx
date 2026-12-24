@@ -1,5 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { CheckIcon, ChevronDownIcon, FolderPlusIcon } from "lucide-react";
 import { useState } from "react";
 

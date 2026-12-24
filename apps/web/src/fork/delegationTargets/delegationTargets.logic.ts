@@ -1,9 +1,9 @@
+import type { ForkAllowedDelegationTargets } from "@t3tools/contracts/forkDelegationTargets";
 import type {
-  ForkAllowedDelegationTargets,
   ProviderDriverKind,
   ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
 
 export type ForkDelegationTargetsMode = "any" | "none" | "selected";
 

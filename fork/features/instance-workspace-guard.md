@@ -87,7 +87,7 @@ Each instance card in **Settings > Providers** has a **Workspace guard** section
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `packages/contracts/src/providerInstance.ts`                   | Spread `ForkWorkspaceGuardFields` into `ProviderInstanceConfig`                         |
 | `packages/contracts/src/settings.ts`                           | `forkWorkspaceGuardExceptions` on `ServerSettings` and `ServerSettingsPatch`            |
-| `packages/contracts/src/index.ts`                              | Re-export `./forkWorkspaceGuard.ts`                                                     |
+| `packages/contracts/package.json`                              | `./forkWorkspaceGuard` entry in `exports`                                               |
 | `packages/shared/src/serverSettings.ts`                        | Merge `forkWorkspaceGuardExceptions` per thread, `null` removes an entry                |
 | `apps/server/src/orchestration-v2/ProviderTurnStartService.ts` | Check the guard after the run state loads, settle the run as failed on refusal          |
 | `apps/server/src/orchestration-v2/ThreadLaunchService.ts`      | Check the guard after the instance enablement check, for a launch without a receipt     |

@@ -1,23 +1,26 @@
 /* oxlint-disable t3code/no-mock-soup-in-tests -- fork test from before the upstream mock ban. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   FORK_MCP_CORE_TOOLS,
   FORK_MCP_PRESET_GROUPS,
   FORK_MCP_TOOL_GROUPS,
-  OrchestratorMcpFailure,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkMcpScope";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { McpServer, Tool, Toolkit } from "effect/ai";
-import { HttpBody, HttpClient, HttpRouter } from "effect/http";
+import * as McpServer from "effect/ai/McpServer";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import { AssetSigner } from "../../assets/AssetSigner.ts";
 import { ServerSecretStore } from "../../auth/ServerSecretStore.ts";
@@ -413,6 +416,9 @@ it.effect("enforces per-provider MCP scopes on tools/list, tools/call, and tool_
       expect((yield* codex.call("send_to_user")).result?.structuredContent).toEqual({ ok: true });
       const searchDisabledTool = yield* deferredCodex.call("tool_search", { query: "browser" });
       expect(searchDisabledTool.result?.structuredContent).toEqual({ tools: [] });
+      const proxyDisabledTool = yield* deferredCodex.call("tool_call", { name: "preview_open" });
+      expect(proxyDisabledTool.result?.structuredContent).toBeUndefined();
+      expect(proxyDisabledTool.result?.isError).toBe(true);
 
       // Resetting back to Full restores all tools immediately.
       yield* settingsService.updateSettings({

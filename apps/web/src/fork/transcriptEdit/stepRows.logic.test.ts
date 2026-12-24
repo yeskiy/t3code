@@ -1,4 +1,5 @@
-import type { ForkTranscriptUnitView, OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import type { ForkTranscriptUnitView } from "@t3tools/contracts/forkTranscriptEdit";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { MessagesTimelineRow } from "~/components/chat/MessagesTimeline.logic";

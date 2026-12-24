@@ -1,14 +1,16 @@
 /* oxlint-disable t3code/no-mock-soup-in-tests -- fork test from before the upstream mock ban. */
 import { assert, describe, it } from "@effect/vitest";
 import {
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2TurnItem,
-  ProviderDriverKind,
   ProviderSessionId,
   ProviderThreadId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProviderThread,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

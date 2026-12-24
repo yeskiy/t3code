@@ -1,11 +1,8 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type OrchestrationV2PendingBackgroundTask,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
 import { SquareIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 

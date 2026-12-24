@@ -1,4 +1,4 @@
-import type { ForkTranscriptUnitView } from "@t3tools/contracts";
+import type { ForkTranscriptUnitView } from "@t3tools/contracts/forkTranscriptEdit";
 
 import type { RowCut } from "./compaction.logic";
 

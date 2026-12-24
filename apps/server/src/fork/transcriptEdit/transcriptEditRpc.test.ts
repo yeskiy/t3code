@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   FORK_TRANSCRIPT_EDIT_WS_METHODS,
   ForkTranscriptEditError,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkTranscriptEdit";
 import * as Effect from "effect/Effect";
 
 import type { ForkTranscriptEdit } from "./ForkTranscriptEdit.ts";

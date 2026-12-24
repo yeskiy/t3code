@@ -1,10 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  EventId,
-  ProjectId,
-  type ServerSettings as ContractServerSettings,
-} from "@t3tools/contracts";
+import { EventId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings as ContractServerSettings } from "@t3tools/contracts/settings";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

@@ -2,8 +2,8 @@
 import {
   type ForkWorkspaceGuardConfig,
   normalizeForkGuardPath,
-  type ProviderInstanceConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkWorkspaceGuard";
+import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 
 export type ForkGuardList = "allow" | "deny";
 

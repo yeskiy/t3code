@@ -1,4 +1,7 @@
-import type { ForkTranscriptOp, ForkTranscriptPendingOp } from "@t3tools/contracts";
+import type {
+  ForkTranscriptOp,
+  ForkTranscriptPendingOp,
+} from "@t3tools/contracts/forkTranscriptEdit";
 
 export interface Step {
   readonly id: string;

@@ -1,6 +1,6 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { RegistryContext } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
 import { Redo2Icon, Undo2Icon } from "lucide-react";
 import { useContext, type ReactNode } from "react";

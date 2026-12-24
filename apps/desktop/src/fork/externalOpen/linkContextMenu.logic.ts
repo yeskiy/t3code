@@ -1,4 +1,4 @@
-import type { BrowserLinkTarget } from "@t3tools/contracts";
+import type { BrowserLinkTarget } from "@t3tools/contracts/settings";
 
 const CONTROL_CHAR_PATTERN = /[\u0000-\u001f\u007f]/;
 

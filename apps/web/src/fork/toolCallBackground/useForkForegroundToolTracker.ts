@@ -1,11 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  ForkToolCallControlError,
-  type EnvironmentId,
-  type ThreadId,
-  type TurnItemId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { ForkToolCallControlError } from "@t3tools/contracts/forkToolCall";
 import * as Schema from "effect/Schema";
 import { useEffect } from "react";
 

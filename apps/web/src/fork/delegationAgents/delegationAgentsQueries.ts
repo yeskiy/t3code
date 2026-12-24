@@ -1,4 +1,4 @@
-import { FORK_DELEGATION_AGENTS_WS_METHODS } from "@t3tools/contracts";
+import { FORK_DELEGATION_AGENTS_WS_METHODS } from "@t3tools/contracts/forkDelegationAgent";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,

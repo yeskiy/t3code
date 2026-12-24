@@ -1,8 +1,8 @@
 import type {
   AgentSessionImportSource,
   AgentSessionSource,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentSessions";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 /** A session file the user picked. An import reads it whatever its age or folder. */
 export interface ForkPickedTranscript {

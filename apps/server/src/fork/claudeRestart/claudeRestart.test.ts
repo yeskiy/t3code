@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { claudeRestartBlockedMessage } from "@t3tools/contracts";
+import { claudeRestartBlockedMessage } from "@t3tools/contracts/forkClaudeRestart";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 import * as ClaudeAdapter from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
@@ -46,6 +46,15 @@ describe("fork Claude restart", () => {
     const reason = (nextKey: string, sameSession = true) =>
       claudeRestartReason({ sameSession, previousKey: base, nextKey });
     assert.equal(reason(base), "model");
+    assert.equal(
+      claudeRestartReason({
+        sameSession: true,
+        previousKey: base,
+        nextKey: base,
+        lostMcpRoute: true,
+      }),
+      "mcp",
+    );
     assert.equal(reason(keyFor({ folders, extraRoots: ["/repos/shared"] })), "workspace");
     assert.equal(reason(keyFor(undefined, {})), "mcp");
     assert.equal(reason(keyFor({ folders, extraRoots: ["/repos/shared"] }, {})), "mcp");

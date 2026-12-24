@@ -4,7 +4,7 @@ import {
   FORK_INSTANCE_IDLE_TIMEOUT_MAX_MINUTES,
   FORK_INSTANCE_IDLE_TIMEOUT_MIN_MINUTES,
   type ForkInstanceIdleTimeoutMinutes,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkInstanceIdleTimeout";
 import { useState } from "react";
 
 import { commitNumberFieldOnEnter } from "~/components/settings/commitNumberFieldOnEnter";

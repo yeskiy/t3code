@@ -2,7 +2,8 @@
 import { RegistryContext } from "@effect/atom-react";
 import { parseDiffFromFile } from "@pierre/diffs";
 import { FileDiff } from "@pierre/diffs/react";
-import type { ForkTranscriptDiffItem, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ForkTranscriptDiffItem } from "@t3tools/contracts/forkTranscriptEdit";
 import { CircleAlertIcon, CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { useContext, useState, type ReactNode } from "react";
 

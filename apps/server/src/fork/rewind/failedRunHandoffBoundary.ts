@@ -2,7 +2,7 @@ import type {
   OrchestrationV2Checkpoint,
   OrchestrationV2ProviderThread,
   OrchestrationV2Run,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 /** True when a failed run's own checkpoint sits right before the first run of another provider thread. */
 export const forkIsFailedRunHandoffBoundary = (

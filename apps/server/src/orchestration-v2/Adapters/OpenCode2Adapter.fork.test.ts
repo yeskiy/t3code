@@ -1,14 +1,12 @@
 // fork: OpenCode default agent (fork/features/opencode-default-agent.md).
 import { assert, it } from "@effect/vitest";
-import {
-  ProviderInstanceId,
-  ProviderSessionId,
-  ProviderThreadId,
-  ThreadId,
-  type ModelSelection,
-  type OrchestrationV2ProviderThread,
-  type ProviderReplayEntry,
-} from "@t3tools/contracts";
+import { ProviderSessionId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2ProviderThread,
+  ProviderReplayEntry,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { OPENCODE_PROVIDER } from "@t3tools/provider-opencode/testing";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import * as DateTime from "effect/DateTime";
@@ -65,6 +63,9 @@ const t3Rules = [
   rule("t3-code-*", "*", "deny"),
   rule("t3-code-c26f2f1fb6fbbcc2_*", "*", "allow"),
   rule("t3u-*", "*", "deny"),
+  ...["create", "update", "pause", "resume", "delete"].map((tool) =>
+    rule(`automation_${tool}`, "*", "deny"),
+  ),
 ];
 const sessionInfo = (ov: Record<string, unknown> = {}) => ({
   id: SESSION,
@@ -147,6 +148,7 @@ const openResumed = Effect.fn("openResumed")(function* (
       ),
       ...reqData("permission.list", { sessionID: SESSION }, []),
       ...reqData("session.form.list", { sessionID: SESSION }, []),
+      ...reqData("session.active", undefined, {}),
       ...entries.flatMap((entry, index) =>
         index === entries.indexOf(promptSeq[0]!) ? [...instructionsPut, entry] : [entry],
       ),

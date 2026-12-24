@@ -1,6 +1,6 @@
 /* oxlint-disable t3code/no-mock-soup-in-tests -- fork test from before the upstream mock ban. */
 import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";

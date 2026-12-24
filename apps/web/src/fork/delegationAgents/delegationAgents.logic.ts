@@ -5,8 +5,8 @@ import type {
   ForkAgentLimit,
   ForkAgentModelDefault,
   ForkThreadDelegationAgent,
-  OrchestratorMcpTaskRole,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkDelegationAgent";
+import type { OrchestratorMcpTaskRole } from "@t3tools/contracts/orchestratorMcp";
 
 const LIMIT_LABELS: Record<ForkAgentLimit, string> = {
   "read-only": "read-only",

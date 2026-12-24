@@ -1,5 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { ForkTranscriptUnitView } from "@t3tools/contracts";
+import type { ForkTranscriptUnitView } from "@t3tools/contracts/forkTranscriptEdit";
 import { use, useContext } from "react";
 
 import { TimelineRowCtx } from "~/components/chat/timelineRowContext";

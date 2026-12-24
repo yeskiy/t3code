@@ -1,10 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import {
-  type ForkAgentDraft,
-  type ForkAgentLimit,
-  PROVIDER_DISPLAY_NAMES,
-  type ProviderDriverKind,
-} from "@t3tools/contracts";
+import type { ForkAgentDraft, ForkAgentLimit } from "@t3tools/contracts/forkDelegationAgent";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 

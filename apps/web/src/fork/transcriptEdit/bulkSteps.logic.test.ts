@@ -2,7 +2,7 @@ import type {
   ForkTranscriptOp,
   ForkTranscriptUnitView,
   ForkTranscriptViewBlock,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkTranscriptEdit";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

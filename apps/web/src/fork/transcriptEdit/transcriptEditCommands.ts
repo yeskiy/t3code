@@ -1,7 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { RegistryContext } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import type { AtomRegistry } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useContext } from "react";
 
 import { toastManager } from "~/components/ui/toast";

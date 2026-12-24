@@ -1,5 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { ForkTranscriptUnitView } from "@t3tools/contracts";
+import type { ForkTranscriptUnitView } from "@t3tools/contracts/forkTranscriptEdit";
 
 import { Button } from "~/components/ui/button";
 import {

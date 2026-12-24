@@ -1,7 +1,8 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { RegistryContext } from "@effect/atom-react";
 import type { LegendListRef } from "@legendapp/list/react";
-import type { ForkTranscriptValidation, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ForkTranscriptValidation } from "@t3tools/contracts/forkTranscriptEdit";
 import { CircleAlertIcon, RotateCcwIcon, TriangleAlertIcon } from "lucide-react";
 import { useContext, type RefObject } from "react";
 

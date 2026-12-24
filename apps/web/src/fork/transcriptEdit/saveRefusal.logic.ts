@@ -1,5 +1,8 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { ForkTranscriptEditError, ForkTranscriptSaveResult } from "@t3tools/contracts";
+import type {
+  ForkTranscriptEditError,
+  ForkTranscriptSaveResult,
+} from "@t3tools/contracts/forkTranscriptEdit";
 
 export type RefusalAction = "reload" | "reloadKeep" | "confirmStop" | "dismiss";
 

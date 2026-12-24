@@ -16,7 +16,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import {

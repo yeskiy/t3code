@@ -1,4 +1,4 @@
-import type { ForkTranscriptUnitView } from "@t3tools/contracts";
+import type { ForkTranscriptUnitView } from "@t3tools/contracts/forkTranscriptEdit";
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
 import { use } from "react";
 

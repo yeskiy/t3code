@@ -1,10 +1,10 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   ForkAgentDetail,
   ForkAgentDraft,
   ForkTurnAgent,
-  ServerSettings,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkDelegationAgent";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";

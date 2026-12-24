@@ -1,5 +1,8 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { ForkTranscriptPreviewResult, ForkTranscriptUnitView } from "@t3tools/contracts";
+import type {
+  ForkTranscriptPreviewResult,
+  ForkTranscriptUnitView,
+} from "@t3tools/contracts/forkTranscriptEdit";
 
 import { type Step, stepIndexOfOp } from "./history.logic";
 import { makeInsert } from "./insert.logic";

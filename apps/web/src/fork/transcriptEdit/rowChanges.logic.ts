@@ -1,4 +1,7 @@
-import type { ForkTranscriptDiffItem, ForkTranscriptUnitView } from "@t3tools/contracts";
+import type {
+  ForkTranscriptDiffItem,
+  ForkTranscriptUnitView,
+} from "@t3tools/contracts/forkTranscriptEdit";
 
 export type UnitChange = "edited" | "moved" | "movedEdited" | "removed" | "inserted";
 

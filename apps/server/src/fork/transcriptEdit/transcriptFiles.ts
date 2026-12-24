@@ -1,4 +1,7 @@
-import { type ForkTranscriptBackup, ForkTranscriptEditError } from "@t3tools/contracts";
+import {
+  type ForkTranscriptBackup,
+  ForkTranscriptEditError,
+} from "@t3tools/contracts/forkTranscriptEdit";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

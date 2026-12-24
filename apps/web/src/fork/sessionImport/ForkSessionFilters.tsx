@@ -1,5 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { AgentSessionSource } from "@t3tools/contracts";
+import type { AgentSessionSource } from "@t3tools/contracts/agentSessions";
 import { ChevronDownIcon, SearchIcon } from "lucide-react";
 
 import {

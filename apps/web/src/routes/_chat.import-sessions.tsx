@@ -1,4 +1,4 @@
-import { ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 
 // fork: session import page

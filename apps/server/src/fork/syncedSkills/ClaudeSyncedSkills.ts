@@ -1,7 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- listClaudeSyncedSkillRoots is a pure synchronous helper for callers outside Effect.
 import * as NodePath from "node:path";
 
-import { ClaudeSettings, type ServerSettings } from "@t3tools/contracts";
+import { ClaudeSettings, type ServerSettings } from "@t3tools/contracts/settings";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";

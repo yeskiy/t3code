@@ -5,9 +5,9 @@ import {
   FORK_MCP_TOOL_GROUPS,
   type ForkMcpScopes,
   type ForkMcpScopesPatch,
-  type ProviderInstanceId,
   resolveForkMcpProviderScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkMcpScope";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import {
   SettingResetButton,

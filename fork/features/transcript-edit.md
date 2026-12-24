@@ -146,7 +146,7 @@ node fork/e2e/transcript-edit/run.ts
 
 | Upstream file                                                                                 | Hook                                                                                                                           |
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/contracts/src/index.ts`                                                             | Exports `forkTranscriptEdit.ts`                                                                                                |
+| `packages/contracts/package.json`                                                             | Exports `forkTranscriptEdit.ts`                                                                                                |
 | `packages/contracts/src/rpc.ts`                                                               | Registers the seven transcript edit RPCs in `WsRpcGroup`                                                                       |
 | `packages/contracts/src/clientRpcPermissions.ts`                                              | Maps read methods to read scope and write methods to operate scope                                                             |
 | `packages/contracts/src/keybindings.ts`                                                       | Adds `forkTranscript.selectMode`, `forkTranscript.undo`, and `forkTranscript.redo`                                             |

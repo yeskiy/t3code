@@ -1,8 +1,8 @@
 import type {
   ClaudeRestartBlockingItem,
   ClaudeRestartReason,
-  OrchestrationV2PendingBackgroundTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkClaudeRestart";
+import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
 import { buildWorkspaceInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 
@@ -42,9 +42,11 @@ export const claudeRestartReason = (input: {
   readonly sameSession: boolean;
   readonly previousKey: string;
   readonly nextKey: string;
+  /** The gateway withdrew a command server's URL, which leaves the key unchanged. */
+  readonly lostMcpRoute?: boolean | undefined;
 }): ClaudeRestartReason => {
   if (!input.sameSession) return "other";
-  if (input.previousKey === input.nextKey) return "model";
+  if (input.previousKey === input.nextKey) return input.lostMcpRoute ? "mcp" : "model";
   const changed = (field: string) =>
     keyField(input.previousKey, field) !== keyField(input.nextKey, field);
   return changed("mcpServers")

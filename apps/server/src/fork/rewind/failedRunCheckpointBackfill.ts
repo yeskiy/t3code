@@ -1,10 +1,10 @@
+import { CheckpointScopeId } from "@t3tools/contracts/baseSchemas";
 import {
-  CheckpointScopeId,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2DomainEvent,
   OrchestrationV2RunJson,
-  ProviderDriverKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

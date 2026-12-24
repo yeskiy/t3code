@@ -1,4 +1,6 @@
-import type { AgentSessionSource, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import type { AgentSessionSource } from "@t3tools/contracts/agentSessions";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { isSameOrInsideProjectPath, normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

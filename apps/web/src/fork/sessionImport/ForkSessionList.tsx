@@ -1,6 +1,8 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { LegendList } from "@legendapp/list/react";
-import type { AgentSessionSource, ForkSessionRow, ProjectId } from "@t3tools/contracts";
+import type { AgentSessionSource } from "@t3tools/contracts/agentSessions";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ForkSessionRow } from "@t3tools/contracts/forkSessionImport";
 
 import { Badge } from "~/components/ui/badge";
 import { Checkbox } from "~/components/ui/checkbox";

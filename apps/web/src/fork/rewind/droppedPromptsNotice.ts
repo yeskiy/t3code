@@ -1,5 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { CommandId, OrchestrationV2AppThread, ScopedThreadRef } from "@t3tools/contracts";
+import type { CommandId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 
 import { toastManager } from "../../components/ui/toast";

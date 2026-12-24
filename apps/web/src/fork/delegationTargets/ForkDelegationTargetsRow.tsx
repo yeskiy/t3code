@@ -1,10 +1,8 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import {
-  type EnvironmentId,
-  type ForkAllowedDelegationTargets,
-  PROVIDER_DISPLAY_NAMES,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ForkAllowedDelegationTargets } from "@t3tools/contracts/forkDelegationTargets";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { useAtomValue } from "@effect/atom-react";
 import { AlertTriangleIcon, XIcon } from "lucide-react";
 

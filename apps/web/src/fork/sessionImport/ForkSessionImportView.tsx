@@ -1,6 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
+import type { AgentSessionSource } from "@t3tools/contracts/agentSessions";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  AgentSessionSource,
   ForkSessionImportItem,
   ForkSessionResolvedItem,
   ForkSessionResolveResult,
@@ -8,9 +9,7 @@ import type {
   ForkSessionRunInput,
   ForkSessionRunOutcome,
   ForkSessionRunResult,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkSessionImport";
 import { AlertTriangleIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 

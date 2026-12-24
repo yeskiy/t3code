@@ -1,10 +1,11 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
   HTML_RENDER_COLUMN_WIDTH,
   htmlRenderFileName,
-  htmlRenderFrameHeight,
+  htmlRenderFitHeight,
 } from "@t3tools/shared/htmlRender";
 import { ArrowLeftIcon, LayersIcon } from "lucide-react";
 import { useState } from "react";
@@ -44,7 +45,7 @@ function ArtifactViewer(props: {
     });
   };
   const [contentHeight, setContentHeight] = useState<number>();
-  const height = htmlRenderFrameHeight(htmlRender, width, contentHeight);
+  const height = htmlRenderFitHeight(htmlRender, width, contentHeight);
   const resource = {
     _tag: "attachment" as const,
     attachmentId,

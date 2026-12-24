@@ -1,11 +1,11 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   withForkWorkspaceGuardException,
-  type EnvironmentId,
   type ForkWorkspaceGuardSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkWorkspaceGuard";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { ShieldAlertIcon } from "lucide-react";
 
 import { registerThreadOverlay } from "~/components/chat/threadOverlayRetention";

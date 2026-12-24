@@ -1,13 +1,13 @@
+import type { AgentSessionImportSource } from "@t3tools/contracts/agentSessions";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  type AgentSessionImportSource,
   type ForkSessionCatalogEvent,
   type ForkSessionCut,
   ForkSessionImportError,
   type ForkSessionImportedThread,
   type ForkSessionRow,
-  type ProjectId,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkSessionImport";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,5 +1,5 @@
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
-import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts";
+import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts/forkTranscriptEdit";
 
 import { connectionAtomRuntime } from "~/connection/runtime";
 

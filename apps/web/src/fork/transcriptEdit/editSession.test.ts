@@ -1,14 +1,14 @@
-import {
-  EnvironmentId,
-  type ForkTranscriptLoadResult,
-  type ForkTranscriptPendingOp,
-  type ForkTranscriptPreviewResult,
-  type ForkTranscriptUnitView,
-  type OrchestrationV2ProjectedTurnItem,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
-import { AsyncResult, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  ForkTranscriptLoadResult,
+  ForkTranscriptPendingOp,
+  ForkTranscriptPreviewResult,
+  ForkTranscriptUnitView,
+} from "@t3tools/contracts/forkTranscriptEdit";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { MessagesTimelineRow } from "~/components/chat/MessagesTimeline.logic";

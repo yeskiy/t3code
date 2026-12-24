@@ -1,4 +1,4 @@
-import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts";
+import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts/forkSessionImport";
 
 import type { ForkSessionImport } from "./ForkSessionImport.ts";
 

@@ -1,5 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { LayersIcon } from "lucide-react";
 
 import { ThreadDetailsControl } from "~/components/chat/ThreadDetailsControl";

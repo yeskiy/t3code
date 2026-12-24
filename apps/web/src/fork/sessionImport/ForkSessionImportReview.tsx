@@ -1,10 +1,10 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   ForkSessionResolvedItem,
   ForkSessionRow,
   ForkSessionRunOutcome,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkSessionImport";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";

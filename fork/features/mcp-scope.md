@@ -105,7 +105,9 @@ The `<pull_request_linking>` block has two variants. `applyForkMcpSessionCapabil
 2. **Deferred tool search (`McpToolExposure.search`)**: `tool_search` filters candidates with the same provider scope so disabled tools are never discovered or loaded.
 3. **Session setup (`ProviderSessionManager.prepareMcpSession`)**: when a provider is `Off`, T3 revokes any existing thread token and clears `McpProviderSessions` so the adapter launches without T3 MCP. When `preview` or `devices` is disabled, those capabilities are stripped before issuing the credential so adapters also omit browser and device prompt instructions. The same step selects the pull request prompt variant. When the settings cannot be read, T3 still issues the session without browser and device capabilities and with the forge CLI prompt variant, so the thread keeps its skill switches. The HTTP boundary rejects every T3 tool until the settings can be read.
 
-`tools/list`, `tools/call`, and `tool_search` all read `isForkMcpToolAllowed`, so a disabled single tool is hidden, refused with `-32602`, and not found, the same as a tool in a disabled group.
+`tools/list`, `tools/call`, and `tool_search` all read `isForkMcpToolAllowed`, so a disabled single tool is hidden, refused with `-32602`, and not found, the same as a tool in a disabled group. `tool_call` runs its target through the same check.
+
+The MCP gateway (`/mcp/up/<name>`) reaches only the MCP servers that the user adds in **Settings > Tools**. It never serves a T3 tool, so the scope does not apply to it. A provider that is `Off` gets no gateway route, because T3 also forgets the routes of the thread.
 
 ## Settings UI
 
@@ -115,7 +117,7 @@ Each group has a checkbox and a collapsed **Show tools** list. The list has one 
 
 ## Upstream hooks (`// fork:`)
 
-- `packages/contracts/src/index.ts`
+- `packages/contracts/package.json`
 - `packages/contracts/src/settings.ts`
 - `packages/shared/src/serverSettings.ts`
 - `apps/server/src/mcp/McpHttpServer.ts`
@@ -123,6 +125,7 @@ Each group has a checkbox and a collapsed **Show tools** list. The list has one 
 - `apps/server/src/mcp/toolkits/toolSearch/handlers.ts`
 - `apps/server/src/orchestration-v2/ProviderSessionManager.ts`
 - `apps/web/src/components/settings/ProviderSettingsPanel.tsx`
+- `packages/client-runtime/src/providerInstanceSettings.ts`
 - `packages/provider-core/src/server/mcpSession.ts`
 - `packages/provider-core/src/server/runtimeInstructions.ts`
 - `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`

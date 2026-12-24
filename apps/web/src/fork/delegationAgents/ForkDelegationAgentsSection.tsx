@@ -1,12 +1,9 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type ForkAgentDetail,
-  type ForkAgentDraft,
-  PROVIDER_DISPLAY_NAMES,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ForkAgentDetail, ForkAgentDraft } from "@t3tools/contracts/forkDelegationAgent";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { AlertTriangleIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 

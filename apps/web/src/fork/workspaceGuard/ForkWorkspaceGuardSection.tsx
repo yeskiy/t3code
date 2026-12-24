@@ -1,10 +1,10 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type ForkWorkspaceGuardConfig,
-  type ProviderInstanceId,
   withForkWorkspaceGuardException,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkWorkspaceGuard";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ChevronDownIcon, FolderIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 

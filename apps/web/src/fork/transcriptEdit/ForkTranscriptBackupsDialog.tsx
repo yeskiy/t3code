@@ -1,13 +1,14 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   ForkTranscriptBackup,
   ForkTranscriptEditError,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkTranscriptEdit";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useContext } from "react";
 
 import { registerThreadOverlay } from "~/components/chat/threadOverlayRetention";

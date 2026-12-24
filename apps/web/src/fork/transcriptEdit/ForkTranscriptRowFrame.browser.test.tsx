@@ -1,13 +1,12 @@
 /* oxlint-disable t3code/no-mock-soup-in-tests -- fork test from before the upstream mock ban. */
-import {
-  EnvironmentId,
-  type ForkTranscriptLoadResult,
-  type ForkTranscriptPreviewInput,
-  type ForkTranscriptUnitView,
-  MessageId,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ForkTranscriptLoadResult,
+  ForkTranscriptPreviewInput,
+  ForkTranscriptUnitView,
+} from "@t3tools/contracts/forkTranscriptEdit";
 import { type LegendListRef } from "@legendapp/list/react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { createRef, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";

@@ -1,7 +1,9 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { useAtomValue } from "@effect/atom-react";
 import { deriveThreadStructureRuntime } from "@t3tools/client-runtime/state/thread-execution";
-import type { OrchestrationV2TurnItem, ScopedThreadRef, TurnItemId } from "@t3tools/contracts";
+import type { TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { use, useState } from "react";
 
 import {

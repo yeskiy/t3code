@@ -1,7 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { RegistryContext } from "@effect/atom-react";
 import type { LegendListRef } from "@legendapp/list/react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
 import {
   ArrowDownIcon,

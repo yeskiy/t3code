@@ -10,12 +10,12 @@ import {
   type ForkMcpScopesPatch,
   type ForkMcpToolGroupDefinition,
   type ForkMcpToolGroupId,
-  type ProviderInstanceId,
   type ResolvedForkMcpScope,
   forkMcpProviderScopeForPreset,
   normalizeForkMcpProviderScope,
   resolveForkMcpProviderScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkMcpScope";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 export interface ForkMcpPresetOption {
   readonly id: ForkMcpScopePreset;

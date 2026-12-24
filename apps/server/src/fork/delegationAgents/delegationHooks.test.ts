@@ -1,13 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ForkTurnAgent } from "@t3tools/contracts/forkDelegationAgent";
 import {
   OrchestratorMcpFailure,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type ForkTurnAgent,
   type OrchestratorMcpTarget,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import { ForkAgentError, type ForkAgentDefinition } from "./agentFile.ts";
 import type { ForkDelegationAgents } from "./ForkDelegationAgents.ts";

@@ -3,9 +3,9 @@ import {
   FORK_MCP_CORE_TOOLS,
   FORK_MCP_PRESET_GROUPS,
   FORK_MCP_TOOL_GROUPS,
-  ProviderInstanceId,
   resolveForkMcpProviderScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkMcpScope";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   buildForkMcpGroupTogglePatch,
   buildForkMcpPresetPatch,

@@ -2,8 +2,8 @@ import {
   FORK_INSTANCE_IDLE_TIMEOUT_MAX_MINUTES,
   FORK_INSTANCE_IDLE_TIMEOUT_MIN_MINUTES,
   type ForkInstanceIdleTimeoutMinutes,
-  type ProviderInstanceConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkInstanceIdleTimeout";
+import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 
 /** A committed field value as whole minutes in range, or undefined for an empty field. */
 export function normalizeForkInstanceIdleTimeoutMinutes(

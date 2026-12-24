@@ -1,5 +1,9 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { ForkTranscriptOp, ForkTranscriptUnitView, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  ForkTranscriptOp,
+  ForkTranscriptUnitView,
+} from "@t3tools/contracts/forkTranscriptEdit";
 import { ChevronDownIcon, LockIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 

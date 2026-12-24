@@ -46,7 +46,7 @@ The checklist shows each instance with its display name, its id, and its driver,
 | File                                                        | Change                                                                                                    |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `packages/contracts/src/providerInstance.ts`                | Spread `ForkDelegationTargetsFields` into `ProviderInstanceConfig`.                                       |
-| `packages/contracts/src/index.ts`                           | Re-export `./forkDelegationTargets.ts`.                                                                   |
+| `packages/contracts/package.json`                           | `./forkDelegationTargets` entry in `exports`.                                                             |
 | `apps/server/src/provider/ProviderInstanceRegistry.ts`      | Exclude `allowedDelegationTargets` in `withoutPresentation` so edits do not restart live instances.       |
 | `apps/server/src/mcp/OrchestratorMcpService.ts`             | Mark disallowed providers in `capabilities` and enforce the allowlist on local and remote `delegateTask`. |
 | `apps/web/src/components/settings/ProviderInstanceCard.tsx` | Mount `ForkDelegationTargetsField` in the Runtime section for every instance.                             |

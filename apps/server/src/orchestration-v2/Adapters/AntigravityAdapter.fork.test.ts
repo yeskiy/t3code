@@ -1,6 +1,7 @@
 // fork: Antigravity post-settle hold wake (fork/features/antigravity-hold-wake.md).
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { makeAcpAdapter } from "@t3tools/provider-acp/server/adapter";
 import {
   defaultAcpInitializeResult,
@@ -227,6 +228,7 @@ describe("AntigravityAdapter post-settle hold wake", () => {
         // The command still runs in agy, detached; its own exit settles the row.
         assert.equal(agy.commandStatus(), "running");
         assert.isFalse(yield* agy.harness.session.hasPendingBackgroundWork!);
+        assert.isTrue(yield* agy.harness.session.hasRunningDetachedCommand!);
       }).pipe(Effect.provide(layerSession)),
   );
 
@@ -248,6 +250,7 @@ describe("AntigravityAdapter post-settle hold wake", () => {
       assert.include(agy.harness.assistantText(agy.turn), "Command finished cleanly.");
       assert.lengthOf(agy.offers, 0);
       assert.equal(agy.commandStatus(), "completed");
+      assert.isFalse(yield* agy.harness.session.hasRunningDetachedCommand!);
     }).pipe(Effect.provide(layerSession)),
   );
 
@@ -265,6 +268,7 @@ describe("AntigravityAdapter post-settle hold wake", () => {
       assert.lengthOf(agy.offers, 0, "a silent command produces no wake on its own");
       assert.equal(agy.commandStatus(), "running");
       assert.isFalse(yield* agy.harness.session.hasPendingBackgroundWork!);
+      assert.isTrue(yield* agy.harness.session.hasRunningDetachedCommand!);
     }).pipe(Effect.provide(layerSession)),
   );
 

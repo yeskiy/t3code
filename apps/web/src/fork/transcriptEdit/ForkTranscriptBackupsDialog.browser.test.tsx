@@ -1,12 +1,11 @@
 /* oxlint-disable t3code/no-mock-soup-in-tests -- fork test from before the upstream mock ban. */
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ForkTranscriptEditError,
   type ForkTranscriptBackup,
   type ForkTranscriptLoadResult,
   type ForkTranscriptRestoreInput,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkTranscriptEdit";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

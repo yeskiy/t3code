@@ -1,11 +1,9 @@
+import type { RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderTurn,
   OrchestrationV2TurnItem,
-  RunId,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 import { claudeSessionOfTurn } from "../rewind/claudeSessionHistory.ts";
 import { activePath, blocks, buildUnits, byUuid, entries, type Unit } from "./core/model.ts";

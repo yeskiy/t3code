@@ -1,5 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { ForkTranscriptEditError } from "@t3tools/contracts";
+import type { ForkTranscriptEditError } from "@t3tools/contracts/forkTranscriptEdit";
 import type { ReactNode } from "react";
 
 import {

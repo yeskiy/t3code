@@ -1,7 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- a stable copy id needs a SHA-256 digest.
 import * as NodeCrypto from "node:crypto";
 
-import { ForkSessionImportError } from "@t3tools/contracts";
+import { ForkSessionImportError } from "@t3tools/contracts/forkSessionImport";
 import { isSameOrInsideProjectPath } from "@t3tools/shared/path";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

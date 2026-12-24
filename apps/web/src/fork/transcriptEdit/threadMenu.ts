@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ProviderInstanceId, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import type { ForkTranscriptMenuId, ForkTranscriptMenuState } from "./threadMenu.logic";
 import { readForkTranscriptEditEnabled } from "./transcriptEditSetting";

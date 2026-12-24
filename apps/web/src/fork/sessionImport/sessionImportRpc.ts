@@ -2,7 +2,7 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
-import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts";
+import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts/forkSessionImport";
 import * as Stream from "effect/Stream";
 
 import { connectionAtomRuntime } from "~/connection/runtime";

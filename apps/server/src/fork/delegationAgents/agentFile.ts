@@ -3,7 +3,7 @@ import {
   type ForkAgentDraft,
   ForkAgentLimit,
   ForkAgentName,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkDelegationAgent";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Document, isMap, parse as parseYaml, parseDocument } from "yaml";

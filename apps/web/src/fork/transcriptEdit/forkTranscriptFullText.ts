@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useContext, useState } from "react";
 
 import { forkTranscriptBlockText } from "./transcriptEditRpc";

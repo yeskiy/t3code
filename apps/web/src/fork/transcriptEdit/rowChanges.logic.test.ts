@@ -1,4 +1,7 @@
-import type { ForkTranscriptDiffItem, ForkTranscriptUnitView } from "@t3tools/contracts";
+import type {
+  ForkTranscriptDiffItem,
+  ForkTranscriptUnitView,
+} from "@t3tools/contracts/forkTranscriptEdit";
 import { describe, expect, it } from "vite-plus/test";
 
 import { draftAnchors, unitChanges } from "./rowChanges.logic";

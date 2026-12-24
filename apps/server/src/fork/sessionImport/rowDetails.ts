@@ -1,6 +1,6 @@
 import * as NodeZlib from "node:zlib";
 
-import type { ForkSessionRowDetail } from "@t3tools/contracts";
+import type { ForkSessionRowDetail } from "@t3tools/contracts/forkSessionImport";
 import * as NodeStream from "@effect/platform-node/NodeStream";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,4 +1,5 @@
-import { type ForkMcpScopes, ProviderInstanceId } from "@t3tools/contracts";
+import type { ForkMcpScopes } from "@t3tools/contracts/forkMcpScope";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

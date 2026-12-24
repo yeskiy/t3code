@@ -1,5 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { ForkAgentDetail } from "@t3tools/contracts";
+import type { ForkAgentDetail } from "@t3tools/contracts/forkDelegationAgent";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";

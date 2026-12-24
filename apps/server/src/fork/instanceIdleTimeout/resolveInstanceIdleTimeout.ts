@@ -1,8 +1,6 @@
-import {
-  FORK_INSTANCE_IDLE_TIMEOUT_DEFAULT_MINUTES,
-  type ProviderInstanceId,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { FORK_INSTANCE_IDLE_TIMEOUT_DEFAULT_MINUTES } from "@t3tools/contracts/forkInstanceIdleTimeout";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 
 const MILLIS_PER_MINUTE = 60_000;
 

@@ -1,4 +1,5 @@
-import { ProjectId, type ForkSessionRow } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ForkSessionRow } from "@t3tools/contracts/forkSessionImport";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

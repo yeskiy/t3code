@@ -1,4 +1,4 @@
-import type { AgentSessionSource } from "@t3tools/contracts";
+import type { AgentSessionSource } from "@t3tools/contracts/agentSessions";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 

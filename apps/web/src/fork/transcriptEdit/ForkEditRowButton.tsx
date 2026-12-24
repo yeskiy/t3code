@@ -1,6 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { OrchestrationV2ProjectedTurnItem, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { FilePenLineIcon } from "lucide-react";
 import { use, useContext, type MouseEvent } from "react";
 

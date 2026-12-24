@@ -7,18 +7,18 @@ import {
   EnvironmentId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-  type OrchestrationV2ThreadProjection,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as ServerConfig from "../../config.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadLaunchService from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
@@ -36,6 +36,10 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ForkDelegationAgents from "../delegationAgents/ForkDelegationAgents.ts";
 import { forkDelegationAgentsLayerEmpty } from "../delegationAgents/delegationHooks.ts";
+
+const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
+  prefix: "t3-fork-mcp-service-",
+}).pipe(Layer.provide(NodeServices.layer));
 
 const layerOrchestratorService = OrchestratorMcpService.layer.pipe(
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
@@ -324,6 +328,7 @@ You are a read-only research agent.
               adapterRegistryLayer([claudeInstanceId]),
               Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
               Layer.mock(SecretRequests.SecretRequests)({}),
+              layerServerConfig,
               Layer.mock(RemoteDelegation.RemoteDelegation)({}),
               Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
             ),
@@ -551,6 +556,7 @@ Write content.
               ]),
               Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
               Layer.mock(SecretRequests.SecretRequests)({}),
+              layerServerConfig,
               Layer.mock(RemoteDelegation.RemoteDelegation)({
                 delegate: () =>
                   Ref.update(remoteDelegateCalls, (count) => count + 1).pipe(Effect.as({ taskId })),
@@ -710,6 +716,7 @@ Write content.
               Effect.succeedSome({ workspaceRoot: path.join(guarded, "app") } as never),
           }),
           Layer.mock(SecretRequests.SecretRequests)({}),
+          layerServerConfig,
           Layer.mock(RemoteDelegation.RemoteDelegation)({}),
           Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
         );

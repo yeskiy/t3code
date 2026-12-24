@@ -2,7 +2,7 @@ import type {
   ForkTranscriptItemLink,
   ForkTranscriptPreviewResult,
   ForkTranscriptUnitView,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkTranscriptEdit";
 
 import type { MessagesTimelineRow } from "~/components/chat/MessagesTimeline.logic";
 import type { Step } from "./history.logic";

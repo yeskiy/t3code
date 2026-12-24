@@ -1,5 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only English copy */
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { readLocalStorageValue, useLocalStorage } from "~/hooks/useLocalStorage";

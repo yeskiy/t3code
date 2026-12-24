@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ForkTranscriptLoadResult } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ForkTranscriptLoadResult } from "@t3tools/contracts/forkTranscriptEdit";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { MessagesTimelineRow } from "~/components/chat/MessagesTimeline.logic";
 import { registerThreadOverlay } from "~/components/chat/threadOverlayRetention";

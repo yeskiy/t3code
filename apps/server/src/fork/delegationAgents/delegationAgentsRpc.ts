@@ -1,3 +1,4 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   FORK_DELEGATION_AGENTS_WS_METHODS,
   ForkDelegationAgentsRpcError,
@@ -6,8 +7,7 @@ import {
   type ForkSaveDelegationAgentInput,
   type ForkThreadDelegationAgent,
   type ForkThreadDelegationAgentInput,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkDelegationAgent";
 import * as Effect from "effect/Effect";
 
 import type { ForkAgentError } from "./agentFile.ts";

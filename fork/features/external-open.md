@@ -13,7 +13,7 @@ Location: **Settings -> General -> Opening links and files**.
 
 2. **Open files in** (`t3code:fork:open-files-in:v1`, default `"external"`):
    - **Default app** (`"external"`, default): opens clicked local files (HTML, PDF, images, audio, video, code, and documents) from chat links, file citations, tool output, inline images, the file tree, breadcrumbs, file picker, content search, diffs, mentions, and skills in the default OS app via Electron `shell.openPath`.
-   - **T3 viewer** (`"app"`): restores upstream in-app file viewer and image lightbox behavior.
+   - **T3 viewer** (`"app"`): restores upstream in-app file viewer and image lightbox behavior. A chat file link then opens in the dialog or in the side panel, as upstream **Settings** selects.
    - Hold `Alt` while clicking a chat file link, mention chip, or inline image to open it inside T3 Code. Hold `Ctrl` or `Cmd` on a chat file link to open it in your preferred editor.
 
 ## Context menus

@@ -1,10 +1,11 @@
-import type { AgentSessionSource, ProviderInstanceId } from "@t3tools/contracts";
+import type { AgentSessionSource } from "@t3tools/contracts/agentSessions";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import type { PlatformError } from "effect/PlatformError";
+import type * as PlatformError from "effect/PlatformError";
 import * as Stream from "effect/Stream";
 
 import { forkFileKey } from "./fileKey.ts";
@@ -57,7 +58,7 @@ const isInside = (path: Path.Path, root: string, target: string): boolean => {
 
 const cutFor =
   (what: string) =>
-  (error: PlatformError): ReadonlyArray<Found> =>
+  (error: PlatformError.PlatformError): ReadonlyArray<Found> =>
     error.reason._tag === "NotFound"
       ? []
       : [{ type: "cut", reason: `${what} could not be read (${error.reason._tag}).` }];

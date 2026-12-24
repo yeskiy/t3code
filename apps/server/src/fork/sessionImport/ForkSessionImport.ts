@@ -1,3 +1,4 @@
+import { type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type ForkSessionCatalogEvent,
   ForkSessionImportError,
@@ -7,9 +8,7 @@ import {
   type ForkSessionRunInput,
   type ForkSessionRunOutcome,
   type ForkSessionRunResult,
-  type ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkSessionImport";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

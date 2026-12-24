@@ -112,7 +112,7 @@ Four RPCs serve the views and the editor. The two reads use `AuthOrchestrationRe
 
 | Upstream file                                                    | Hook                                                                                                                                                         |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/contracts/src/index.ts`                                | Re-export `forkDelegationAgent.ts`                                                                                                                           |
+| `packages/contracts/package.json`                                | `./forkDelegationAgent` entry in `exports`                                                                                                                   |
 | `packages/contracts/src/orchestratorMcp.ts`                      | `agent` on `OrchestratorMcpDelegateTaskInput`, `agents` on `OrchestratorMcpCapabilitiesResult`                                                               |
 | `packages/provider-core/src/server/ProviderAdapter.ts`           | `forkAgent` on `ProviderAdapterTurnInput`                                                                                                                    |
 | `packages/provider-core/src/server/orchestrationInstructions.ts` | `forkAgentInstructions` on `T3AcpInstructionState` and `t3AcpPromptWithInstructions`                                                                         |

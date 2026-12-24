@@ -1,13 +1,15 @@
 import {
   MessageId,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2TurnItem,
-  ProviderDriverKind,
   type ProviderThreadId,
   type RunId,
   type ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 

@@ -5,7 +5,7 @@ import {
   readForkWorkspaceGuard,
   type ForkWorkspaceGuardSettings,
   type ForkWorkspaceGuardVerdict,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkWorkspaceGuard";
 
 export interface ForkGuardBadge {
   readonly label: string;

@@ -1,11 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type {
-  ForkTranscriptEditError,
-  OrchestrationV2Run,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ForkTranscriptEditError } from "@t3tools/contracts/forkTranscriptEdit";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useContext } from "react";
 
 import { registerThreadOverlay } from "~/components/chat/threadOverlayRetention";

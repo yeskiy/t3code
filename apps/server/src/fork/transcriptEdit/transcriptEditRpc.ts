@@ -1,4 +1,4 @@
-import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts";
+import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts/forkTranscriptEdit";
 
 import type { ForkTranscriptEdit } from "./ForkTranscriptEdit.ts";
 

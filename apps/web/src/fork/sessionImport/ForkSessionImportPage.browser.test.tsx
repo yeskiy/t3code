@@ -1,4 +1,6 @@
-import { ProjectId, type ForkSessionRow, type ProviderInstanceId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ForkSessionRow } from "@t3tools/contracts/forkSessionImport";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

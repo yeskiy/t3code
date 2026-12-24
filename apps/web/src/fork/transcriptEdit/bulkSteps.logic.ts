@@ -1,4 +1,7 @@
-import type { ForkTranscriptOp, ForkTranscriptUnitView } from "@t3tools/contracts";
+import type {
+  ForkTranscriptOp,
+  ForkTranscriptUnitView,
+} from "@t3tools/contracts/forkTranscriptEdit";
 
 import type { Step } from "./history.logic";
 import type { Selection } from "./selection.logic";

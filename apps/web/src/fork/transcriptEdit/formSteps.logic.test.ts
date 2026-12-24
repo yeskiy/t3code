@@ -1,4 +1,7 @@
-import type { ForkTranscriptUnitView, ForkTranscriptViewBlock } from "@t3tools/contracts";
+import type {
+  ForkTranscriptUnitView,
+  ForkTranscriptViewBlock,
+} from "@t3tools/contracts/forkTranscriptEdit";
 import { describe, expect, it } from "vite-plus/test";
 
 import { blockKey, formStep, type FormValues } from "./formSteps.logic";

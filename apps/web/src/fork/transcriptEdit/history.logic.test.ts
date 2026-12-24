@@ -1,4 +1,7 @@
-import type { ForkTranscriptOp, ForkTranscriptPendingOp } from "@t3tools/contracts";
+import type {
+  ForkTranscriptOp,
+  ForkTranscriptPendingOp,
+} from "@t3tools/contracts/forkTranscriptEdit";
 import { describe, expect, it } from "vite-plus/test";
 
 import { emptyHistory, flatOps, historyReducer, type Step } from "./history.logic";
