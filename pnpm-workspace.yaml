@@ -247,6 +247,8 @@ overrides:
   "@types/ws@^8": "catalog:"
   "undici@^8": "catalog:"
   "ws@^8": "catalog:"
+  # fork: hub. The transport talks to an untrusted hub and needs the fix of GHSA-37g9-w4hg-h9qr.
+  "@t3tools/fork-hub-transport>ws": 8.23.4
   vite: "catalog:"
   vite-plus: "catalog:"
   yaml: "catalog:"
