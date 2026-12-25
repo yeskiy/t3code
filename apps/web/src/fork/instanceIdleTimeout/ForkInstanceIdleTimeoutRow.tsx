@@ -8,6 +8,7 @@ import {
 import { useState } from "react";
 
 import { commitNumberFieldOnEnter } from "~/components/settings/commitNumberFieldOnEnter";
+import { SaveMark, type SaveResult, useSaveFeedback } from "~/components/settings/SaveFeedback";
 import { SettingResetButton, SettingsRow } from "~/components/settings/settingsLayout";
 import {
   NumberField,
@@ -27,15 +28,23 @@ export function ForkInstanceIdleTimeoutRow({
 }: {
   readonly idPrefix: string;
   readonly value: number | undefined;
-  readonly onCommit: (next: ForkInstanceIdleTimeoutMinutes | undefined) => void;
+  readonly onCommit: (next: ForkInstanceIdleTimeoutMinutes | undefined) => SaveResult;
 }) {
   const [field, setField] = useState({ saved: value, draft: value ?? null });
   if (field.saved !== value) setField({ saved: value, draft: value ?? null });
   const inputId = `${idPrefix}-idleTimeoutMinutes`;
+  const save = useSaveFeedback();
+  const commit = (minutes: ForkInstanceIdleTimeoutMinutes | undefined) =>
+    save.track(onCommit(minutes));
 
   return (
     <SettingsRow
-      title={<label htmlFor={inputId}>Keep idle process</label>}
+      title={
+        <>
+          <label htmlFor={inputId}>Keep idle process</label>
+          <SaveMark status={save.status} />
+        </>
+      }
       description="How long T3 keeps the provider process after a turn ends. A longer time keeps MCP servers, such as a browser, open and uses more memory"
       status={value === undefined ? DEFAULT_LABEL : null}
       resetAction={
@@ -43,7 +52,7 @@ export function ForkInstanceIdleTimeoutRow({
           <SettingResetButton
             ariaLabel="Use the default idle time"
             tooltip={DEFAULT_LABEL}
-            onClick={() => onCommit(undefined)}
+            onClick={() => commit(undefined)}
           />
         ) : null
       }
@@ -61,7 +70,7 @@ export function ForkInstanceIdleTimeoutRow({
             onValueCommitted={(next) => {
               const minutes = normalizeForkInstanceIdleTimeoutMinutes(next);
               setField((current) => ({ ...current, draft: minutes ?? null }));
-              if (minutes !== value) onCommit(minutes);
+              if (minutes !== value) commit(minutes);
             }}
           >
             <NumberFieldGroup>

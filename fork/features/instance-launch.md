@@ -43,6 +43,7 @@ When a Claude instance disallows its native `Agent` tool via `--disallowedTools 
 ## Hook points
 
 - `packages/contracts/src/settings.ts:57-60`, `:872-887`: import, spread `ForkClaudeLaunchSettingsFields`, and append `FORK_CLAUDE_LAUNCH_SETTINGS_ORDER` to `ClaudeSettings`.
+- `apps/web/src/components/settings/ProviderSettingsForm.tsx`: a multi-line field uses `ForkDraftTextarea` (`apps/web/src/fork/instanceLaunch/`), which saves once when the field loses focus.
 - `packages/contracts/package.json`: `./forkInstanceLaunch` entry in `exports`.
 - `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`:
   1. `:225-226`, `:248-256`: import helpers and types from `ForkClaudeLaunch.ts` and `forkOrchestrationInstructions.ts`.

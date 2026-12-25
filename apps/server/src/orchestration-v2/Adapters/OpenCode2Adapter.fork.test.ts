@@ -63,6 +63,7 @@ const t3Rules = [
   rule("t3-code-*", "*", "deny"),
   rule("t3-code-c26f2f1fb6fbbcc2_*", "*", "allow"),
   rule("t3u-*", "*", "deny"),
+  rule("browser", "*", "deny"),
   ...["create", "update", "pause", "resume", "delete"].map((tool) =>
     rule(`automation_${tool}`, "*", "deny"),
   ),

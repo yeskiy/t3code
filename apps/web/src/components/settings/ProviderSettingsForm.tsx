@@ -27,7 +27,7 @@ import { SecretInput } from "./SecretInput";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { Textarea } from "../ui/textarea";
+import { ForkDraftTextarea } from "../../fork/instanceLaunch/ForkDraftTextarea"; // fork: Claude launch fields
 import { SettingsRow } from "./settingsLayout";
 
 /** For a single control in a settings row: a path, address or key needs the room. */
@@ -308,7 +308,7 @@ function ProviderSettingsFieldRow({
     else change(nextProviderConfigWithFieldValue(value, field, text));
   };
   const failedText = save.status === "failed" ? attempt?.text : undefined;
-  const isText = field.control === "text" && !field.secret;
+  const isText = (field.control === "text" || field.control === "textarea") && !field.secret;
 
   const descriptionContent =
     field.description || field.descriptionLink ? (
@@ -352,15 +352,14 @@ function ProviderSettingsFieldRow({
         onChange={change}
       />
     ) : field.control === "textarea" ? (
-      <Textarea
+      // fork: one save per edit, because a save answers later than the next key press.
+      <ForkDraftTextarea
         dir="ltr"
         id={inputId}
         aria-describedby={descriptionId}
         className="w-full max-w-full @min-[32rem]/settings-row:w-[min(24rem,50cqw)]"
-        value={readProviderConfigString(value, field.key)}
-        onChange={(event) =>
-          change(nextProviderConfigWithFieldValue(value, field, event.target.value))
-        }
+        value={shownText}
+        onCommit={commitText}
         placeholder={field.placeholder}
         spellCheck={false}
       />

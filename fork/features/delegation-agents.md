@@ -1,6 +1,6 @@
 # Delegation Agent Definitions
 
-Provider-neutral agent definitions for delegated child threads across Claude, Antigravity (ACP), and Codex.
+Provider-neutral agent definitions for delegated child threads across Claude, Antigravity (ACP), Codex, and GitHub Copilot.
 
 ## Problem
 
@@ -78,7 +78,7 @@ The owner can see which agent a delegated child runs as, and what context that a
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Agent badge on the subagent row | `apps/web/src/components/chat/V2LifecycleRow.tsx` (`SubagentTimelineLink`), component `apps/web/src/fork/delegationAgents/ForkAgentBadge.tsx` | The agent name beside a delegated child in the parent timeline. A click opens the details |
 | Agent badge in the child thread | Lineage heading in the thread details card (`apps/web/src/components/chat/ThreadRelationshipsControl.tsx`)                                    | The same badge for the open child thread                                                  |
-| Delegation agents editor        | Settings > Providers, after "Agent integration" (`ForkDelegationAgentsSection.tsx`, `ForkAgentEditorDialog.tsx`)                              | One card per agent file, with an editor, **New agent**, and **Delete**                    |
+| Delegation agents editor        | Settings > Providers, below the provider page (`ForkDelegationAgentsSection.tsx`, `ForkAgentEditorDialog.tsx`)                                | One card per agent file, with an editor, **New agent**, and **Delete**                    |
 
 The details show the description, the limits in plain words, the provider, the model the child runs on, the model defaults, the skills, and the size of the rendered agent text. "Show instructions" loads the full agent text on demand. A badge shows only for a thread that `record` stored. An agent that cannot render (a missing skill, a text over the cap) keeps its row and shows the problem.
 
@@ -116,6 +116,7 @@ Four RPCs serve the views and the editor. The two reads use `AuthOrchestrationRe
 | `packages/contracts/src/orchestratorMcp.ts`                      | `agent` on `OrchestratorMcpDelegateTaskInput`, `agents` on `OrchestratorMcpCapabilitiesResult`                                                               |
 | `packages/provider-core/src/server/ProviderAdapter.ts`           | `forkAgent` on `ProviderAdapterTurnInput`                                                                                                                    |
 | `packages/provider-core/src/server/orchestrationInstructions.ts` | `forkAgentInstructions` on `T3AcpInstructionState` and `t3AcpPromptWithInstructions`                                                                         |
+| `packages/provider-copilot/src/server/adapter.ts`                | Append `turnInput.forkAgent.instructions` to the session system message                                                                                      |
 | `packages/provider-acp/src/server/adapter.ts`                    | Pass `turnInput.forkAgent.instructions` into `instructionState`                                                                                              |
 | `apps/server/src/mcp/OrchestratorMcpService.ts`                  | List `agents` in `capabilities`, enforce `no-delegation` on local and remote `delegateTask`, resolve agent and defaults, record child thread before dispatch |
 | `apps/server/src/mcp/toolkits/orchestrator/tools.ts`             | Set `anthropic/alwaysLoad` on `orchestrator_capabilities`, `delegate_task`, `task_status`, and `task_cancel` so Claude Code loads them without ToolSearch    |
@@ -130,7 +131,7 @@ Four RPCs serve the views and the editor. The two reads use `AuthOrchestrationRe
 | `apps/server/src/observability/RpcInstrumentation.ts`            | `orchestration` aggregate for the four agent RPCs                                                                                                            |
 | `apps/web/src/components/chat/V2LifecycleRow.tsx`                | `ForkAgentBadge` after the subagent row of a local child                                                                                                     |
 | `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`    | `ForkAgentBadge` in the Lineage section actions                                                                                                              |
-| `apps/web/src/components/settings/ProviderSettingsPanel.tsx`     | `ForkDelegationAgentsSection` after `ForkMcpScopeSection`                                                                                                    |
+| `apps/web/src/components/settings/ProviderSettingsPanel.tsx`     | `ForkDelegationAgentsSection` below the provider page                                                                                                        |
 | `apps/server/src/provider/agentContextBudget.json`               | Account for the `agent` field on `delegate_task` (+26 bytes)                                                                                                 |
 
 `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.fork.test.ts` tests that `forkAgent` reaches the Claude query options through `forkClaudeLaunch`.

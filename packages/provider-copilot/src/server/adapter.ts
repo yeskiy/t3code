@@ -284,6 +284,7 @@ interface ThreadState {
     agent: string | undefined | null;
   };
   policy: ProviderAdapter.ProviderAdapterRuntimePolicy;
+  forkAgentInstructions?: string | undefined; // fork: agent definitions
   turn: ActiveTurn | null;
   wake: CopilotWake | null;
   /** Work T3 gave up on is still winding down; its output belongs to no run. */
@@ -2272,7 +2273,9 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
               harness: "GitHub Copilot CLI",
               agentFeedback: mcp === undefined ? "off" : agentFeedback,
               runtimePolicy: policy,
+              pullRequestWorkTools: mcp?.forkPullRequestWorkTools, // fork: PR prompt variant
             }),
+            state.forkAgentInstructions, // fork: agent definitions
           ]
             .filter((part) => part !== undefined)
             .join("\n\n"),
@@ -2587,6 +2590,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             { reason: "previous_turn_active" },
           );
         }
+        state.forkAgentInstructions = turnInput.forkAgent?.instructions; // fork: agent definitions
         const session = yield* load(state, turnInput.modelSelection, turnInput.runtimePolicy);
         const { message } = turnInput;
         const instructions = turnInput.resume === true ? undefined : compactInstructions(message);

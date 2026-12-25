@@ -46,7 +46,7 @@ When a delegated child has its result and no unawaited background work, `Orchest
 | `apps/server/src/orchestration-v2/Orchestrator.ts`                | Keep a finished delegate's session while the child has an active run.                                  |
 | `apps/server/src/provider/ProviderInstanceRegistry.ts`            | Exclude `idleTimeoutMinutes` in `withoutPresentation` so edits do not restart live instances.          |
 | `apps/server/src/orchestration-v2/ProviderSessionManager.test.ts` | One upstream test waits 60 minutes, not 2, for the idle close.                                         |
-| `apps/web/src/components/settings/ProviderInstanceCard.tsx`       | Mount `ForkInstanceIdleTimeoutRow` in the Runtime section for every instance.                          |
+| `apps/web/src/components/settings/ProviderInstanceDetail.tsx`     | Mount `ForkInstanceIdleTimeoutRow` in the Launch settings section for every instance.                  |
 
 ## Turn off
 

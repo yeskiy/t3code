@@ -6,6 +6,7 @@ import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { useAtomValue } from "@effect/atom-react";
 import { AlertTriangleIcon, XIcon } from "lucide-react";
 
+import { SaveMark, type SaveResult, useSaveFeedback } from "~/components/settings/SaveFeedback";
 import { SettingResetButton, SettingsRow } from "~/components/settings/settingsLayout";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -46,22 +47,29 @@ export function ForkDelegationTargetsRow({
   readonly value: ReadonlyArray<ProviderInstanceId> | undefined;
   readonly options: ReadonlyArray<ForkDelegationTargetOption>;
   readonly selfInstanceId?: ProviderInstanceId | undefined;
-  readonly onCommit: (next: ForkAllowedDelegationTargets | undefined) => void;
+  readonly onCommit: (next: ForkAllowedDelegationTargets | undefined) => SaveResult;
 }) {
+  const save = useSaveFeedback();
+  const commit = (next: ForkAllowedDelegationTargets | undefined) => save.track(onCommit(next));
   const mode = forkDelegationTargetsMode(value);
   const { rows, missing } = forkDelegationTargetRows(value ?? [], options);
   const listId = `${idPrefix}-allowedDelegationTargets`;
 
   return (
     <SettingsRow
-      title="Allowed delegation targets"
+      title={
+        <>
+          Allowed delegation targets
+          <SaveMark status={save.status} />
+        </>
+      }
       description={MODE_DESCRIPTIONS[mode]}
       resetAction={
         value !== undefined ? (
           <SettingResetButton
             ariaLabel="Allow any delegation target"
             tooltip="Allow any instance"
-            onClick={() => onCommit(undefined)}
+            onClick={() => commit(undefined)}
           />
         ) : null
       }
@@ -73,7 +81,7 @@ export function ForkDelegationTargetsRow({
           onValueChange={(next) => {
             const picked = next[0];
             if (picked === "any" || picked === "selected" || picked === "none") {
-              if (picked !== mode) onCommit(forkDelegationTargetsForMode(picked, options));
+              if (picked !== mode) commit(forkDelegationTargetsForMode(picked, options));
             }
           }}
         >
@@ -97,7 +105,7 @@ export function ForkDelegationTargetsRow({
                 <Checkbox
                   checked={row.checked}
                   onCheckedChange={(checked) =>
-                    onCommit(toggleForkDelegationTarget(value ?? [], row.instanceId, checked))
+                    commit(toggleForkDelegationTarget(value ?? [], row.instanceId, checked))
                   }
                 />
                 <span className="min-w-0 flex-1">
@@ -133,7 +141,7 @@ export function ForkDelegationTargetsRow({
                 size="icon-xs"
                 variant="ghost"
                 aria-label={`Remove ${instanceId}`}
-                onClick={() => onCommit(toggleForkDelegationTarget(value ?? [], instanceId, false))}
+                onClick={() => commit(toggleForkDelegationTarget(value ?? [], instanceId, false))}
               >
                 <XIcon />
               </Button>
@@ -151,7 +159,7 @@ export function ForkDelegationTargetsField(props: {
   readonly idPrefix: string;
   readonly selfInstanceId: ProviderInstanceId;
   readonly value: ReadonlyArray<ProviderInstanceId> | undefined;
-  readonly onCommit: (next: ForkAllowedDelegationTargets | undefined) => void;
+  readonly onCommit: (next: ForkAllowedDelegationTargets | undefined) => SaveResult;
 }) {
   return props.environmentId === undefined ? (
     <ForkDelegationTargetsRow {...props} options={NO_OPTIONS} />

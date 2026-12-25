@@ -75,7 +75,7 @@ export const forkCodexAgentContext = (
       );
 
 const defaultEffortOptionId = (driver: string): string =>
-  driver === "codex" ? "reasoningEffort" : "effort";
+  driver === "codex" || driver === "githubCopilot" ? "reasoningEffort" : "effort";
 
 export const applyAgentDefaults = (input: {
   readonly target: OrchestratorMcpTarget | undefined;

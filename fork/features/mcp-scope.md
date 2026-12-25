@@ -13,6 +13,7 @@ T3 Code registers 102 MCP tools on `/mcp` and injects the `t3-code` MCP server i
    - **Claude** (`ClaudeAdapter`): adds `mcpServers["t3-code"]` (HTTP) and `allowedTools` (`mcp__t3-code__*` or read-only subset).
    - **Codex** (`CodexAdapter`): adds `mcp_servers.t3-code` and `mcp_servers.t3-code-direct` (HTTP) plus developer instructions.
    - **ACP providers** (`packages/provider-acp`, used by Antigravity, Kiro, Grok, fx, and ACP Registry): adds stdio bridge (`acp-mcp-bridge`), optional HTTP server (with `t3-tool-exposure: deferred` for Copilot), `T3_ACP_MCP_*` environment variables, and prompt instructions.
+   - **GitHub Copilot** (`packages/provider-copilot`): passes `t3-code` in the SDK session options and appends system instructions.
    - **Cursor** (`packages/provider-cursor`): adds `mcpServers` and prompt instructions.
    - **OpenCode** (`packages/provider-opencode`): registers a remote MCP server via OpenCode's runtime API and appends system instructions.
    - **Muse** (`packages/provider-muse`): passes `config.mcpServers["t3-code"]` (`streamableHttp`, `mode: "optional"`).
@@ -111,7 +112,7 @@ The MCP gateway (`/mcp/up/<name>`) reaches only the MCP servers that the user ad
 
 ## Settings UI
 
-Available in **Settings > Providers > Agent integration** (`apps/web/src/fork/mcpScope/ForkMcpScopeSection.tsx`). Users pick a provider instance, choose a preset (`Full`, `Standard`, `Minimal`, `Off`), toggle tool groups, or reset a provider back to `Full`.
+Available as **Agent integration** on each provider page in **Settings > Providers** (`apps/web/src/fork/mcpScope/ForkMcpScopeSection.tsx`). Users open a provider, choose a preset (`Full`, `Standard`, `Minimal`, `Off`), toggle tool groups, or reset a provider back to `Full`.
 
 Each group has a checkbox and a collapsed **Show tools** list. The list has one checkbox for each tool, with the tool name and a label made from the name. A tool checkbox writes `disabledTools`. The group checkbox shows a mixed state and an "N of M" count when some of its tools are off, and a click on it turns the whole group on. Tool checkboxes are disabled while their group is off. The preset row says how many single tools are off. Core tools are not listed as checkboxes.
 
@@ -125,7 +126,6 @@ Each group has a checkbox and a collapsed **Show tools** list. The list has one 
 - `apps/server/src/mcp/toolkits/toolSearch/handlers.ts`
 - `apps/server/src/orchestration-v2/ProviderSessionManager.ts`
 - `apps/web/src/components/settings/ProviderSettingsPanel.tsx`
-- `packages/client-runtime/src/providerInstanceSettings.ts`
 - `packages/provider-core/src/server/mcpSession.ts`
 - `packages/provider-core/src/server/runtimeInstructions.ts`
 - `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
@@ -133,6 +133,7 @@ Each group has a checkbox and a collapsed **Show tools** list. The list has one 
 - `apps/server/src/provider/CodexDeveloperInstructions.ts`
 - `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.ts`
 - `packages/provider-acp/src/server/adapter.ts`
+- `packages/provider-copilot/src/server/adapter.ts`
 - `packages/provider-cursor/src/server/adapter.ts`
 - `packages/provider-muse/src/server/adapter.ts`
 - `packages/provider-opencode/src/server/adapter.ts`

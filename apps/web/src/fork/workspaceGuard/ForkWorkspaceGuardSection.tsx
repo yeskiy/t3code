@@ -8,6 +8,7 @@ import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ChevronDownIcon, FolderIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { SaveMark, type SaveResult, useSaveFeedback } from "~/components/settings/SaveFeedback";
 import { SettingsRow, SettingsSection } from "~/components/settings/settingsLayout";
 import { Button } from "~/components/ui/button";
 import {
@@ -79,7 +80,7 @@ export function ForkWorkspaceGuardFields({
   readonly projects: ReadonlyArray<ForkGuardProjectOption>;
   readonly exceptions: ReadonlyArray<ForkGuardExceptionRow>;
   readonly canChooseFolder: boolean;
-  readonly onCommit: (next: ForkWorkspaceGuardConfig | undefined) => void;
+  readonly onCommit: (next: ForkWorkspaceGuardConfig | undefined) => SaveResult;
   /** Opens the native picker; resolves to the picked path or null. */
   readonly onChooseFolder: () => Promise<string | null>;
   /** Opens the folder dialog; its result goes through the add callback. */
@@ -87,13 +88,16 @@ export function ForkWorkspaceGuardFields({
   readonly onRemoveException: (threadId: string) => void;
 }) {
   const [errors, setErrors] = useState<Partial<Record<ForkGuardList, string>>>({});
+  const saves = { allow: useSaveFeedback(), deny: useSaveFeedback() };
+  const commit = (list: ForkGuardList, next: ForkWorkspaceGuardConfig | undefined) =>
+    saves[list].track(onCommit(next));
   const add = (list: ForkGuardList, path: string): string | null => {
     const result = addForkGuardRoot(guard, list, path);
     setErrors((current) => ({
       ...current,
       [list]: result.kind === "error" ? result.message : undefined,
     }));
-    if (result.kind === "ok") onCommit(result.guard);
+    if (result.kind === "ok") commit(list, result.guard);
     return result.kind === "error" ? result.message : null;
   };
 
@@ -108,7 +112,12 @@ export function ForkWorkspaceGuardFields({
         return (
           <SettingsRow
             key={list}
-            title={title}
+            title={
+              <>
+                {title}
+                <SaveMark status={saves[list].status} />
+              </>
+            }
             description={description}
             control={
               <Menu>
@@ -176,7 +185,7 @@ export function ForkWorkspaceGuardFields({
                     primary={root}
                     mono
                     removeLabel={`Remove ${root}`}
-                    onRemove={() => onCommit(removeForkGuardRoot(guard, list, root))}
+                    onRemove={() => commit(list, removeForkGuardRoot(guard, list, root))}
                   />
                 ))
               )}
@@ -270,7 +279,7 @@ export function ForkWorkspaceGuardSection({
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
   readonly guard: ForkWorkspaceGuardConfig | undefined;
-  readonly onCommit: (next: ForkWorkspaceGuardConfig | undefined) => void;
+  readonly onCommit: (next: ForkWorkspaceGuardConfig | undefined) => SaveResult;
 }) {
   const allProjects = useProjects();
   const threads = useVisibleThreadShells();

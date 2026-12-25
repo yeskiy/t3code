@@ -70,53 +70,61 @@ export function ForkMcpScopeSection({
   const stored = scopes[activeProvider.instanceId];
   const resolved = resolveForkMcpProviderScope(stored);
   const enabledToolCount = countEnabledForkMcpTools(stored);
+  const hasPicker = providers.length > 1;
+  const resetAction =
+    stored !== undefined && !disabled ? (
+      <SettingResetButton
+        ariaLabel={`Reset ${activeProvider.label} integration to Full`}
+        onClick={() => onUpdateScopes(buildForkMcpResetPatch(activeProvider.instanceId))}
+      />
+    ) : null;
 
   return (
     <SettingsSection id="fork-agent-integration" title="Agent integration">
-      <SettingsRow
-        title="Provider"
-        description="Choose how much of the T3 Code MCP server this provider receives. Disabled tools are hidden and rejected on the server."
-        resetAction={
-          stored !== undefined && !disabled ? (
-            <SettingResetButton
-              ariaLabel={`Reset ${activeProvider.label} integration to Full`}
-              onClick={() => onUpdateScopes(buildForkMcpResetPatch(activeProvider.instanceId))}
-            />
-          ) : null
-        }
-        control={
-          <div className="w-full sm:w-56">
-            <Select
-              value={activeProvider.instanceId}
-              onValueChange={(next) => {
-                if (typeof next !== "string") return;
-                const match = providers.find((provider) => provider.instanceId === next);
-                if (match) setSelectedId(match.instanceId);
-              }}
-            >
-              <SelectTrigger size="sm" aria-label="Provider for agent integration">
-                <SelectValue>
-                  {`${activeProvider.label} (${FORK_MCP_MODE_LABELS[resolved.mode]})`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {providers.map((provider) => {
-                  const providerMode = resolveForkMcpProviderScope(
-                    scopes[provider.instanceId],
-                  ).mode;
-                  return (
-                    <SelectItem hideIndicator key={provider.instanceId} value={provider.instanceId}>
-                      {`${provider.label} (${FORK_MCP_MODE_LABELS[providerMode]})`}
-                    </SelectItem>
-                  );
-                })}
-              </SelectPopup>
-            </Select>
-          </div>
-        }
-      />
+      {hasPicker ? (
+        <SettingsRow
+          title="Provider"
+          description="Choose how much of the T3 Code MCP server this provider receives. Disabled tools are hidden and rejected on the server."
+          resetAction={resetAction}
+          control={
+            <div className="w-full sm:w-56">
+              <Select
+                value={activeProvider.instanceId}
+                onValueChange={(next) => {
+                  if (typeof next !== "string") return;
+                  const match = providers.find((provider) => provider.instanceId === next);
+                  if (match) setSelectedId(match.instanceId);
+                }}
+              >
+                <SelectTrigger size="sm" aria-label="Provider for agent integration">
+                  <SelectValue>
+                    {`${activeProvider.label} (${FORK_MCP_MODE_LABELS[resolved.mode]})`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {providers.map((provider) => {
+                    const providerMode = resolveForkMcpProviderScope(
+                      scopes[provider.instanceId],
+                    ).mode;
+                    return (
+                      <SelectItem
+                        hideIndicator
+                        key={provider.instanceId}
+                        value={provider.instanceId}
+                      >
+                        {`${provider.label} (${FORK_MCP_MODE_LABELS[providerMode]})`}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectPopup>
+              </Select>
+            </div>
+          }
+        />
+      ) : null}
 
       <SettingsRow
+        resetAction={hasPicker ? null : resetAction}
         title={
           <span className="inline-flex items-center gap-2">
             <span>Integration preset</span>

@@ -18,7 +18,7 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
 - **Contracts (`packages/contracts/src/orchestrationV2.ts`, `packages/provider-core/src/server/ProviderAdapter.ts`):**
   - `OrchestrationV2TurnCapabilities` gains optional `interruptKeepsBackgroundWork`.
   - `thread.stop` and `run.interrupt` accept optional `scope: "turn" | "all"`. Omitted means `"all"`. Only the web composer Stop and the transcript edit save send `"turn"`. Older clients, both mobile apps, the MCP tools, Force stop, the Waiting strip Stop, and `Stop all` in the confirmation dialog omit it.
-  - `thread.background-work.settle` and `provider-turn.interrupt` carry optional `scope: "turn"`.
+  - `thread.background-work.settle` and `provider-turn.interrupt` carry optional `scope: "turn"`, which keeps only provider work on a live session. Delegated tasks use the upstream field `keepDelegatedTasks`, which upstream also sets for a plain `run.interrupt` without `holdQueue`.
   - `ProviderAdapterInterruptInput` gains `keepBackgroundWork?: boolean`.
   - `turn.terminal` (non-failed) gains `backgroundWorkContinues?: boolean`.
 - **Web and client runtime (`apps/web/src/components/ChatView.tsx`, `apps/web/src/components/chat/ComposerPrimaryActions.tsx`, `apps/web/src/components/chat/useThreadLifecycle.tsx`, `apps/web/src/fork/stopScope/`, `packages/client-runtime/src/operations/commands.ts`):**

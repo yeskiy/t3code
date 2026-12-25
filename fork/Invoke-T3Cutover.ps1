@@ -103,9 +103,8 @@ if ($Backup -and [string]::IsNullOrWhiteSpace($BackupRoot)) {
   $BackupRoot = Join-Path 'E:\t3fork\backup' $Timestamp
 }
 
-# Current fork/main features (tray, LCD text, web localStorage, MCP scope, stop scope) default on without user env vars.
+# Current fork/main features (LCD text, web localStorage, MCP scope, stop scope) default on without user env vars.
 $ForkKnownEnvFlags = @(
-  [PSCustomObject]@{ Name = 'T3_FORK_CLOSE_TO_TRAY'; DefaultBehavior = 'on (fork-tray.json closeToTray: true; 0 disables)' }
   [PSCustomObject]@{ Name = 'T3_FORK_LCD_TEXT'; DefaultBehavior = 'on on Windows (0 disables)' }
 )
 $ForkRequiredUserEnvVars = [ordered]@{}

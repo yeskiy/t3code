@@ -71,7 +71,7 @@ The client check uses the same contract function as the server. The server stays
 
 ### Settings block
 
-Each instance card in **Settings > Providers** has a **Workspace guard** section (`ForkWorkspaceGuardSection.tsx`, logic in `workspaceGuardSettings.logic.ts`).
+Each provider page in **Settings > Providers** has a **Workspace guard** section (`ForkWorkspaceGuardSection.tsx`, logic in `workspaceGuardSettings.logic.ts`).
 
 | Row               | Behavior                                                                                                                                        |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,7 +99,7 @@ Each instance card in **Settings > Providers** has a **Workspace guard** section
 | `apps/web/src/components/ChatView.tsx`                         | Wrap the composer send, mount the dialog host, pass the composer instance to the header |
 | `apps/web/src/components/chat/ChatHeader.tsx`                  | Render the instance badge                                                               |
 | `apps/web/src/components/chat/ComposerControlsBar.tsx`         | Render the instance name beside the model picker                                        |
-| `apps/web/src/components/settings/ProviderInstanceCard.tsx`    | Mount `ForkWorkspaceGuardSection` after the Runtime section                             |
+| `apps/web/src/components/settings/ProviderInstanceDetail.tsx`  | Mount `ForkWorkspaceGuardSection` after the Launch settings section                     |
 
 ## Limits
 

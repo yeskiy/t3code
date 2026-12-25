@@ -20,7 +20,7 @@ The optional `allowedDelegationTargets` field lives on the provider instance env
 
 ## Settings UI
 
-The Runtime section of each instance card has one row with three choices:
+The Launch settings section of each provider page has one row with three choices:
 
 | Choice   | Stored value   | Effect                                               |
 | -------- | -------------- | ---------------------------------------------------- |
@@ -43,13 +43,13 @@ The checklist shows each instance with its display name, its id, and its driver,
 
 ## Hook points
 
-| File                                                        | Change                                                                                                    |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `packages/contracts/src/providerInstance.ts`                | Spread `ForkDelegationTargetsFields` into `ProviderInstanceConfig`.                                       |
-| `packages/contracts/package.json`                           | `./forkDelegationTargets` entry in `exports`.                                                             |
-| `apps/server/src/provider/ProviderInstanceRegistry.ts`      | Exclude `allowedDelegationTargets` in `withoutPresentation` so edits do not restart live instances.       |
-| `apps/server/src/mcp/OrchestratorMcpService.ts`             | Mark disallowed providers in `capabilities` and enforce the allowlist on local and remote `delegateTask`. |
-| `apps/web/src/components/settings/ProviderInstanceCard.tsx` | Mount `ForkDelegationTargetsField` in the Runtime section for every instance.                             |
+| File                                                          | Change                                                                                                    |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `packages/contracts/src/providerInstance.ts`                  | Spread `ForkDelegationTargetsFields` into `ProviderInstanceConfig`.                                       |
+| `packages/contracts/package.json`                             | `./forkDelegationTargets` entry in `exports`.                                                             |
+| `apps/server/src/provider/ProviderInstanceRegistry.ts`        | Exclude `allowedDelegationTargets` in `withoutPresentation` so edits do not restart live instances.       |
+| `apps/server/src/mcp/OrchestratorMcpService.ts`               | Mark disallowed providers in `capabilities` and enforce the allowlist on local and remote `delegateTask`. |
+| `apps/web/src/components/settings/ProviderInstanceDetail.tsx` | Mount `ForkDelegationTargetsField` in the Launch settings section for every instance.                     |
 
 ## Turn off
 

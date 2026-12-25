@@ -1,3 +1,4 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings"; // fork: tray on by default
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -145,16 +146,19 @@ export const make = Effect.gen(function* () {
 
   return DesktopTray.of({
     initialize: clientSettings.get.pipe(
-      Effect.flatMap((stored) =>
-        Option.isSome(stored) && stored.value.keepRunningInTray ? applyEnabled : Effect.void,
-      ),
-      // Covers the read too, so a toggle made meanwhile is applied after it, not overwritten.
-      configureMutex.withPermits(1),
       Effect.catch((error) =>
         logWarning("could not read client settings for the tray toggle", {
           message: error.message,
-        }),
+        }).pipe(Effect.as(Option.none())),
       ),
+      // fork: without readable settings, the default decides.
+      Effect.flatMap((stored) =>
+        Option.getOrElse(stored, () => DEFAULT_CLIENT_SETTINGS).keepRunningInTray
+          ? applyEnabled
+          : Effect.void,
+      ),
+      // Covers the read too, so a toggle made meanwhile is applied after it, not overwritten.
+      configureMutex.withPermits(1),
       Effect.withSpan("desktop.tray.initialize"),
     ),
     configure: Effect.fn("desktop.tray.configure")(function* (enabled) {
