@@ -1,3 +1,4 @@
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { joinPath } from "@t3tools/shared/fileLinks";
 import {
@@ -136,7 +137,8 @@ export function openDiffFilePrimaryAction({
       environmentId: threadRef.environmentId,
       path: workspaceFilePath,
       cwd: activeCwd,
-      fallback: () => useRightPanelStore.getState().openFile(threadRef, workspaceFilePath),
+      fallback: () =>
+        useRightPanelStore.getState().openFile(threadRef, projectPanelPath(workspaceFilePath)),
     });
     return;
   }

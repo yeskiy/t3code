@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
@@ -131,7 +132,8 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         environmentId: target.environmentId,
         path: match.path,
         cwd: target.cwd,
-        fallback: () => useRightPanelStore.getState().openFile(target.threadRef, match.path),
+        fallback: () =>
+          useRightPanelStore.getState().openFile(target.threadRef, projectPanelPath(match.path)),
       });
     },
   }));
