@@ -2,7 +2,7 @@ import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2"
 import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
 import { FORK_DELEGATION_AGENTS_WS_METHODS } from "@t3tools/contracts/forkDelegationAgent"; // fork: delegation agent views
 import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts/forkSessionImport"; // fork: session import
-import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Move to background RPC
+import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Stop for one background task
 import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts/forkTranscriptEdit"; // fork: transcript edit
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -22,8 +22,7 @@ const RPC_AGGREGATES = {
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: "orchestration",
-  // fork: Move to background and stop RPCs for one tool call.
-  [FORK_TOOL_CALL_WS_METHODS.moveToBackground]: "orchestration",
+  // fork: Stop RPCs for one background task.
   [FORK_TOOL_CALL_WS_METHODS.stop]: "orchestration",
   [FORK_TOOL_CALL_WS_METHODS.stopBackgroundTask]: "orchestration",
   // fork: delegation agent views.

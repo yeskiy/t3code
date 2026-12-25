@@ -40,7 +40,7 @@ import {
 import { containsSecretReference } from "@t3tools/contracts/settingsSecretValue";
 import { FORK_DELEGATION_AGENTS_WS_METHODS } from "@t3tools/contracts/forkDelegationAgent"; // fork: delegation agent views
 import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts/forkSessionImport"; // fork: session import
-import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Move to background RPC
+import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Stop for one background task
 import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts/forkTranscriptEdit"; // fork: transcript edit
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -56,8 +56,7 @@ export const RPC_REQUIRED_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
-  // fork: Move to background and stop change a running turn, as Stop does.
-  [FORK_TOOL_CALL_WS_METHODS.moveToBackground]: AuthOrchestrationOperateScope,
+  // fork: Stop for one background task ends work, as Stop does.
   [FORK_TOOL_CALL_WS_METHODS.stop]: AuthOrchestrationOperateScope,
   [FORK_TOOL_CALL_WS_METHODS.stopBackgroundTask]: AuthOrchestrationOperateScope,
   // fork: delegation agent views only read agent files and the child-to-agent store.

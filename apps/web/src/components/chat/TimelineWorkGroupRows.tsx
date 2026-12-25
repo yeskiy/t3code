@@ -70,8 +70,6 @@ import {
 } from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import { useMcpServerIcon } from "./McpServerIconsContext";
-// fork: Move to background
-import { ForkMoveToBackgroundButton } from "~/fork/toolCallBackground/ForkMoveToBackgroundButton";
 // fork: transcript edit
 import { ForkEditRowButton } from "~/fork/transcriptEdit/ForkEditRowButton";
 
@@ -798,8 +796,7 @@ export function LiveWorkEntryTimelineRow({
           active={row.active}
         />
       </button>
-      {/* fork: Move to background, transcript edit */}
-      <ForkMoveToBackgroundButton entry={row.entry} />
+      {/* fork: transcript edit */}
       <ForkEditRowButton projectedItem={row.entry.projectedItem} reveal="work" />
     </div>
   );

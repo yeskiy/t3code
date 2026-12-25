@@ -10146,8 +10146,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly owner?: ActiveClaudeSubagent;
           readonly nativeTaskType?: string;
           readonly progress?: string;
-          // fork: Tracks whether a running Claude subagent is already detached from its parent turn.
-          readonly backgrounded?: boolean;
           readonly workflowFrame?: unknown;
           readonly workflowName?: string;
           readonly workflowRunHandles?: OrchestrationV2WorkflowRunHandles;
@@ -10264,9 +10262,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     )
                   : undefined));
           const model = input.model ?? priorTask?.model ?? null;
-          // fork: Preserve whether the subagent is backgrounded across updates; reset on reopen.
-          const backgrounded =
-            input.backgrounded ?? (isReopen ? undefined : priorTask?.backgrounded);
           const movesToCurrentRun =
             input.reopen === true && input.status === "running" && existingSubagent !== undefined;
           const task = {
@@ -10308,8 +10303,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 }
               : {}),
             ...(input.progress === undefined ? {} : { progress: input.progress }),
-            // fork: Propagate backgrounded state onto the subagent record.
-            ...(backgrounded === undefined ? {} : { backgrounded }),
             ...(workflowWithThreads === undefined ? {} : { workflow: workflowWithThreads }),
             ...(input.result === undefined ? {} : { result: input.result }),
             ...(isReopen ? { startedAt: now } : {}),
@@ -10540,8 +10533,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               childThreadId: task.childThreadId,
               prompt: task.prompt,
               ...(task.progress === undefined ? {} : { progress: task.progress }),
-              // fork: Propagate backgrounded state onto the subagent turn item.
-              ...(task.backgrounded === undefined ? {} : { backgrounded: task.backgrounded }),
               result: task.result,
             },
           });
@@ -14589,10 +14580,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   : {}),
 
                 title: message.description,
-                // fork: Record whether Claude started this subagent in the background.
-                ...(typeof message.is_backgrounded === "boolean"
-                  ? { backgrounded: message.is_backgrounded }
-                  : {}),
                 status: "running",
                 reopen: true,
                 ...(message.run_id === undefined ? {} : { nativeRunId: message.run_id }),
@@ -14692,28 +14679,18 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             }
           }
 
-          // fork: Mark a foreground subagent backgrounded when Claude detaches it mid-turn.
+          // fork: turn-scoped Stop skips a subagent that Claude detached mid-turn, and its end wakes the thread.
           if (
             message.type === "system" &&
             message.subtype === "task_updated" &&
-            message.patch?.is_backgrounded === true
+            message.patch?.is_backgrounded === true &&
+            (yield* Ref.get(sessionSubagentsByTaskId)).get(message.task_id)?.task.status ===
+              "running" &&
+            !(yield* isNestedSubagentTask(message.task_id))
           ) {
-            const registered = (yield* Ref.get(sessionSubagentsByTaskId)).get(message.task_id);
-            if (registered?.task.status === "running") {
-              if (!(yield* isNestedSubagentTask(message.task_id))) {
-                yield* Ref.update(backgroundedSubagentTaskIds, (current) =>
-                  current.has(message.task_id) ? current : new Set(current).add(message.task_id),
-                );
-              }
-              if (registered.task.backgrounded !== true) {
-                yield* updateClaudeSubagentNode({
-                  context,
-                  taskId: message.task_id,
-                  status: "running",
-                  backgrounded: true,
-                });
-              }
-            }
+            yield* Ref.update(backgroundedSubagentTaskIds, (current) =>
+              new Set(current).add(message.task_id),
+            );
           }
 
           if (message.type === "system" && message.subtype === "task_notification") {
@@ -19293,78 +19270,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 );
             }),
           },
-          // fork: Move to background for one foreground tool call (Bash or subagent).
-          moveToolCallToBackground: Effect.fn("ClaudeAdapter.moveToolCallToBackground")(function* ({
-            providerThread,
-            nativeItemId,
-          }) {
-            const liveQuery = yield* Ref.get(queryContext);
-            if (
-              liveQuery === null ||
-              liveQuery.stopping ||
-              liveQuery.nativeThreadId !== providerThread.nativeThreadRef?.nativeId ||
-              nativeItemId.length === 0
-            ) {
-              return yield* new ProviderAdapter.ProviderAdapterProtocolError({
-                driver: CLAUDE_PROVIDER,
-                detail: "No live Claude query belongs to this provider thread",
-              });
-            }
-            const subagents = yield* Ref.get(sessionSubagentsByTaskId);
-            const subagent = subagents.get(nativeItemId);
-            if (subagent !== undefined) {
-              const alreadyBackgrounded =
-                subagent.task.backgrounded === true ||
-                (yield* Ref.get(backgroundedSubagentTaskIds)).has(nativeItemId);
-              if (
-                subagent.task.status !== "running" ||
-                liveQuery.subagentsFromEarlierProcesses.has(subagent) ||
-                subagent.runToolUseId === null ||
-                alreadyBackgrounded
-              ) {
-                return false;
-              }
-            }
-            // A subagent row carries its task id. A Bash row carries its tool_use id.
-            const toolUseId = subagent?.runToolUseId ?? nativeItemId;
-            const moved = yield* liveQuery.query.backgroundTasks(toolUseId).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProviderAdapter.ProviderAdapterProtocolError({
-                    driver: CLAUDE_PROVIDER,
-                    detail: "Background request failed",
-                    cause,
-                  }),
-              ),
-            );
-            if (moved) {
-              const taskIds = [...(yield* Ref.get(sessionSubagentsByTaskId))]
-                .filter(
-                  ([, candidate]) =>
-                    candidate.runToolUseId === toolUseId && candidate.task.status === "running",
-                )
-                .map(([taskId]) => taskId);
-              yield* Ref.update(backgroundedSubagentTaskIds, (current) =>
-                taskIds.length === 0 ? current : new Set([...current, ...taskIds]),
-              );
-              const turnContext =
-                (yield* Ref.get(activeTurn)) ??
-                settledTurnByNativeThread.get(liveQuery.nativeThreadId) ??
-                null;
-              if (turnContext !== null) {
-                for (const taskId of taskIds) {
-                  yield* updateClaudeSubagentNode({
-                    context: turnContext,
-                    taskId,
-                    status: "running",
-                    backgrounded: true,
-                  });
-                }
-              }
-            }
-            return moved;
-          }),
-          // fork: Stop one running tool call (Bash/PowerShell or subagent) without ending the turn.
+          // fork: Stop one running command (Bash or PowerShell) without ending the turn.
           stopToolCall: Effect.fn("ClaudeAdapter.stopToolCall")(function* ({
             providerThread,
             nativeItemId,
@@ -19381,39 +19287,20 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 detail: "No live Claude query belongs to this provider thread",
               });
             }
-            const subagent = (yield* Ref.get(sessionSubagentsByTaskId)).get(nativeItemId);
-            let taskId: string | undefined;
-            if (subagent !== undefined) {
-              if (
-                subagent.task.threadId !== providerThread.appThreadId ||
-                subagent.task.status !== "running" ||
-                liveQuery.subagentsFromEarlierProcesses.has(subagent)
-              ) {
-                return false;
-              }
-              taskId = nativeItemId;
-            } else {
-              for (const [candidateTaskId, candidateToolUseId] of yield* Ref.get(
-                toolUseIdsByTaskId,
-              )) {
-                if (candidateToolUseId === nativeItemId) {
-                  taskId = candidateTaskId;
-                }
-              }
-              if (taskId === undefined) {
-                const roster = rosterForNativeThread(
+            // A roster task id also names its task, for work with no running turn item.
+            const taskId =
+              [...(yield* Ref.get(toolUseIdsByTaskId))].findLast(
+                ([, toolUseId]) => toolUseId === nativeItemId,
+              )?.[0] ??
+              [
+                ...rosterForNativeThread(
                   yield* Ref.get(pendingBackgroundTasksByNativeThread),
                   liveQuery.nativeThreadId,
-                );
-                for (const [candidateTaskId, task] of roster) {
-                  // A roster task id also names its task, for work with no running turn item.
-                  if (task.nativeItemId === nativeItemId || candidateTaskId === nativeItemId) {
-                    taskId = candidateTaskId;
-                    break;
-                  }
-                }
-              }
-            }
+                ),
+              ].find(
+                ([candidateTaskId, task]) =>
+                  task.nativeItemId === nativeItemId || candidateTaskId === nativeItemId,
+              )?.[0];
             if (taskId === undefined) {
               return false;
             }

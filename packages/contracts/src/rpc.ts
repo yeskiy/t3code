@@ -63,12 +63,8 @@ import {
 } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
-// fork: Move to background and stop RPCs for one tool call.
-import {
-  WsForkMoveToolCallToBackgroundRpc,
-  WsForkStopBackgroundTaskRpc,
-  WsForkStopToolCallRpc,
-} from "./forkToolCall.ts";
+// fork: Stop RPCs for one background task.
+import { WsForkStopBackgroundTaskRpc, WsForkStopToolCallRpc } from "./forkToolCall.ts";
 // fork: delegation agent views.
 import {
   WsForkListDelegationAgentsRpc,
@@ -3108,8 +3104,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribeThreadRpc,
   WsOrchestrationV2SubscribeCommandOutputRpc,
   WsOrchestrationV2SubscribePromptSuggestionRpc,
-  // fork: Move to background and stop RPCs for one tool call.
-  WsForkMoveToolCallToBackgroundRpc,
+  // fork: Stop RPCs for one background task.
   WsForkStopToolCallRpc,
   WsForkStopBackgroundTaskRpc,
   // fork: delegation agent views.

@@ -11,11 +11,8 @@ import { toastManager } from "~/components/ui/toast";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
-import {
-  forkStopBackgroundTask,
-  forkStopToolCall,
-} from "../toolCallBackground/forkToolCallCommands";
 import type { BackgroundTaskStopRoute } from "./backgroundTaskStop.logic";
+import { forkStopBackgroundTask, forkStopToolCall } from "./backgroundTaskStopCommands";
 
 /** Sends one Stop and reports a failure in a toast. Resolves true when the server accepted it. */
 export function useForkBackgroundTaskStop(environmentId: EnvironmentId) {

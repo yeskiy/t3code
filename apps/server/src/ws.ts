@@ -183,7 +183,7 @@ import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
-// fork: Move to background for one tool call.
+// fork: Stop for one background task.
 import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall";
 import * as ForkToolCallControl from "./fork/ForkToolCallControl.ts";
 // fork: delegation agent views.
@@ -3478,7 +3478,7 @@ const layerWsRpc = (
         const currentSessionId = currentSession.sessionId;
         const sql = yield* SqlClient.SqlClient;
         const threadManagement = yield* ThreadManagementService.ThreadManagementService;
-        const forkToolCalls = yield* ForkToolCallControl.ForkToolCallControl; // fork: Move to background
+        const forkToolCalls = yield* ForkToolCallControl.ForkToolCallControl; // fork: Stop for one background task
         const forkDelegationAgents = yield* ForkDelegationAgents; // fork: delegation agent views
         const forkTranscriptEdit = yield* ForkTranscriptEdit; // fork: transcript edit
         const forkSessionImport = yield* ForkSessionImport; // fork: session import
@@ -3767,9 +3767,7 @@ const layerWsRpc = (
           [WS_METHODS.issueTrackersBindProject]: (input) => issueTrackers.bindProject(input),
           [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: (input) =>
             threadManagement.stopWorkflow(input),
-          // fork: Move to background and stop for one tool call.
-          [FORK_TOOL_CALL_WS_METHODS.moveToBackground]: (input) =>
-            forkToolCalls.moveToBackground(input),
+          // fork: Stop for one background task.
           [FORK_TOOL_CALL_WS_METHODS.stop]: (input) => forkToolCalls.stop(input),
           [FORK_TOOL_CALL_WS_METHODS.stopBackgroundTask]: (input) =>
             forkToolCalls.stopBackgroundTask(input),

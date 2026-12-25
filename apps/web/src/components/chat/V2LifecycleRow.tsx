@@ -83,8 +83,6 @@ import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { T3Wordmark } from "../T3Wordmark";
-// fork: Move to background
-import { ForkMoveToBackgroundButton } from "~/fork/toolCallBackground/ForkMoveToBackgroundButton";
 import { ForkAgentBadge } from "~/fork/delegationAgents/ForkAgentBadge"; // fork: delegation agent badge
 
 export type { HandoffTimelineRun } from "@t3tools/client-runtime/handoff";
@@ -499,7 +497,6 @@ export function SubagentTurnItemLink({
       completedAt={item.completedAt}
       threadId={background?.childThreadId ?? item.childThreadId}
       remote={item.remoteChild}
-      turnItem={item}
       onOpenThread={onOpenThread}
       background={background ? { ...background, prompt: item.prompt } : undefined}
     />
@@ -530,7 +527,6 @@ function SubagentTimelineLink(props: {
   readonly threadId: ThreadId | null;
   /** The thread in a linked environment that runs this task, when it runs there. */
   readonly remote?: OrchestrationV2RemoteTaskChild | undefined;
-  readonly turnItem?: OrchestrationV2TurnItem | undefined;
   readonly onOpenThread: (
     threadId: ThreadId,
     environmentId?: EnvironmentId,
@@ -727,18 +723,6 @@ function SubagentTimelineLink(props: {
       </span>
     ),
   };
-  // fork: Keep live status and backgrounded state on the subagent turn item.
-  const liveBackgrounded =
-    agent?.backgrounded ??
-    (props.turnItem?.type === "subagent" ? props.turnItem.backgrounded : undefined);
-  const liveTurnItem =
-    props.turnItem?.type === "subagent"
-      ? {
-          ...props.turnItem,
-          status: liveStatus,
-          ...(liveBackgrounded === undefined ? {} : { backgrounded: liveBackgrounded }),
-        }
-      : undefined;
   return (
     <div className="flex w-full min-w-0 items-center gap-1">
       <div className="min-w-0 flex-1">
@@ -764,8 +748,6 @@ function SubagentTimelineLink(props: {
       {threadId !== null && remote === undefined ? (
         <ForkAgentBadge environmentId={props.parentRef.environmentId} threadId={threadId} />
       ) : null}
-      {/* fork: Move to background */}
-      {liveTurnItem !== undefined ? <ForkMoveToBackgroundButton item={liveTurnItem} /> : null}
     </div>
   );
 }

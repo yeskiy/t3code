@@ -27,8 +27,8 @@ import {
 import { isElectron } from "./env";
 import { isEditableFocused } from "./lib/editableFocus";
 import { projectScriptIdFromCommand } from "./projectScripts";
-// fork: Move to background shortcut context.
-import { readForkShortcutContext } from "./fork/toolCallBackground/foregroundToolContext";
+// fork: transcript edit shortcut context.
+import { readForkTranscriptShortcutContext } from "./fork/transcriptEdit/transcriptEditShortcuts";
 import { getKeyboardLayoutMap } from "@t3tools/shared/keyboardLayout";
 
 export type { ShortcutModifierStateLike } from "@t3tools/shared/keybindings";
@@ -96,7 +96,7 @@ function resolveContext(options: ShortcutMatchOptions | undefined): ShortcutMatc
     isWeb: !isElectron,
     isDesktop: isElectron,
     editableFocus: false,
-    ...readForkShortcutContext(), // fork: foregroundToolRunning for Move to background
+    ...readForkTranscriptShortcutContext(), // fork: transcript edit
     isMac: isMacPlatform(resolvePlatform(options)),
     ...options?.context,
   };

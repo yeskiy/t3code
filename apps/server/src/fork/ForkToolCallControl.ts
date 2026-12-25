@@ -1,7 +1,6 @@
 import {
   ForkBackgroundTaskStopError,
   ForkToolCallControlError,
-  type ForkMoveToolCallToBackgroundInput,
   type ForkStopBackgroundTaskInput,
   type ForkStopToolCallInput,
 } from "@t3tools/contracts/forkToolCall";
@@ -24,15 +23,12 @@ const isShellDynamicTool = (item: OrchestrationV2TurnItem) => {
   return normalized === "bash" || normalized === "powershell";
 };
 
-const isControllableToolCallItem = (item: OrchestrationV2TurnItem) =>
-  item.type === "command_execution" || item.type === "subagent" || isShellDynamicTool(item);
+const isStoppableCommand = (item: OrchestrationV2TurnItem) =>
+  item.type === "command_execution" || isShellDynamicTool(item);
 
 export class ForkToolCallControl extends Context.Service<
   ForkToolCallControl,
   {
-    readonly moveToBackground: (
-      input: ForkMoveToolCallToBackgroundInput,
-    ) => Effect.Effect<void, ForkToolCallControlError>;
     readonly stop: (input: ForkStopToolCallInput) => Effect.Effect<void, ForkToolCallControlError>;
     readonly stopBackgroundTask: (
       input: ForkStopBackgroundTaskInput,
@@ -46,10 +42,7 @@ const make = Effect.gen(function* () {
   const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
 
   const makeFail =
-    (input: {
-      readonly threadId: ForkMoveToolCallToBackgroundInput["threadId"];
-      readonly itemId: ForkMoveToolCallToBackgroundInput["itemId"];
-    }) =>
+    (input: ForkStopToolCallInput) =>
     (reason: ForkToolCallControlError["reason"], cause?: unknown) =>
       new ForkToolCallControlError({
         threadId: input.threadId,
@@ -61,7 +54,7 @@ const make = Effect.gen(function* () {
   const findOwnerClaudeProviderThread = Effect.fn(
     "ForkToolCallControl.findOwnerClaudeProviderThread",
   )(function* (
-    ownerThreadId: ForkMoveToolCallToBackgroundInput["threadId"],
+    ownerThreadId: ForkStopToolCallInput["threadId"],
     fail: ReturnType<typeof makeFail>,
   ) {
     const ownerRecords = yield* orchestrator
@@ -86,10 +79,7 @@ const make = Effect.gen(function* () {
   });
 
   const resolveLiveTarget = Effect.fn("ForkToolCallControl.resolveLiveTarget")(function* (
-    input: {
-      readonly threadId: ForkMoveToolCallToBackgroundInput["threadId"];
-      readonly itemId: ForkMoveToolCallToBackgroundInput["itemId"];
-    },
+    input: ForkStopToolCallInput,
     fail: ReturnType<typeof makeFail>,
   ) {
     const item = yield* orchestrator
@@ -98,7 +88,7 @@ const make = Effect.gen(function* () {
     if (item === null || item.threadId !== input.threadId || item.status !== "running") {
       return yield* fail("not-running");
     }
-    if (!isControllableToolCallItem(item)) {
+    if (!isStoppableCommand(item)) {
       return yield* fail("unsupported");
     }
     const records = yield* orchestrator
@@ -127,27 +117,8 @@ const make = Effect.gen(function* () {
       .get(providerThread.providerSessionId)
       .pipe(Effect.mapError((cause) => fail("unavailable", cause)));
     if (Option.isNone(runtime)) return yield* fail("unavailable");
-    return { item, providerThread, nativeItemId, runtime: runtime.value };
+    return { providerThread, nativeItemId, runtime: runtime.value };
   });
-
-  const moveToBackground = Effect.fn("ForkToolCallControl.moveToBackground")(
-    function* (input: ForkMoveToolCallToBackgroundInput) {
-      const fail = makeFail(input);
-      const { item, providerThread, nativeItemId, runtime } = yield* resolveLiveTarget(input, fail);
-      if (item.type === "subagent" && item.backgrounded === true) {
-        return yield* fail("not-running");
-      }
-      const move = runtime.moveToolCallToBackground;
-      if (move === undefined) return yield* fail("unsupported");
-      // Bounded so a provider that never answers cannot hold the thread lock.
-      const moved = yield* move({ providerThread, nativeItemId }).pipe(
-        Effect.timeout("15 seconds"),
-        Effect.mapError((cause) => fail("move-failed", cause)),
-      );
-      if (!moved) return yield* fail("not-running");
-    },
-    (effect, input) => threadDispatch.withLock(input.threadId, effect),
-  );
 
   const stop = Effect.fn("ForkToolCallControl.stop")(
     function* (input: ForkStopToolCallInput) {
@@ -205,7 +176,7 @@ const make = Effect.gen(function* () {
     (effect, input) => threadDispatch.withLock(input.threadId, effect),
   );
 
-  return ForkToolCallControl.of({ moveToBackground, stop, stopBackgroundTask });
+  return ForkToolCallControl.of({ stop, stopBackgroundTask });
 });
 
 export const layer = Layer.effect(ForkToolCallControl, make).pipe(

@@ -35,7 +35,7 @@ const UPSTREAM_NAMES: ReadonlyArray<{
   },
   {
     file: "packages/shared/src/keybindings.ts",
-    names: ['"thread.undo"', "orderForkToolCallKeybindings"],
+    names: ['"thread.undo"', "orderForkKeybindings"],
   },
 ];
 

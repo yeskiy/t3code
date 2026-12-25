@@ -74,7 +74,7 @@ import * as FeedbackStore from "../feedback/FeedbackStore.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
-// fork: Move to background for one tool call.
+// fork: Stop for one background task.
 import * as ForkToolCallControl from "../fork/ForkToolCallControl.ts";
 // fork: agent definitions
 import * as ForkDelegationAgents from "../fork/delegationAgents/ForkDelegationAgents.ts";
@@ -433,7 +433,7 @@ export const layerCore = Layer.mergeAll(
   layerProviderRuntimeRecoveryProvided,
   layerProjectionMaintenanceProvided,
   layerLegacyV1ThreadImporterProvided,
-  // fork: Move to background for one tool call.
+  // fork: Stop for one background task.
   ForkToolCallControl.layer.pipe(
     Layer.provide(Layer.merge(layerOrchestratorProvided, layerProviderSessionManagerProvided)),
   ),

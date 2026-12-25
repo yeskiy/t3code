@@ -22,7 +22,7 @@ import {
   RunId,
 } from "@t3tools/contracts/baseSchemas";
 import { FORK_DELEGATION_AGENTS_WS_METHODS } from "@t3tools/contracts/forkDelegationAgent"; // fork: delegation agent views
-import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Move to background RPC
+import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Stop for one background task
 import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts/forkTranscriptEdit"; // fork: transcript edit
 import { IssueTrackerKind } from "@t3tools/contracts/issue";
 import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
@@ -72,11 +72,11 @@ describe("RPC authorization scopes", () => {
     );
   });
 
-  it("keeps Move to background and Stop tool call, which change a running turn, behind operate scope", () => {
-    expect(requiredScopeForRpcMethod(FORK_TOOL_CALL_WS_METHODS.moveToBackground)).toBe(
+  it("keeps the Stop for one background task behind operate scope", () => {
+    expect(requiredScopeForRpcMethod(FORK_TOOL_CALL_WS_METHODS.stop)).toBe(
       AuthOrchestrationOperateScope,
     );
-    expect(requiredScopeForRpcMethod(FORK_TOOL_CALL_WS_METHODS.stop)).toBe(
+    expect(requiredScopeForRpcMethod(FORK_TOOL_CALL_WS_METHODS.stopBackgroundTask)).toBe(
       AuthOrchestrationOperateScope,
     );
   });

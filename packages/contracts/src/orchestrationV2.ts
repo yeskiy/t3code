@@ -1240,8 +1240,6 @@ export const OrchestrationV2Subagent = Schema.Struct({
    */
   parked: Schema.optional(Schema.Literal(true)),
   progress: Schema.optional(Schema.String),
-  // fork: True when a running subagent is already detached from the parent turn.
-  backgrounded: Schema.optional(Schema.Boolean),
   workflow: Schema.optional(OrchestrationV2SubagentWorkflow),
   result: Schema.NullOr(Schema.String),
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
@@ -2510,8 +2508,6 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       remoteChild: Schema.optional(OrchestrationV2RemoteTaskChild),
       prompt: Schema.String,
       progress: Schema.optional(Schema.String),
-      // fork: True when a running subagent is already detached from the parent turn.
-      backgrounded: Schema.optional(Schema.Boolean),
       result: Schema.NullOr(Schema.String),
       /** Omitted on the wire by body deduplication or `compactItemBodies`; restore from subagent `subagentId` or fetch via `getTurnItem`. */
       promptOmitted: DedupedBodyMarker,

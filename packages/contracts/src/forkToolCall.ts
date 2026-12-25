@@ -5,16 +5,9 @@ import { EnvironmentAuthorizationError } from "./auth.ts";
 import { ThreadId, TrimmedNonEmptyString, TurnItemId } from "./baseSchemas.ts";
 
 export const FORK_TOOL_CALL_WS_METHODS = {
-  moveToBackground: "fork.toolCall.moveToBackground",
   stop: "fork.toolCall.stop",
   stopBackgroundTask: "fork.toolCall.stopBackgroundTask",
 } as const;
-
-export const ForkMoveToolCallToBackgroundInput = Schema.Struct({
-  threadId: ThreadId,
-  itemId: TurnItemId,
-});
-export type ForkMoveToolCallToBackgroundInput = typeof ForkMoveToolCallToBackgroundInput.Type;
 
 export const ForkStopToolCallInput = Schema.Struct({
   threadId: ThreadId,
@@ -34,31 +27,14 @@ export class ForkToolCallControlError extends Schema.TaggedError<ForkToolCallCon
   {
     threadId: ThreadId,
     itemId: TurnItemId,
-    reason: Schema.Literals([
-      "not-running",
-      "unsupported",
-      "unavailable",
-      "move-failed",
-      "stop-failed",
-    ]),
+    reason: Schema.Literals(["not-running", "unsupported", "unavailable", "stop-failed"]),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
-    return this.reason === "stop-failed"
-      ? `Could not stop tool call ${this.itemId} (${this.reason}).`
-      : `Could not move tool call ${this.itemId} to the background (${this.reason}).`;
+    return `Could not stop tool call ${this.itemId} (${this.reason}).`;
   }
 }
-
-export const WsForkMoveToolCallToBackgroundRpc = Rpc.make(
-  FORK_TOOL_CALL_WS_METHODS.moveToBackground,
-  {
-    payload: ForkMoveToolCallToBackgroundInput,
-    success: Schema.Void,
-    error: Schema.Union([ForkToolCallControlError, EnvironmentAuthorizationError]),
-  },
-);
 
 export const WsForkStopToolCallRpc = Rpc.make(FORK_TOOL_CALL_WS_METHODS.stop, {
   payload: ForkStopToolCallInput,

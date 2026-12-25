@@ -131,12 +131,6 @@ import {
   selectThreadStartCheckpointInPagedHistory,
 } from "./chat/threadSelections";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
-// fork: Move to background and stop running tool call
-import {
-  useForkForegroundToolTracker,
-  useForkMoveToBackgroundShortcut,
-  useForkStopToolCallShortcut,
-} from "~/fork/toolCallBackground/useForkForegroundToolTracker";
 // fork: artifacts panel
 import { useForkArtifactsEnabled } from "~/fork/artifacts/forkArtifactsSetting";
 // fork: instance workspace guard
@@ -3426,17 +3420,6 @@ export default function ChatView(props: ChatViewProps) {
     }
   });
 
-  // fork: Move to background tracks the focused thread's running tool call for Ctrl+B.
-  useForkForegroundToolTracker({
-    environmentId,
-    threadId,
-    entries: timelineEntries,
-    runLive: isWorking,
-    turnWaitingOnly: activeRuntime?.status === "waiting",
-    focused: activeThreadId !== null && !embedded && !backgroundThread && canOperateThread,
-  });
-  const forkMoveToBackground = useForkMoveToBackgroundShortcut(); // fork: Move to background
-  const forkStopToolCall = useForkStopToolCallShortcut(); // fork: Stop running tool call
   // fork: transcript edit Select mode, undo, and redo keys
   const forkTranscriptCommands = useForkTranscriptCommands(
     routeThreadKey,
@@ -3531,9 +3514,6 @@ export default function ChatView(props: ChatViewProps) {
         }
         if (!event.repeat && composerRef.current?.requestStop() !== true) void onInterruptStable();
       },
-      // fork: Ctrl+B Move to background and bindable Stop running tool call
-      "toolCall.moveToBackground": ({ event }) => forkMoveToBackground(event),
-      "toolCall.stop": ({ event }) => forkStopToolCall(event),
       ...forkTranscriptCommands, // fork: transcript edit
     },
     fallback: (command) => {

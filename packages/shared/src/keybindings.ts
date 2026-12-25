@@ -70,12 +70,6 @@ const FORK_TRANSCRIPT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
 
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
-  // fork: Ctrl+B moves the running tool call to the background; otherwise it toggles the sidebar.
-  {
-    key: "mod+b",
-    command: "toolCall.moveToBackground",
-    when: "foregroundToolRunning && !terminalFocus",
-  },
   { key: "f6", command: "workspace.focusNext" },
   { key: "shift+f6", command: "workspace.focusPrevious" },
   // Some browsers keep plain F6 for their own toolbars; mod+F6 reaches the page in all of them.
@@ -461,13 +455,10 @@ function sameKeybindingShortcut(left: KeybindingShortcut, right: KeybindingShort
 
 // fork: Keep a conditional fork rule after the base rule it overrides on the same chord,
 // even when an older keybindings.json persisted the base rule after it.
-const FORK_RULE_BASES: Partial<
-  Record<string, { readonly command: string; readonly anyWhen: boolean }>
-> = {
-  "toolCall.moveToBackground": { command: "sidebar.toggle", anyWhen: false },
-  "forkTranscript.undo": { command: "thread.undo", anyWhen: true },
+const FORK_RULE_BASES: Partial<Record<string, string>> = {
+  "forkTranscript.undo": "thread.undo",
 };
-function orderForkToolCallKeybindings(
+function orderForkKeybindings(
   rules: ReadonlyArray<ResolvedKeybindingRule>,
 ): ResolvedKeybindingRule[] {
   const ordered = [...rules];
@@ -487,8 +478,7 @@ function orderForkToolCallKeybindings(
       const other = ordered[candidate];
       if (
         other &&
-        other.command === base.command &&
-        (base.anyWhen || other.whenAst === undefined) &&
+        other.command === base &&
         sameKeybindingShortcut(other.shortcut, rule.shortcut)
       ) {
         lastBaseIndex = candidate;
@@ -658,7 +648,7 @@ export function mergeWithDefaultKeybindings(
   const retainedDefaults = DEFAULT_RESOLVED_KEYBINDINGS.filter(
     (binding) => !overriddenCommands.has(binding.command),
   );
-  const merged = orderForkToolCallKeybindings([...retainedDefaults, ...custom]);
+  const merged = orderForkKeybindings([...retainedDefaults, ...custom]);
 
   if (merged.length <= MAX_KEYBINDINGS_COUNT) {
     return merged;

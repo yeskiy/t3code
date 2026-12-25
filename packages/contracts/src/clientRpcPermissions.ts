@@ -15,7 +15,7 @@ import {
 } from "./auth.ts";
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
-// fork: Move to background RPC for one tool call.
+// fork: Stop RPCs for one background task.
 import { FORK_TOOL_CALL_WS_METHODS } from "./forkToolCall.ts";
 // fork: transcript edit.
 import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "./forkTranscriptEdit.ts";
@@ -101,8 +101,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
-  // fork: Move to background and stop change a running turn, as Stop does.
-  [FORK_TOOL_CALL_WS_METHODS.moveToBackground]: AuthOrchestrationOperateScope,
+  // fork: Stop for one background task ends work, as Stop does.
   [FORK_TOOL_CALL_WS_METHODS.stop]: AuthOrchestrationOperateScope,
   [FORK_TOOL_CALL_WS_METHODS.stopBackgroundTask]: AuthOrchestrationOperateScope,
   // fork: transcript edit.

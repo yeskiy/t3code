@@ -74,8 +74,6 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
 import { ThreadNameLink } from "./ThreadNameLink";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
-// fork: Move to background
-import { ForkMoveToBackgroundButton } from "~/fork/toolCallBackground/ForkMoveToBackgroundButton";
 // fork: transcript edit
 import { ForkEditRowButton } from "~/fork/transcriptEdit/ForkEditRowButton";
 import {
@@ -875,8 +873,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               className="leading-6"
             />
           ) : null}
-          {/* fork: Move to background, transcript edit */}
-          <ForkMoveToBackgroundButton entry={workEntry} />
+          {/* fork: transcript edit */}
           <ForkEditRowButton projectedItem={workEntry.projectedItem} reveal="work" />
           {createdThread ? (
             <button

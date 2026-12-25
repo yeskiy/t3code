@@ -1064,12 +1064,7 @@ export interface ProviderAdapterSessionRuntime {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly taskId: string;
   }) => Effect.Effect<void, ProviderAdapterError>;
-  /** Fork: moves one running foreground tool call to the background, by its turn item native id. */
-  readonly moveToolCallToBackground?: (input: {
-    readonly providerThread: OrchestrationV2ProviderThread;
-    readonly nativeItemId: string;
-  }) => Effect.Effect<boolean, ProviderAdapterError>;
-  /** Fork: stops one running tool call without ending the turn, by its turn item native id. */
+  /** Fork: stops one running command without ending the turn, by its tool call or roster task id. */
   readonly stopToolCall?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly nativeItemId: string;
