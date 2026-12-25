@@ -1,0 +1,54 @@
+import java.security.MessageDigest
+
+// Moves CMake staging dirs to a short root and caps object path length for Ninja on Windows.
+def cxxRootProp = gradle.startParameter.projectProperties['t3ForkCxxRoot']
+if (cxxRootProp) {
+  def cxxRoot = new File(cxxRootProp)
+  gradle.allprojects { proj ->
+    proj.plugins.withId('com.android.base') {
+      def components = proj.extensions.findByName('androidComponents')
+      if (components != null) {
+        components.finalizeDsl { ext ->
+          def cmake = ext.externalNativeBuild?.cmake
+          if (cmake != null && (cmake.path != null || proj.plugins.hasPlugin('com.facebook.react'))) {
+            def digest = MessageDigest.getInstance('SHA-256').digest(proj.path.getBytes('UTF-8'))
+            def id = digest[0..2].collect { String.format('%02x', it) }.join('')
+            cmake.buildStagingDirectory = new File(cxxRoot, id)
+            ext.defaultConfig.externalNativeBuild.cmake.arguments('-DCMAKE_OBJECT_PATH_MAX=245')
+          }
+        }
+      }
+    }
+  }
+}
+
+// Runs expo-updates resource steps sequentially to avoid a Windows Node teardown crash.
+def updatesRunnerProp = gradle.startParameter.projectProperties['t3ForkUpdatesRunner']
+if (updatesRunnerProp) {
+  gradle.allprojects { proj ->
+    proj.tasks.configureEach { task ->
+      if (task.name.endsWith('UpdatesResources') && task.class.name.contains('CreateUpdatesResourcesTask')) {
+        task.actions.clear()
+        task.doLast {
+          def outDir = task.assetDir.get().asFile
+          outDir.deleteDir()
+          outDir.mkdirs()
+          def mode = task.debuggableVariant.get() ? 'only-fingerprint' : 'all'
+          def envMode = task.debuggableVariant.get() ? 'development' : 'production'
+          def cmd = new ArrayList(task.nodeExecutableAndArgs.get())
+          cmd.add(updatesRunnerProp)
+          cmd.add('android')
+          cmd.add(task.projectRoot.get())
+          cmd.add(outDir.absolutePath)
+          cmd.add(mode)
+          cmd.add(task.entryFile.get())
+          cmd.add(envMode)
+          task.execOperations.exec {
+            commandLine('cmd', '/c', *cmd)
+            workingDir(task.projectRoot.get())
+          }
+        }
+      }
+    }
+  }
+}
