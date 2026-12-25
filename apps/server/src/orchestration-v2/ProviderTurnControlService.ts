@@ -312,7 +312,7 @@ export const layer: Layer.Layer<
           const keepBackgroundWork =
             scope === "turn" &&
             session.value.providerSession.capabilities.turns.interruptKeepsBackgroundWork === true;
-          if (keepBackgroundWork && loaded.providerTurn.status !== "running") return;
+          if (scope === "turn" && loaded.providerTurn.status !== "running") return;
           // Settled turns still reach adapters, which alone know whether background work remains.
           yield* session.value
             .interruptTurn({

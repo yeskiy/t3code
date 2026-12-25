@@ -3,6 +3,7 @@ import {
   CommandId,
   EventId,
   MessageId,
+  NodeId,
   ProjectId,
   ProviderThreadId,
   ProviderTurnId,
@@ -48,6 +49,10 @@ const stopWithBackgroundWork = (input: {
   readonly scope?: "turn";
   readonly providerKeepsBackgroundWork: boolean;
   readonly settled?: boolean;
+  /** The turn ended, but its checkpoint capture has not run, so commands see the run as waiting. */
+  readonly awaitsCapture?: boolean;
+  /** The turn ends after the Stop commits and before the provider gets the interrupt. */
+  readonly endsBeforeInterrupt?: boolean;
   readonly sessionLostBeforeInterrupt?: boolean;
   readonly providerRunsNoBackgroundWork?: boolean;
 }) =>
@@ -230,8 +235,62 @@ const stopWithBackgroundWork = (input: {
         const providerTurn = started.providerTurns[0]!;
         const devServerId = TurnItemId.make("turn-item:dev-server");
         const now = yield* DateTime.now;
+        const nativeSubagentId = NodeId.make("node:native-subagent");
+        const nativeSubagent = {
+          origin: "provider_native",
+          driver,
+          providerInstanceId: instanceId,
+          childThreadId: null,
+          prompt: "Audit the last commits",
+          result: null,
+          status: "running",
+          title: "Audit",
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+        } as const;
         yield* sink.write({
           events: [
+            {
+              id: EventId.make("native-subagent"),
+              type: "subagent.updated",
+              threadId,
+              runId: run.id,
+              nodeId: nativeSubagentId,
+              occurredAt: now,
+              payload: {
+                ...nativeSubagent,
+                id: nativeSubagentId,
+                threadId,
+                runId: run.id,
+                parentNodeId: run.rootNodeId!,
+                createdBy: "agent",
+                providerThreadId: providerTurn.providerThreadId,
+                nativeTaskRef: { driver, nativeId: "native-subagent", strength: "strong" },
+                model: null,
+              },
+            },
+            {
+              id: EventId.make("native-subagent-item"),
+              type: "turn-item.updated",
+              threadId,
+              runId: run.id,
+              occurredAt: now,
+              payload: {
+                ...nativeSubagent,
+                id: TurnItemId.make("turn-item:native-subagent"),
+                threadId,
+                runId: run.id,
+                nodeId: run.rootNodeId,
+                providerThreadId: providerTurn.providerThreadId,
+                providerTurnId: providerTurn.id,
+                nativeItemRef: { driver, nativeId: "native-subagent", strength: "strong" },
+                parentItemId: null,
+                ordinal: 101,
+                type: "subagent",
+                subagentId: nativeSubagentId,
+              },
+            },
             {
               id: EventId.make("dev-server"),
               type: "turn-item.updated",
@@ -275,7 +334,7 @@ const stopWithBackgroundWork = (input: {
         });
         yield* worker.drain();
 
-        if (input.settled === true) {
+        const completeTurn = Effect.gen(function* () {
           const settled = yield* watch(
             (event) =>
               event.type === "run.updated" &&
@@ -300,8 +359,47 @@ const stopWithBackgroundWork = (input: {
             threadDisposition: "reusable",
           });
           yield* Fiber.join(settled);
-          yield* worker.drain();
+        });
+        if (input.awaitsCapture === true) {
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make("queue"),
+            threadId,
+            messageId: MessageId.make("message:queued"),
+            text: "Then deploy it",
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "user",
+            creationSource: "web",
+          });
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make("report"),
+            threadId,
+            messageId: MessageId.make("message:report"),
+            text: "The build finished.",
+            notification: {
+              source: { kind: "command" },
+              outcome: "completed",
+              summary: "Build finished",
+            },
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "agent",
+            creationSource: "provider",
+          });
         }
+
+        if (input.settled === true || input.awaitsCapture === true) {
+          yield* completeTurn;
+          if (input.settled === true) yield* worker.drain();
+        }
+        const pendingCaptures = yield* sql<{ readonly effect_type: string }>`
+          SELECT effect_type FROM orchestration_v2_effect_outbox
+          WHERE effect_type = 'checkpoint.capture' AND status = 'pending'
+            AND thread_id = ${threadId}
+        `;
+        assert.lengthOf(pendingCaptures, input.awaitsCapture === true ? 1 : 0);
 
         if ((input.command ?? "thread.stop") === "thread.stop") {
           yield* orchestrator.dispatch({
@@ -320,6 +418,7 @@ const stopWithBackgroundWork = (input: {
             ...(input.scope === undefined ? {} : { scope: input.scope }),
           });
         }
+        if (input.endsBeforeInterrupt === true) yield* completeTurn;
         if (input.sessionLostBeforeInterrupt === true) {
           const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
           const ended = yield* watch(
@@ -358,12 +457,19 @@ const stopWithBackgroundWork = (input: {
               requestRuntimeRestart,
             })),
           run: after.runs[0]?.status,
+          stopShown: after.turnItems.some((item) => item.type === "run_interrupt_request"),
+          queue: after.runs
+            .filter((queued) => queued.id !== run.id)
+            .map(({ status, queueHeld }) => ({ status, queueHeld })),
+          nativeSubagent: after.subagents.find((task) => task.id === nativeSubagentId)?.status,
           devServer: after.turnItems.find((item) => item.id === devServerId)?.status,
           watched: (after.thread.pullRequests ?? []).some((link) => link.watch !== undefined),
           stopsDelegatedTasks: stopEffects.some(
             (row) => row.effect_type === "delegated-tasks.stop",
           ),
-          delegatedWake: after.subagents[0]?.completionDelivery?.state ?? null,
+          delegatedWake:
+            after.subagents.find((task) => task.origin === "app_owned")?.completionDelivery
+              ?.state ?? null,
           delegatedItem: after.turnItems.find(
             (item) => item.type === "subagent" && item.origin === "app_owned",
           )?.status,
@@ -396,6 +502,9 @@ it.effect.each(["thread.stop", "run.interrupt"] as const)(
         {
           interrupt: [{ keepBackgroundWork: true, requestRuntimeRestart: undefined }],
           run: "interrupted",
+          stopShown: true,
+          queue: [],
+          nativeSubagent: "running",
           devServer: "running",
           watched: true,
           stopsDelegatedTasks: false,
@@ -415,6 +524,9 @@ it.effect(
         {
           interrupt: [{ keepBackgroundWork: undefined, requestRuntimeRestart: true }],
           run: "interrupted",
+          stopShown: true,
+          queue: [],
+          nativeSubagent: "interrupted",
           devServer: "interrupted",
           watched: true,
           stopsDelegatedTasks: false,
@@ -430,6 +542,9 @@ it.effect("a Stop without a scope still ends everything", () =>
     assert.deepEqual(yield* stopWithBackgroundWork({ providerKeepsBackgroundWork: true }), {
       interrupt: [{ keepBackgroundWork: undefined, requestRuntimeRestart: true }],
       run: "interrupted",
+      stopShown: true,
+      queue: [],
+      nativeSubagent: "interrupted",
       devServer: "interrupted",
       watched: false,
       stopsDelegatedTasks: true,
@@ -474,23 +589,77 @@ it.effect("a turn-scoped Stop ends the background work its provider no longer ru
   }),
 );
 
-it.effect("a turn-scoped Stop of a settled turn ends its background work", () =>
+it.effect.each([
+  { command: "thread.stop", phase: { settled: true } },
+  { command: "run.interrupt", phase: { settled: true } },
+  { command: "thread.stop", phase: { awaitsCapture: true } },
+  { command: "run.interrupt", phase: { awaitsCapture: true } },
+] as const)("a turn-scoped $command after the turn ended ends nothing: $phase", (input) =>
   Effect.gen(function* () {
+    const { command, phase } = input;
     assert.deepEqual(
       yield* stopWithBackgroundWork({
+        command,
         scope: "turn",
         providerKeepsBackgroundWork: true,
-        settled: true,
+        ...phase,
       }),
       {
-        interrupt: [{ keepBackgroundWork: undefined, requestRuntimeRestart: true }],
+        interrupt: [],
         run: "completed",
-        devServer: "interrupted",
-        watched: false,
-        stopsDelegatedTasks: true,
-        delegatedWake: "disposed",
-        delegatedItem: "interrupted",
+        stopShown: false,
+        queue:
+          "awaitsCapture" in phase
+            ? [
+                { status: "queued", queueHeld: true },
+                { status: "queued", queueHeld: true },
+              ]
+            : [],
+        nativeSubagent: "running",
+        devServer: "running",
+        watched: true,
+        stopsDelegatedTasks: false,
+        delegatedWake: null,
+        delegatedItem: "running",
       },
     );
   }),
+);
+
+it.effect.each([true, false])(
+  "a turn-scoped Stop keeps background work when the turn ends before the interrupt: %s",
+  (providerKeepsBackgroundWork) =>
+    Effect.gen(function* () {
+      const stopped = yield* stopWithBackgroundWork({
+        scope: "turn",
+        providerKeepsBackgroundWork,
+        endsBeforeInterrupt: true,
+      });
+      assert.deepEqual(stopped.interrupt, []);
+      // The Stop was accepted while the turn ran, so the run records it.
+      assert.equal(stopped.run, "interrupted");
+      assert.equal(stopped.nativeSubagent, "running");
+      assert.equal(stopped.devServer, "running");
+      assert.isTrue(stopped.watched);
+      assert.equal(stopped.delegatedItem, "running");
+    }),
+);
+
+it.effect.each([{ settled: true }, { awaitsCapture: true }] as const)(
+  "a Stop without a scope after the turn ended ends the background work: %j",
+  (phase) =>
+    Effect.gen(function* () {
+      const stopped = yield* stopWithBackgroundWork({
+        providerKeepsBackgroundWork: true,
+        ...phase,
+      });
+      assert.deepEqual(stopped.interrupt, [
+        { keepBackgroundWork: undefined, requestRuntimeRestart: true },
+      ]);
+      assert.equal(stopped.nativeSubagent, "interrupted");
+      assert.equal(stopped.devServer, "interrupted");
+      assert.isFalse(stopped.watched);
+      assert.isTrue(stopped.stopsDelegatedTasks);
+      assert.equal(stopped.delegatedItem, "interrupted");
+    }),
 );

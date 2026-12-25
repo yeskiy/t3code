@@ -21,6 +21,14 @@ export function runCanKeepBackgroundWork(
   return scope === "turn" && run !== undefined && ACTIVE_RUN_STATUSES.has(run.status);
 }
 
+/** True when a turn-scoped Stop reaches a run whose turn is not active, `waiting` included. */
+export function turnStopIsLate(
+  run: Pick<OrchestrationV2Run, "status">,
+  scope: ForkStopScope,
+): boolean {
+  return scope === "turn" && !ACTIVE_RUN_STATUSES.has(run.status);
+}
+
 export function terminalKeepsBackgroundWork(terminal: {
   readonly status: string;
   readonly backgroundWorkContinues?: boolean | undefined;
@@ -32,6 +40,8 @@ export const shouldPreserveProviderBackgroundWork = Effect.fn(
   "ForkStopScope.shouldPreserveProviderBackgroundWork",
 )(function* <E>(input: {
   readonly scope: "turn" | undefined;
+  /** The turn completed before the interrupt reached it, so only the probe decides. */
+  readonly turnEnded?: boolean;
   readonly providerThread: OrchestrationV2ProviderThread | undefined;
   readonly getSession: (
     sessionId: NonNullable<OrchestrationV2ProviderThread["providerSessionId"]>,
@@ -49,7 +59,10 @@ export const shouldPreserveProviderBackgroundWork = Effect.fn(
   }
   const session = yield* getSession(sessionId).pipe(Effect.orElseSucceed(() => Option.none()));
   if (Option.isNone(session)) return false;
-  if (session.value.providerSession.capabilities.turns.interruptKeepsBackgroundWork !== true) {
+  if (
+    input.turnEnded !== true &&
+    session.value.providerSession.capabilities.turns.interruptKeepsBackgroundWork !== true
+  ) {
     return false;
   }
   const probe = session.value.hasPendingBackgroundWorkForThread;

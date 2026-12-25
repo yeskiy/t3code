@@ -16161,6 +16161,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     readonly projection: Pick<OrchestrationV2ThreadProjection, "thread" | "runs" | "subagents">;
     readonly cohortRunIds: ReadonlyArray<RunId>;
     readonly keepBackgroundWork?: boolean; // fork: turn-scoped Stop keeps watches and delegated wakes
+    readonly holdReports?: boolean; // fork: a late turn-scoped Stop holds background reports
     readonly now: DateTime.Utc;
   }) {
     const emitEvent = emit(input.events, input.command);
@@ -16238,7 +16239,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* markStoppedRun({ ...input, thread, run });
       }
       if (run.status !== "queued") continue;
-      if (bufferedMessageIds.has(run.userMessageId)) {
+      if (bufferedMessageIds.has(run.userMessageId) && input.holdReports !== true) {
         yield* dispatchQueuedRunCancel(
           {
             type: "queued-run.cancel",
@@ -16466,6 +16467,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // fork: turn-scoped Stop preserves provider work only while its live session still runs it.
       const keepBackgroundWork = yield* ForkStopScope.shouldPreserveProviderBackgroundWork({
         scope: command.scope,
+        turnEnded: providerTurn.status === "completed",
         providerThread: projection.providerThreads.find(
           (candidate) => candidate.id === command.providerThreadId,
         ),
@@ -16679,6 +16681,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     const projection = { ...records, turnItems };
     const run = projection.runs.find((candidate) => candidate.id === command.runId);
+    // fork: a turn-scoped Stop that arrives after its turn ended only holds the queue.
+    if (run !== undefined && ForkStopScope.turnStopIsLate(run, command.scope)) {
+      if (command.holdQueue === true) {
+        yield* holdStoppedThread({
+          command,
+          events,
+          projection,
+          cohortRunIds: [],
+          keepBackgroundWork: true,
+          holdReports: true,
+          now: yield* DateTime.now,
+        });
+      }
+      return undefined;
+    }
     const {
       nodes: [rootNode],
     } = yield* loadProjectionForCommand(command, ["nodes"], {
@@ -17412,7 +17429,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         (run) =>
           run.status === "preparing" || run.status === "starting" || run.status === "running",
       ) ??
-      (derivePendingBackgroundWork({
+      // fork: only a full Stop targets the background work of an ended turn.
+      (command.scope !== "turn" &&
+      derivePendingBackgroundWork({
         latestRun,
         providerThreads: projection.providerThreads,
         turnItems: projection.turnItems,
@@ -17461,6 +17480,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     const now = yield* DateTime.now;
+    // fork: a turn-scoped Stop with no turn to interrupt only holds the queue.
+    if (command.scope === "turn") {
+      if (target !== undefined) {
+        yield* markStoppedRun({ command, events, thread: projection.thread, run: target, now });
+      }
+      yield* holdStoppedThread({
+        command,
+        events,
+        projection,
+        cohortRunIds: [],
+        keepBackgroundWork: true,
+        holdReports: target === undefined,
+        now,
+      });
+      return undefined;
+    }
     // Record that Stop reached the turn it could not interrupt and the thread's last executed
     // run, so a late tool call from their agent starts nothing.
     const executed = latestExecutedRun(projection.runs);
@@ -20009,7 +20044,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.pull-request.watch" ||
           command.type === "thread.interrupt.unresponsive" ||
           command.type === "thread.stop" ||
-          (command.type === "run.interrupt" && command.allowAlreadySettled === true) ||
+          (command.type === "run.interrupt" &&
+            (command.allowAlreadySettled === true || command.scope === "turn")) || // fork: a late turn-scoped Stop is not an error
           command.type === "subagent.stop" ||
           // Closing a share again, or after it ended, is not an error.
           command.type === "thread.guest-share.close" ||

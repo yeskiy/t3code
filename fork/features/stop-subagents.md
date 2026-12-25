@@ -17,7 +17,7 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
 
 - **Contracts (`packages/contracts/src/orchestrationV2.ts`, `packages/provider-core/src/server/ProviderAdapter.ts`):**
   - `OrchestrationV2TurnCapabilities` gains optional `interruptKeepsBackgroundWork`.
-  - `thread.stop` and `run.interrupt` accept optional `scope: "turn" | "all"`. Omitted means `"all"`, so older clients, mobile, `task_cancel`, Force stop, and the Waiting strip Stop keep full-stop behavior.
+  - `thread.stop` and `run.interrupt` accept optional `scope: "turn" | "all"`. Omitted means `"all"`. Only the web composer Stop and the transcript edit save send `"turn"`. Older clients, both mobile apps, the MCP tools, Force stop, the Waiting strip Stop, and `Stop all` in the confirmation dialog omit it.
   - `thread.background-work.settle` and `provider-turn.interrupt` carry optional `scope: "turn"`.
   - `ProviderAdapterInterruptInput` gains `keepBackgroundWork?: boolean`.
   - `turn.terminal` (non-failed) gains `backgroundWorkContinues?: boolean`.
@@ -29,13 +29,16 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
   - The upstream test `apps/web/src/components/ChatView.browser.test.tsx` looks for `Stop turn` on a running turn.
 - **Orchestrator and run execution (`apps/server/src/fork/ForkStopScope.ts`, `Orchestrator.ts`, `ProviderTurnControlService.ts`, `EffectOutbox.ts`, `EffectWorker.ts`, `RunExecutionService.ts`):**
   - On an active run (`preparing`, `starting`, `running`), `scope: "turn"` holds the queue and interrupts only the active turn. It keeps pull request watches, delegated tasks, delegated completion wakes, and background work on other provider threads.
-  - On a settled run, `scope: "turn"` falls back to a full Stop.
+  - On a run that is not active (`waiting`, `completed`, or another ended status), `scope: "turn"` is a late Stop. It ends no subagent, background command, pull request watch, or delegated task, writes no "Stopped by user" item, and returns no error. Only an omitted scope or `"all"` stops background work. While the checkpoint capture of the last turn is open, `holdRunAwaitingCapture` shows the run as `waiting`, so a Stop in that window is late too.
+  - A late `scope: "turn"` Stop still holds the queued messages, the same as a Stop in time, so no new turn starts right after it. **Resume** or the next user message releases them. Queued reports of finished background work are held too. A Stop in time cancels these reports.
+  - `thread.stop` with `scope: "turn"` never selects a run for its background work. If the interrupt of an active turn fails, it marks that run as stopped, holds the queue, and keeps the background work.
+  - `dispatchRunInterrupt` checks the run status in its own read, under the thread lock (`turnStopIsLate`). If the turn ends after the commit, `ProviderTurnControlService` sends no interrupt for a provider turn that is not running. Then `thread.background-work.settle` keeps the background work that the live session still reports.
   - When a provider declares `interruptKeepsBackgroundWork: true`, `ProviderTurnControlService` sends `keepBackgroundWork: true` instead of `requestRuntimeRestart: true`.
   - When the provider emits `turn.terminal` with `status: "interrupted"` and `backgroundWorkContinues: true`, `RunExecutionService` skips cascading run-owned subagents to `interrupted`, keeps ingesting late updates until the work finishes, and prevents a newer run from inheriting those items.
   - `thread.background-work.settle` checks `hasPendingBackgroundWorkForThread(providerThread, { includeSubagents: true })` so both background commands and live subagents stay open, while dead sessions or timed-out fallback closes still settle leftover items.
 - **Claude adapter (`apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`):**
   - Declares `interruptKeepsBackgroundWork: true` and passes `perTaskStopAffordance: true` in `makeClaudeQueryOptions` so Claude Code's `initialize` state spares running background agents and workflows on turn interrupts.
-  - On `keepBackgroundWork: true`: backgrounds running root foreground subagents via `query.backgroundTasks(toolUseId)` (skipping tasks already in `backgroundedSubagentTaskIds`), then sends `{ subtype: "interrupt", spare_background_tasks: true }` without `query.close()` (falling back to `query.interrupt()` when the SDK query runtime has no `request` method).
+  - On `keepBackgroundWork: true`: backgrounds running root foreground subagents via `query.backgroundTasks(toolUseId)` (skipping tasks already in `backgroundedSubagentTaskIds`, which also lists a subagent that Claude detached itself, from `task_updated`), then sends `{ subtype: "interrupt", spare_background_tasks: true }` without `query.close()` (falling back to `query.interrupt()` when the SDK query runtime has no `request` method).
   - The fork owns `backgroundForegroundSubagents`, `backgroundMovesByToolUseId`, and `BACKGROUND_MOVE_TIMEOUT_MS` (5 s). Upstream steers use `scheduleSteerBackgroundMoves` instead.
   - Waits up to 10 seconds for `currentTurn.ended`. If Claude ends the turn, the CLI process stays alive, `backgroundWorkContinues: true` is emitted, and `settledTurnByNativeThread` stays set so surviving work reports normally and individual subagents can still be stopped via `stopSubagent`.
   - If Claude does not end the turn within 10 seconds, the adapter clears the turn-scoped marker and falls back to `query.close()`. If `close()` also times out, it fails with `ProviderAdapterInterruptTimeoutError` so the UI offers **Force stop**.
@@ -68,4 +71,3 @@ In `@anthropic-ai/claude-agent-sdk` `0.3.321` (tested with Claude Code `2.1.331`
 - **Background Bash/PowerShell commands** survive turn-scoped Stop, stay on the Waiting strip, and wake the thread on completion.
 - **Claude native subagents (`Agent` tool) and workflows** survive turn-scoped Stop on Claude Code builds that honor `perTaskStopAffordance` or `spare_background_tasks` (including `2.1.331`), stay stoppable individually via `stop_task`, and wake the thread on completion. Older Claude Code CLIs that ignore both flags still fail closed and emit `task_notification` `status: "stopped"`, which T3 renders accurately as cancelled.
 - **T3 delegated tasks (`delegate_task`)** and **pull request watches** survive composer Stop completely and wake the thread on completion.
-- If you want to detach a single foreground Bash/PowerShell call or subagent without ending the turn, use **Move to background** (`Ctrl+B`) instead of Stop.
