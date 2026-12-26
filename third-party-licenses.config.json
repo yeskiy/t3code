@@ -820,6 +820,157 @@
           "copyrights": ["Copyright (c) Microsoft Corporation"]
         }
       ]
+    },
+    {
+      "repositoryUrl": "https://github.com/libp2p/js-libp2p",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) js-libp2p contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/multiformats/js-dns",
+      "license": "MIT",
+      "generatedNotice": { "licenseId": "MIT", "copyrights": ["Copyright (c) js-dns contributors"] }
+    },
+    {
+      "repositoryUrl": "https://github.com/multiformats/js-multiaddr",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) js-multiaddr contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/multiformats/js-multiaddr-matcher",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) js-multiaddr-matcher contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/ipfs/js-stores",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) js-stores contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/ipfs/protons",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) protons contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/abort-error",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) abort-error contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/it",
+      "license": "MIT",
+      "generatedNotice": { "licenseId": "MIT", "copyrights": ["Copyright (c) it contributors"] }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/it-stream-types",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) it-stream-types contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/main-event",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) main-event contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/progress-events",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) progress-events contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/race-signal",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) race-signal contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/uint8-varint",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) uint8-varint contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/uint8arraylist",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) uint8arraylist contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/uint8arrays",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) uint8arrays contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/achingbrain/weald",
+      "license": "MIT",
+      "generatedNotice": { "licenseId": "MIT", "copyrights": ["Copyright (c) weald contributors"] }
+    },
+    {
+      "repositoryUrl": "https://github.com/alanshaw/it-length-prefixed",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) it-length-prefixed contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/alanshaw/it-pushable",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) it-pushable contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/alanshaw/it-reader",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) it-reader contributors"]
+      }
+    },
+    {
+      "repositoryUrl": "https://github.com/jacobheun/any-signal",
+      "license": "MIT",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) any-signal contributors"]
+      }
     }
   ]
 }
