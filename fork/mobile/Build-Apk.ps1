@@ -1,8 +1,9 @@
-# Builds the Android app. Usage: Build-Apk.ps1 -Type Debug|Release -Abi x86_64|arm64-v8a -Out <folder>
+# Builds the Android app. Usage: Build-Apk.ps1 -Type Debug|Release -Abi x86_64|arm64-v8a -Out <folder> [-Variant development|preview|production]
 param(
   [ValidateSet('Debug', 'Release')][string]$Type = 'Debug',
   [ValidateSet('x86_64', 'arm64-v8a')][string]$Abi = 'x86_64',
-  [Parameter(Mandatory)][string]$Out
+  [Parameter(Mandatory)][string]$Out,
+  [ValidateSet('development', 'preview', 'production')][string]$Variant = $(if ($Type -eq 'Debug') { 'development' } else { 'production' })
 )
 $ErrorActionPreference = 'Stop'
 
@@ -30,7 +31,7 @@ $env:JAVA_HOME = $jdk
 $env:PATH = "$jdk\bin;$env:PATH"
 $env:EXPO_NO_GIT_STATUS = '1'
 $env:T3CODE_MOBILE_UPDATES_ENABLED = '0'
-$env:APP_VARIANT = if ($Type -eq 'Debug') { 'development' } else { 'production' }
+$env:APP_VARIANT = $Variant
 
 $mobile = (Resolve-Path (Join-Path $PSScriptRoot '..\..\apps\mobile')).Path
 $initScript = Join-Path $PSScriptRoot 'windows-build.gradle'

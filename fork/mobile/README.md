@@ -11,6 +11,27 @@ Run `fork/mobile/Build-Apk.ps1` from a short worktree path such as `E:\t3m`. The
 
 `Build-Apk.ps1` sets `JAVA_HOME` and `PATH` only inside its own process. It reads `T3CODE_FORK_JDK` first and falls back to `mise where java@temurin-17`. It does not depend on one Java Development Kit (JDK) patch version. It runs Gradle at `BelowNormal` priority with `--no-daemon`, `--max-workers=8`, `--build-cache`, and `-Pkotlin.compiler.execution.strategy=in-process`.
 
+## Fork Identity
+
+Without `T3CODE_FORK_MOBILE=1` the build is the upstream app. Set these variables before `Build-Apk.ps1` and before Metro.
+
+| Variable                   | Default                  | Use                                                                       |
+| -------------------------- | ------------------------ | ------------------------------------------------------------------------- |
+| `T3CODE_FORK_MOBILE`       | off                      | `1` gives the app its own identity and removes every T3 service           |
+| `T3CODE_FORK_HUB_URL`      | none, required           | Origin of the hub. The development variant also accepts `http` on this PC |
+| `T3CODE_FORK_APP_ID`       | `com.yeskiy.t3fork`      | Android package id. The development variant adds `.dev`                   |
+| `T3CODE_FORK_APP_NAME`     | `T3 Fork (unofficial)`   | App name                                                                  |
+| `T3CODE_FORK_APP_SCHEME`   | `t3fork`                 | Link scheme. The development variant adds `-dev`                          |
+| `T3CODE_FORK_APP_ICON`     | `./fork/assets/icon.png` | Icon file, relative to `apps/mobile`                                      |
+| `T3CODE_FORK_VERSION_CODE` | `1`                      | Android version code. It must grow with each release                      |
+
+A development bundle can also take a hub session from `EXPO_PUBLIC_FORK_HUB_DEV_SESSION`, only for a hub on this PC. The `mint-session` command of the hub makes one.
+
+## Emulator on a Busy PC
+
+- `adb push` and `adb reverse` can hang with large data. The emulator reaches the PC at `10.0.2.2`, so open Metro as `http://10.0.2.2:8082`.
+- The app accepts an `http` hub only on loopback. Run `toybox nc -s 127.0.0.1 -p 8788 -L toybox nc 10.0.2.2 8788` in the emulator to reach a hub on port 8788.
+
 ## Exact Versions
 
 | Component                            | Version                                                                     |
@@ -46,6 +67,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File E:\t3m\fork\mobile\Build
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File E:\t3m\fork\mobile\Build-Apk.ps1 -Type Release -Abi arm64-v8a -Out E:\t3m-out 2>&1 | Tee-Object -FilePath E:\t3m-out\build-release-arm64.log
 ```
+
+Add `-Variant development` for a release build that can use a hub on this PC. It needs no Metro server, but it takes no session from the environment.
 
 4. Override the JDK folder when `mise` is not used:
 

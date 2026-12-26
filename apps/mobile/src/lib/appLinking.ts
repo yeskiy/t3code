@@ -1,5 +1,7 @@
 import type { NavigationState, PartialState } from "@react-navigation/native";
 
+import { asUpstreamLink, isHubLink } from "../fork/hub/hubLinks"; // fork: hub links
+
 /**
  * The Expo dev client launches the app via
  * <scheme>://expo-development-client/?url=<packager> — that URL addresses
@@ -12,7 +14,8 @@ export function shouldHandleAppLink(url: string, cloudConfigured: boolean): bool
   return (
     !route.includes("://expo-development-client") &&
     !route.includes("://expo-sharing") &&
-    !/^t3code(-dev|-preview)?:\/*$/.test(url) &&
+    !isHubLink(url) && // fork: hub links
+    !/^t3code(-dev|-preview)?:\/*$/.test(asUpstreamLink(url)) && // fork: own scheme
     (cloudConfigured || !CLOUD_ONLY_LINK_PATH.test(route))
   );
 }
@@ -61,7 +64,10 @@ export function takeCachedAndroidNotificationPath(
 ): string | undefined {
   const url = linking.getLinkingURL();
   if (!url || (receivedURL !== undefined && receivedURL !== url)) return undefined;
-  const path = /^t3code(?:-dev|-preview)?:\/\/(threads\/[^/?#]+\/[^/?#]+)$/.exec(url)?.[1];
+  // fork: own scheme
+  const path = /^t3code(?:-dev|-preview)?:\/\/(threads\/[^/?#]+\/[^/?#]+)$/.exec(
+    asUpstreamLink(url),
+  )?.[1];
   if (!path) return undefined;
   linking.clearInitialURL();
   try {

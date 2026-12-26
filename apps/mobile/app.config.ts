@@ -2,6 +2,7 @@ import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import { applyForkIdentity } from "./fork/identity.ts"; // fork: own app identity
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -524,4 +525,4 @@ const config: ExpoConfig = {
   },
 };
 
-export default config;
+export default applyForkIdentity(config, repoEnv); // fork: own app identity
