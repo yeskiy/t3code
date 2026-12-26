@@ -34,7 +34,7 @@ it("leaves no T3 identifier, update server, account, or telemetry address on And
     /t3\.codes|com\.t3tools|d763fcb8|u\.expo\.dev|axiom|pingdotgg|"t3code|"pk"|google-client|traces-token/,
   );
   expect(config).toMatchObject({
-    name: "T3 Fork (unofficial)",
+    name: "T3 Mobile",
     scheme: "t3fork",
     updates: { enabled: false },
     android: {
@@ -45,6 +45,17 @@ it("leaves no T3 identifier, update server, account, or telemetry address on And
     },
     extra: { forkHub: { url: "https://hub.example.org", scheme: "t3fork" } },
   });
+});
+
+it("replaces the T3 mark in the notification and the shortcuts", async () => {
+  const { plugins } = await loadConfig(FORK);
+  const icons = JSON.stringify(
+    plugins?.filter(([name]) => ["expo-notifications", "expo-quick-actions"].includes(name!)),
+  );
+  expect(icons).toContain("./fork/assets/notification-icon.png");
+  expect(icons).toContain("./fork/assets/icon-foreground.png");
+  expect(icons).not.toContain('"./assets/');
+  expect(plugins).toContain("./fork/withForkNotificationMark.cjs");
 });
 
 it.each([

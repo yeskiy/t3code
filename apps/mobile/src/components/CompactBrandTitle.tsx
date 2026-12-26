@@ -10,6 +10,9 @@ import { IPAD_HOME_TITLE_OFFSET } from "../lib/layoutMetrics";
 import { resolveMobileStageLabel } from "../lib/mobileBranding";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 
+import { ForkBrandTitle } from "../fork/hub/ForkBrandTitle"; // fork: own app identity
+import { hubBuild } from "../fork/hub/hubBuild"; // fork: own app identity
+
 const BRAND_MAX_FONT_SCALE = 1.4;
 const WORDMARK_SUFFIX = "Code";
 
@@ -26,6 +29,7 @@ export function CompactBrandTitle(
     readonly fit?: boolean;
   } = {},
 ) {
+  const forkName = hubBuild()?.name; // fork: own app identity
   const gt = useGT();
   const stageLabel = resolveMobileStageLabel(Constants.expoConfig?.extra?.appVariant);
   const titleOffset = brandTitleOffset();
@@ -36,6 +40,9 @@ export function CompactBrandTitle(
   const showStage =
     stageLabel !== null &&
     (!props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth);
+
+  // fork: own app identity
+  if (forkName) return <ForkBrandTitle name={forkName} offset={titleOffset} />;
 
   const title = (
     <View

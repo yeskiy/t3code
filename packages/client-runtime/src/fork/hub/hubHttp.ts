@@ -29,6 +29,13 @@ const isHubUrl = (url: string) => URL.canParse(url) && new URL(url).hostname.end
 /** The address for an error. It does not name the route of a hub PC. */
 export const shownRequestUrl = (url: string) => (isHubUrl(url) ? SHOWN_URL : url);
 
+/** An error of the T3 contracts, which the PC sent as its answer. It explains what went wrong. */
+const isPcReason = (cause: unknown): cause is Error =>
+  cause instanceof Error &&
+  "_tag" in cause &&
+  !HttpClientError.isHttpClientError(cause) &&
+  !cause.message.includes(HUB_HOST);
+
 const hideRoute = (error: RemoteEnvironmentRequestError): RemoteEnvironmentRequestError => {
   switch (error._tag) {
     case "RemoteEnvironmentAuthTimeoutError":
@@ -44,6 +51,11 @@ const hideRoute = (error: RemoteEnvironmentRequestError): RemoteEnvironmentReque
     case "RemoteEnvironmentAuthInvalidJsonError":
       return new RemoteEnvironmentAuthFetchError({ message: BAD_ANSWER, cause: "hub" });
     case "RemoteEnvironmentAuthFetchError":
+      if (isPcReason(error.cause))
+        return new RemoteEnvironmentAuthFetchError({
+          message: error.cause.message,
+          cause: error.cause,
+        });
       return new RemoteEnvironmentAuthFetchError({
         message: NO_ANSWER,
         // The runtime reads this kind to check the connection. The request in it has no real URL.
