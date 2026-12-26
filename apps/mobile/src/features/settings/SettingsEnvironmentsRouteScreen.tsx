@@ -27,6 +27,8 @@ import {
   SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS,
 } from "../showcase/showcaseEnvironmentRows";
 
+import { HubAccountSection } from "../../fork/hub/HubAccountSection"; // fork: hub sign-in
+
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 
 export function SettingsEnvironmentsRouteScreen() {
@@ -144,6 +146,8 @@ export function SettingsEnvironmentsRouteScreen() {
           ) : undefined
         }
       >
+        {/* fork: hub sign-in */}
+        <HubAccountSection />
         {pinnedEnvironments.length > 0 ? (
           <View collapsable={false} className="mb-5 gap-3">
             <View className="px-1">

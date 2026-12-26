@@ -2,7 +2,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Atom from "effect/reactivity/Atom";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Effect from "effect/Effect";
 import { useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
@@ -20,17 +19,14 @@ import { SettingsScreen } from "../../features/settings/components/SettingsScree
 import { leaveSettingsPage } from "../../features/settings/settings-navigation";
 import { cn } from "../../lib/cn";
 import { pairEnvironment } from "../../state/use-remote-environment-registry";
+import { HubSignInButton } from "./HubSignInButton";
 import { hubBuild } from "./hubBuild";
 import { prepareHub } from "./hubGateway";
 import { pairingLinkAtom, readHubPairing } from "./hubPairing";
-import { hubSessionToken } from "./hubSession";
+import { hubSessionAtom } from "./hubSession";
 
 const HELP =
   "On the PC, open Settings, Sharing & access, and select Add phone. A code works once, for 10 minutes. Scan one code for each PC";
-
-const signedInAtom = Atom.make(Effect.promise(async () => (await hubSessionToken()) !== null)).pipe(
-  Atom.withLabel("fork:hub-signed-in"),
-);
 
 // The first key of a phone takes seconds, so it starts before the user has a code.
 const preparationAtom = Atom.make(Effect.promise(() => prepareHub().catch(() => undefined))).pipe(
@@ -47,7 +43,7 @@ const STAGE_LABEL = {
 export function HubPairingForm() {
   const link = useAtomValue(pairingLinkAtom);
   const setLink = useAtomSet(pairingLinkAtom);
-  const signedIn = AsyncResult.getOrElse(useAtomValue(signedInAtom), () => true);
+  const signedOut = useAtomValue(hubSessionAtom) === "signed-out";
   useAtomValue(preparationAtom);
   const [stage, setStage] = useState<keyof typeof STAGE_LABEL>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -126,76 +122,82 @@ export function HubPairingForm() {
         className="flex-1"
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: signedIn ? 4 : 16,
+          paddingTop: signedOut ? 16 : 4,
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
       >
-        <View collapsable={false} className="gap-6.5">
-          {signedIn ? null : (
-            <Text className="px-4 text-base text-foreground">Sign in to the hub first</Text>
-          )}
-          <PairingScanCard
-            compact={false}
-            hint="Scan the code from Add phone on the PC"
-            cameraActive={
-              scanning && focused && stage === "idle" && cameraPermission?.granted === true
-            }
-            onScan={({ data }) => void connect(data)}
-            onScanPress={() => {
-              if (signedIn && stage === "idle") void startScan();
-            }}
-          />
-          <View collapsable={false} className="gap-2">
-            <Text className="px-4 text-sm font-t3-medium text-foreground-muted">
-              Or paste the pairing link
+        {signedOut ? (
+          <View collapsable={false} className="gap-6.5">
+            <Text className="px-4 text-base text-foreground">
+              Sign in to the hub, then add a PC
             </Text>
-            <View
-              collapsable={false}
-              className={cn(
-                "overflow-hidden rounded-[26px] border-continuous border bg-grouped-card px-4",
-                error ? "border-danger-foreground" : "border-transparent",
-              )}
-            >
-              <AppTextInput
-                accessibilityLabel="Pairing link"
-                placeholder="Pairing link"
-                value={link}
-                onChangeText={(value) => {
-                  setLink(value);
-                  setError(null);
-                }}
-                onSubmitEditing={() => {
-                  if (signedIn && link.trim()) void connect(link);
-                }}
-                editable={stage === "idle"}
-                autoCapitalize="none"
-                autoComplete="off"
-                autoCorrect={false}
-                importantForAutofill="no"
-                returnKeyType="go"
-                textAlignVertical="center"
-                className="min-h-[48px] rounded-none border-0 bg-transparent p-0 text-base leading-[23px]"
-              />
-            </View>
-            <Text
-              accessibilityLiveRegion="polite"
-              className={cn(
-                "px-4 text-sm leading-normal",
-                error ? "text-danger-foreground" : "text-foreground-muted",
-              )}
-            >
-              {error ?? HELP}
-            </Text>
+            <HubSignInButton />
           </View>
-          <Button
-            fullWidth
-            tone="primary"
-            label={STAGE_LABEL[stage]}
-            loading={stage !== "idle"}
-            disabled={!signedIn || link.trim().length === 0}
-            onPress={() => void connect(link)}
-          />
-        </View>
+        ) : (
+          <View collapsable={false} className="gap-6.5">
+            <PairingScanCard
+              compact={false}
+              hint="Scan the code from Add phone on the PC"
+              cameraActive={
+                scanning && focused && stage === "idle" && cameraPermission?.granted === true
+              }
+              onScan={({ data }) => void connect(data)}
+              onScanPress={() => {
+                if (stage === "idle") void startScan();
+              }}
+            />
+            <View collapsable={false} className="gap-2">
+              <Text className="px-4 text-sm font-t3-medium text-foreground-muted">
+                Or paste the pairing link
+              </Text>
+              <View
+                collapsable={false}
+                className={cn(
+                  "overflow-hidden rounded-[26px] border-continuous border bg-grouped-card px-4",
+                  error ? "border-danger-foreground" : "border-transparent",
+                )}
+              >
+                <AppTextInput
+                  accessibilityLabel="Pairing link"
+                  placeholder="Pairing link"
+                  value={link}
+                  onChangeText={(value) => {
+                    setLink(value);
+                    setError(null);
+                  }}
+                  onSubmitEditing={() => {
+                    if (link.trim()) void connect(link);
+                  }}
+                  editable={stage === "idle"}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  autoCorrect={false}
+                  importantForAutofill="no"
+                  returnKeyType="go"
+                  textAlignVertical="center"
+                  className="min-h-[48px] rounded-none border-0 bg-transparent p-0 text-base leading-[23px]"
+                />
+              </View>
+              <Text
+                accessibilityLiveRegion="polite"
+                className={cn(
+                  "px-4 text-sm leading-normal",
+                  error ? "text-danger-foreground" : "text-foreground-muted",
+                )}
+              >
+                {error ?? HELP}
+              </Text>
+            </View>
+            <Button
+              fullWidth
+              tone="primary"
+              label={STAGE_LABEL[stage]}
+              loading={stage !== "idle"}
+              disabled={link.trim().length === 0}
+              onPress={() => void connect(link)}
+            />
+          </View>
+        )}
       </ScreenScrollView>
     </SettingsScreen>
   );

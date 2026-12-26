@@ -12,6 +12,7 @@ import type {
   SupervisorConnectionState,
 } from "./model.ts";
 import { presentConnectionState } from "./presentation.ts";
+import { hubDiagnosis } from "../fork/hub/hubDiagnosis.ts"; // fork: hub
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -453,6 +454,8 @@ export function presentConnectionDiagnosis(
 ): ConnectionDiagnosis | null {
   const located = locate(input);
   if (located === null) return null;
+  const hub = located.cause === "offline" ? null : hubDiagnosis(input); // fork: hub
+  if (hub) return hub;
   const host = input.hostLabel;
   const failure = input.state.lastFailure;
   const relayPath =
