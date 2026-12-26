@@ -47,7 +47,12 @@ describe("requests that reach the local server", () => {
       type: "http",
       method: "GET",
       path: "/file?a=1",
-      headers: [...Object.entries(FAKED_HEADERS), ["authorization", "DPoP t"], ["dpop", "proof"]],
+      headers: [
+        ...Object.entries(FAKED_HEADERS),
+        ["authorization", "DPoP t"],
+        ["dpop", "proof"],
+        ["sec-fetch-mode", "cors"],
+      ],
     });
     await stream.end();
     expect(await answer(stream)).toMatchObject({ status: 200 });
@@ -64,7 +69,13 @@ describe("requests that reach the local server", () => {
       {
         method: "GET",
         url: "/file?a=1",
-        headers: { ...proxied, authorization: "DPoP t", dpop: "proof", connection: "keep-alive" },
+        headers: {
+          ...proxied,
+          authorization: "DPoP t",
+          dpop: "proof",
+          "sec-fetch-mode": "cors",
+          connection: "keep-alive",
+        },
       },
       {
         method: "GET",

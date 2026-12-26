@@ -100,9 +100,10 @@ export function validateLocalTarget(value: string): URL {
   return origin;
 }
 
-// These headers describe a connection, a browser, or a proxy. Only this file may set them.
+// These headers describe a connection, a browser, or a proxy. The server withholds the proof of an
+// MCP app from a script by `sec-fetch-dest` and `sec-fetch-mode`, so only these two pass.
 const REFUSED_HEADER =
-  /^(?:connection|keep-alive|te|trailer|transfer-encoding|content-length|upgrade|expect|host|origin|referer|cookie2?|via|forwarded|accept-encoding|true-client-ip|x-(?:real|client|cluster-client)-ip|x-(?:forwarded|original|rewrite|http-method|envoy)(?:-.*)?|(?:proxy|sec|cf|tailscale|fastly)-.*)$/;
+  /^(?:connection|keep-alive|te|trailer|transfer-encoding|content-length|upgrade|expect|host|origin|referer|cookie2?|via|forwarded|accept-encoding|true-client-ip|x-(?:real|client|cluster-client)-ip|x-(?:forwarded|original|rewrite|http-method|envoy)(?:-.*)?|(?:proxy|sec(?!-fetch-(?:dest|mode)$)|cf|tailscale|fastly)-.*)$/;
 const LOCAL_RESPONSE_HEADER =
   /^(?:connection|keep-alive|te|trailer|transfer-encoding|upgrade|set-cookie|proxy-.*)$/;
 

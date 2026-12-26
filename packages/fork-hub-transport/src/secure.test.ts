@@ -1,5 +1,5 @@
 import { pureJsCrypto } from "@libp2p/noise";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { socketPair, type Attacker } from "../test/memory.testkit.ts";
 import { HubChannel } from "./channel.ts";
@@ -32,7 +32,7 @@ async function handshake(
       route: options.pcRoute ?? route,
     }),
   ]);
-  return { phone, pc, phoneSide, pcSide, hub: sockets.hub };
+  return { phone, pc, phoneSide, pcSide, hub: sockets.hub, pcSocket: sockets.pc.socket };
 }
 
 describe("hub handshake", () => {
@@ -78,6 +78,32 @@ describe("hub handshake", () => {
     expect(phoneSide.status).toBe("fulfilled");
     expect(opened).toBeGreaterThan(0);
   });
+});
+
+it("waits for a slow socket each time that its buffer is full", async () => {
+  const { pcSide, pcSocket } = await handshake();
+  if (pcSide.status !== "fulfilled") throw pcSide.reason;
+  const { wire } = pcSide.value;
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const drained: number[] = [];
+  const fill = (bufferedAmount: number) => Object.assign(pcSocket, { bufferedAmount });
+  const send = (round: number) => {
+    fill(1024 * 1024);
+    expect(wire.send(new Uint8Array(1024))).toBe(false);
+    return wire.onDrain().then(() => drained.push(round));
+  };
+  void send(1);
+  await vi.advanceTimersByTimeAsync(100);
+  fill(0);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(drained).toEqual([1]);
+  const second = send(2);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(drained).toEqual([1]);
+  wire.abort(new Error("closed"));
+  await expect(second).rejects.toThrow("closed");
+  await expect(wire.onDrain()).rejects.toThrow("The hub connection is closed.");
 });
 
 describe("a hacked hub", () => {

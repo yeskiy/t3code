@@ -239,6 +239,21 @@ export async function secureSocket(
   }
 }
 
+/** The library keeps the promise of the first drain, so each later wait would end at once. */
+const nextDrain = (wire: MessageStream) =>
+  new Promise<void>((resolve, reject) => {
+    if (wire.status !== "open") return reject(new Error("The hub connection is closed."));
+    if (!wire.writableNeedsDrain) return resolve();
+    const settled = new AbortController();
+    const settle = (event: Event & { readonly error?: Error }) => {
+      settled.abort();
+      if (event.type === "drain") resolve();
+      else reject(event.error ?? new Error("The hub connection is closed."));
+    };
+    wire.addEventListener("drain", settle, { signal: settled.signal });
+    wire.addEventListener("close", settle, { signal: settled.signal });
+  });
+
 async function handshake(input: SecureInput, raw: SocketStream) {
   const privateKey = restoreIdentity(input.privateKey);
   const timeout = AbortSignal.timeout(CONNECT_TIMEOUT);
@@ -264,7 +279,8 @@ async function handshake(input: SecureInput, raw: SocketStream) {
       ? encrypter.secureOutbound(raw, options)
       : encrypter.secureInbound(raw, options));
     if (remotePeer.type !== "Ed25519") throw new Error("The identity key is not valid.");
-    return { wire: connection, remotePeer: remotePeer.toString() };
+    const wire = Object.assign(connection, { onDrain: () => nextDrain(connection) });
+    return { wire, remotePeer: remotePeer.toString() };
   } catch (error) {
     const closed = raw.status !== "open" || signal.aborted;
     throw new HubConnectError(
