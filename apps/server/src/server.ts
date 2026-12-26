@@ -292,6 +292,7 @@ import * as ServerActivation from "./serverActivation.ts";
 // fork: one-time backfill of conversation-only checkpoints for failed runs.
 import { backfillFailedRunCheckpointsOnStartup } from "./fork/rewind/failedRunCheckpointBackfill.ts";
 import * as ForkHub from "./fork/hub/ForkHub.ts"; // fork: hub
+import * as ForkHubPush from "./fork/hub/ForkHubPush.ts"; // fork: hub
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
 const HTTP_ROUTER_CONFIG = {
@@ -1515,7 +1516,7 @@ export const layerApplication = Layer.unwrap(
     );
 
     return layerServerApplication.pipe(
-      Layer.provide(ForkHub.layer), // fork: hub
+      Layer.provide(ForkHubPush.layer.pipe(Layer.provideMerge(ForkHub.layer))), // fork: hub
       Layer.provide(CloudLink.layer.pipe(Layer.provideMerge(ConnectReachability.layer))),
       Layer.provideMerge(layerRuntimeServices),
       // Serve and session recovery can shut down together while the HTTP listener still owns its port.

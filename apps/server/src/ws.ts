@@ -197,6 +197,7 @@ import { ForkSessionImport } from "./fork/sessionImport/ForkSessionImport.ts";
 import { forkSessionImportRpcHandlers } from "./fork/sessionImport/sessionImportRpc.ts";
 // fork: hub
 import { ForkHub } from "./fork/hub/ForkHub.ts";
+import { ForkHubPush } from "./fork/hub/ForkHubPush.ts";
 import { forkHubRpcHandlers } from "./fork/hub/hubRpc.ts";
 // fork: instance workspace guard
 import { isForkWorkspaceGuardRefusedError } from "./fork/workspaceGuard/workspaceGuard.ts";
@@ -3452,7 +3453,8 @@ const layerWsRpc = (
         const forkDelegationAgents = yield* ForkDelegationAgents; // fork: delegation agent views
         const forkTranscriptEdit = yield* ForkTranscriptEdit; // fork: transcript edit
         const forkSessionImport = yield* ForkSessionImport; // fork: session import
-        const forkHub = yield* ForkHub; // fork: hub
+        const forkHub = yield* ForkHub;
+        const forkHubPush = yield* ForkHubPush; // fork: hub
         const intakeContext = yield* Effect.context<
           | ThreadManagementService.ThreadManagementService
           | ThreadLaunchService.ThreadLaunchService
@@ -3756,7 +3758,7 @@ const layerWsRpc = (
           ...forkTranscriptEditRpcHandlers(forkTranscriptEdit),
           // fork: session import.
           ...forkSessionImportRpcHandlers(forkSessionImport),
-          ...forkHubRpcHandlers({ hub: forkHub, session: currentSession }), // fork: hub
+          ...forkHubRpcHandlers({ hub: forkHub, push: forkHubPush, session: currentSession }), // fork: hub
           [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: (input) =>
             threadManagement.forceStopThread(input),
           [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: (input) =>

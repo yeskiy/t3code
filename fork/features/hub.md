@@ -18,15 +18,36 @@ A PC accepts one hub. A save with a new address needs the secret of the new hub.
 
 ## Parts
 
-| Part           | Files                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Contracts      | `packages/contracts/src/forkHub.ts`                                                                                                   |
-| Transport      | `packages/fork-hub-transport/` (Noise handshake, HTTP and WebSocket frames, local bridge)                                             |
-| PC side        | `apps/server/src/fork/hub/` (`ForkHub.ts`, `hubAccess.ts`, `hubConfig.ts`, `hubRequest.ts`, `hubRpc.ts`)                              |
-| Client runtime | `packages/client-runtime/src/fork/hub/` (`gateway.ts`, `hubProfile.ts`, `hubHttp.ts`, `nativeUrl.ts`)                                 |
-| Settings       | `apps/web/src/fork/hub/` (`ForkHubSection.tsx`, `ForkHubPairDialog.tsx`, `useForkHubPairing.ts`, `forkHub.logic.ts`, `forkHubRpc.ts`) |
+| Part           | Files                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contracts      | `packages/contracts/src/forkHub.ts`                                                                                                                     |
+| Transport      | `packages/fork-hub-transport/` (Noise handshake, HTTP and WebSocket frames, local bridge)                                                               |
+| PC side        | `apps/server/src/fork/hub/` (`ForkHub.ts`, `hubAccess.ts`, `hubConfig.ts`, `hubRequest.ts`, `hubRpc.ts`)                                                |
+| Alerts         | `apps/server/src/fork/hub/` (`ForkHubPush.ts`, `hubRegistrations.ts`, `hubPublisher.ts`, `hubAlerts.ts`, `t3AlertRules.ts`, `hubSeal.ts`, `hubSend.ts`) |
+| Client runtime | `packages/client-runtime/src/fork/hub/` (`gateway.ts`, `hubProfile.ts`, `hubHttp.ts`, `nativeUrl.ts`)                                                   |
+| Settings       | `apps/web/src/fork/hub/` (`ForkHubSection.tsx`, `ForkHubPairDialog.tsx`, `useForkHubPairing.ts`, `forkHub.logic.ts`, `forkHubRpc.ts`)                   |
 
-The PC keeps its state in `ServerSecretStore`, in the names `fork-hub-config`, `fork-hub-identity`, and `fork-hub-phones`.
+The PC keeps its state in `ServerSecretStore`, in the names `fork-hub-config`, `fork-hub-identity`, `fork-hub-phones`, `fork-hub-push`, `fork-hub-push-state`, and `fork-hub-pending-removals`.
+
+## Alerts
+
+A phone registers with `fork.hub.push.register`. The PC then decides about each alert, encrypts it for that phone (RFC 8291), and gives it to the hub at `POST /v1/push`. The alerts follow the same rules as T3 Connect and run beside it.
+
+1. `hubPublisher.ts` runs T3's own publisher (`AgentAwarenessRelay.makeWithSource`) a second time. A local client answers in place of the relay, so the hold, retry, snooze, and subagent rules stay in upstream code. The publisher runs only while a phone is registered and the hub is on.
+2. `hubAlerts.ts` decides for one phone, as `FcmDeliveries.process` does in `infra/relay`. `t3AlertRules.ts` imports four files of `infra/relay` that need only contracts and shared code. It also holds copies of `androidAlertForState` and `androidAlertForAggregate`, because their file loads the database library.
+3. `ForkHubPush.ts` keeps what each phone already got. A repeat goes only to a phone that the hub did not reach, and a restart repeats no alert.
+
+| Answer of the hub                                | Result                                                                     |
+| ------------------------------------------------ | -------------------------------------------------------------------------- |
+| `200` with `sent`                                | The phone has the message                                                  |
+| `200` with `unregistered`                        | The registration goes away                                                 |
+| `401`                                            | The alerts stop until the hub settings change or the hub connects again    |
+| `429`, `5xx`, no answer in 8 seconds, other text | T3's publisher repeats the update, first after 1 second, later each minute |
+| Any other status                                 | The message is dropped                                                     |
+
+The alert id stays the same in a repeat, so the phone shows the alert once.
+
+After an upstream merge, run `infra/relay/src/fork/hub/hubAlerts.test.ts`. It runs the same scenes through the real `FcmDeliveries` and compares each message. If it fails, compare the copies in `t3AlertRules.ts` and `decideDelivery` with `FcmDeliveries.ts`. The test is in `infra/relay`, because the relay code brings the types of Cloudflare Workers, and these break the type check of the server.
 
 ## Connection of a client
 
@@ -51,6 +72,14 @@ A saved hub environment is a `BearerConnectionProfile` with a `hub` field: the h
 | A client uses only a session that is bound to the key of the phone, and never sends a code unsigned | `hubProfile.ts`, `onboarding.ts` hooks      |
 | A new QR code changes a saved environment only when the public key of the PC is the same            | `routes.ts` hooks                           |
 | The route, a code, or a token is never in an error, a log, or a trace                               | `hubHttp.ts`, `hubRequest.ts`               |
+| A push registration belongs to the session that calls, needs `orchestration:read`, and ends with it | `ForkHubPush.ts`                            |
+| The PC checks the session before each send                                                          | `ForkHubPush.ts`                            |
+| A phone replaces the registration of an older session only with the same random ids and token       | `ForkHubPush.ts`                            |
+| The hub gets only the FCM token, the app id, the kind, and the sealed text                          | `hubSeal.ts`, `hubSend.ts`                  |
+| The PC secret goes only to the saved address. The PC follows no redirect                            | `hubSend.ts`                                |
+| The hub cannot stop the server: each send has a time limit, a size limit, and no error that escapes | `hubSend.ts`, `ForkHubPush.ts`              |
+| Alert text, a token, or a key is never in a log or a trace. The second publisher writes neither     | `hubPublisher.ts`, `hubSend.ts`             |
+| The second publisher cannot read or change the state of T3 Connect                                  | `hubPublisher.ts`                           |
 | The settings page revokes a code that nobody used when the dialog closes or the page goes away      | `useForkHubPairing.ts`                      |
 
 ## Upstream hooks
@@ -63,7 +92,7 @@ Each hunk has a `// fork: hub` comment.
 | `packages/contracts/src/rpc.ts`                                                                 | Six methods in `WsRpcGroup`                                                                  |
 | `packages/contracts/src/clientRpcPermissions.ts`                                                | The scope of each method                                                                     |
 | `apps/server/src/ws.ts`                                                                         | The RPC handlers                                                                             |
-| `apps/server/src/server.ts`                                                                     | `ForkHub.layer`                                                                              |
+| `apps/server/src/server.ts`                                                                     | `ForkHub.layer` and `ForkHubPush.layer`                                                      |
 | `apps/server/src/http.ts`                                                                       | No request span for the hub host, because the host name holds the route                      |
 | `apps/server/src/observability/RpcInstrumentation.ts`                                           | The metrics group of the methods                                                             |
 | `apps/server/package.json`                                                                      | The transport dependency                                                                     |
@@ -84,4 +113,4 @@ Each hunk has a `// fork: hub` comment.
 
 ## Source of the copied code
 
-The transport and the PC side are adapted from <https://github.com/njzydark/t3code>, commit `becfa9945b` (MIT). See `packages/fork-hub-transport/NOTICE.md`.
+The transport and the PC side are adapted from <https://github.com/njzydark/t3code>, commit `becfa9945b` (MIT). `hubSeal.ts` is adapted from <https://github.com/bur4kbey/t3code>, commit `8ef3081695` (MIT), file `apps/server/src/push/webPushEncryption.ts`. See `packages/fork-hub-transport/NOTICE.md`.
