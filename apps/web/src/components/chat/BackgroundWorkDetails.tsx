@@ -346,6 +346,7 @@ function BackgroundWorkDetailsContent(
                     turnItems={props.turnItems}
                   >
                     <BackgroundWorkStatus
+                      environmentId={props.environmentId}
                       label={
                         waiting
                           ? gt({ context: "status of background work" })`Waiting`
