@@ -2,7 +2,7 @@
 
 The hub lets a phone reach this PC from any network. The user runs the hub on an own server. The hub pairs two outgoing WebSockets and forwards encrypted bytes, so it cannot read or change a session.
 
-The hub program lives in its own repository (`yeskiy/t3-hub`). This repository has the PC side, the shared transport, the client runtime part, and the settings. An app that supplies `HubGateway` can connect through a hub. Web, desktop, and `mobile-nitro` do not supply it, so they show a saved hub entry as blocked.
+The hub program lives in its own repository (`yeskiy/t3-hub`). This repository has the PC side, the shared transport, the client runtime part, and the settings. An app that supplies `HubGateway` can connect through a hub. The Android fork build of `apps/mobile` supplies it. Web, desktop, and `mobile-nitro` do not, so they show a saved hub entry as blocked.
 
 ## Set up
 
@@ -25,6 +25,7 @@ A PC accepts one hub. A save with a new address needs the secret of the new hub.
 | PC side        | `apps/server/src/fork/hub/` (`ForkHub.ts`, `hubAccess.ts`, `hubConfig.ts`, `hubRequest.ts`, `hubRpc.ts`)                                                |
 | Alerts         | `apps/server/src/fork/hub/` (`ForkHubPush.ts`, `hubRegistrations.ts`, `hubPublisher.ts`, `hubAlerts.ts`, `t3AlertRules.ts`, `hubSeal.ts`, `hubSend.ts`) |
 | Client runtime | `packages/client-runtime/src/fork/hub/` (`gateway.ts`, `hubProfile.ts`, `hubHttp.ts`, `nativeUrl.ts`)                                                   |
+| Android app    | `apps/mobile/src/fork/hub/`, `apps/mobile/fork/`                                                                                                        |
 | Settings       | `apps/web/src/fork/hub/` (`ForkHubSection.tsx`, `ForkHubPairDialog.tsx`, `useForkHubPairing.ts`, `forkHub.logic.ts`, `forkHubRpc.ts`)                   |
 
 The PC keeps its state in `ServerSecretStore`, in the names `fork-hub-config`, `fork-hub-identity`, `fork-hub-phones`, `fork-hub-push`, `fork-hub-push-state`, and `fork-hub-pending-removals`.
@@ -57,6 +58,10 @@ A saved hub environment is a `BearerConnectionProfile` with a `hub` field: the h
 2. `prepare` opens the channel and gives the address to use. The virtual address is a correct answer.
 3. When the last attempt or session on that channel ends, the driver calls `HubGateway.disconnect` once. Two sessions of one PC overlap for a short time when the app resumes, so the runtime counts them.
 
+A connection can die without a close event, for example while the app is in the background. When the app returns or the network changes, the app sends a ping frame on each open channel. A channel that gives no answer and no data for 2.5 seconds closes, and new requests wait for that result. A running upload gets 6 seconds, because it can hold the ping back.
+
+The PC opens a new local connection for each WebSocket. A busy PC drops new loopback connections at times, so the connector dials again for up to 3 seconds. No byte of the request was sent before the connection opens.
+
 `setForkHubNativeUrl` changes the addresses that a native player opens (assets, preview tunnel, device streams). The default changes nothing.
 
 ## Trust rules
@@ -72,6 +77,8 @@ A saved hub environment is a `BearerConnectionProfile` with a `hub` field: the h
 | A client uses only a session that is bound to the key of the phone, and never sends a code unsigned | `hubProfile.ts`, `onboarding.ts` hooks      |
 | A new QR code changes a saved environment only when the public key of the PC is the same            | `routes.ts` hooks                           |
 | The route, a code, or a token is never in an error, a log, or a trace                               | `hubHttp.ts`, `hubRequest.ts`               |
+| The app never gives a request for a PC to the native network. Native media loaders get no route     | `hubFetch.ts`, `hubBridge.ts` of the app    |
+| A pairing link from outside only fills the form, and the link must name the hub of the build        | `hubRuntime.ts`, `hubPairing.ts` of the app |
 | A push registration belongs to the session that calls, needs `orchestration:read`, and ends with it | `ForkHubPush.ts`                            |
 | The PC checks the session before each send                                                          | `ForkHubPush.ts`                            |
 | A phone replaces the registration of an older session only with the same random ids and token       | `ForkHubPush.ts`                            |
@@ -109,6 +116,13 @@ Each hunk has a `// fork: hub` comment.
 | `packages/client-runtime/src/connection/presentation.ts`                                        | Shows "Hub" in place of the virtual address                                                  |
 | `packages/client-runtime/src/state/environmentHttpAuth.ts`                                      | No route in the timeout error                                                                |
 | `packages/client-runtime/src/state/assetUrlMinter.ts`, `previewTunnel.ts`, `deviceHubAccess.ts` | `forkHubNativeUrl` on the result                                                             |
+| `apps/mobile/app.config.ts`                                                                     | Own identity of the fork build                                                               |
+| `apps/mobile/index.ts`, `package.json`, `metro.config.js`                                       | Installs the transport before the app loads                                                  |
+| `apps/mobile/src/connection/platform.ts`                                                        | Supplies `HubGateway`                                                                        |
+| `apps/mobile/src/App.tsx`, `src/lib/appLinking.ts`                                              | Hub links and the scheme of the build                                                        |
+| `apps/mobile/src/lib/authClientMetadata.ts`                                                     | The app name in **Clients** on the PC                                                        |
+| `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx`                             | Shows `HubPairingForm`, and exports the scan card                                            |
+| `apps/mobile/src/features/voice-input/voiceDestination.ts`                                      | Speech requests use the transport                                                            |
 | `apps/web/src/components/settings/ConnectionsSettings.tsx`                                      | Mounts `ForkHubSection` below the clients                                                    |
 
 ## Source of the copied code

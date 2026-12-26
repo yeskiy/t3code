@@ -15,6 +15,7 @@ import {
   writeSocketMessage,
   type HubClientOptions,
 } from "./client.ts";
+import { localConnection } from "./localConnect.ts";
 import {
   failureForClose,
   FrameKind,
@@ -89,6 +90,8 @@ interface Local {
   readonly agent: NodeHttp.Agent;
   readonly headers: Readonly<Record<string, string>>;
 }
+
+const connectLocal = localConnection();
 
 export function validateLocalTarget(value: string): URL {
   const origin = parseOrigin(value);
@@ -192,6 +195,8 @@ async function proxyHttp(
     const answer = new Promise<NodeHttp.IncomingMessage>((resolve, reject) => {
       outgoing.once("response", resolve);
       outgoing.on("error", reject);
+      // An abort before the local connection opens gives no error event.
+      outgoing.once("close", () => reject(new Error("The local request was aborted.")));
     });
     const upload = NodeStreamPromises.pipeline(
       NodeStream.Readable.from(bodyChunks(stream, hasBody), { objectMode: false }),
@@ -235,6 +240,7 @@ async function proxyWebSocket(
     maxPayload: MAX_SOCKET_MESSAGE,
     perMessageDeflate: false,
     handshakeTimeout: LOCAL_CONNECT_TIMEOUT,
+    createConnection: connectLocal,
   });
   const stop = () => socket.terminate();
   stream.signal.addEventListener("abort", stop, { once: true });
@@ -330,7 +336,10 @@ export async function connectHost(input: HubHostInput): Promise<void> {
   const stopped = new AbortController();
   const signal = AbortSignal.any([input.signal, stopped.signal]);
   const phones = new Map<symbol, { readonly phone: string; readonly channel: HubChannel } | null>();
-  const agent = new NodeHttp.Agent({ keepAlive: true, maxFreeSockets: 8, scheduling: "lifo" });
+  const agent = Object.assign(
+    new NodeHttp.Agent({ keepAlive: true, maxFreeSockets: 8, scheduling: "lifo" }),
+    { createConnection: connectLocal },
+  );
   const local: Local = {
     input,
     origin,

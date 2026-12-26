@@ -119,14 +119,20 @@ async function readHead(stream: HubStream): Promise<Record<string, unknown>> {
   return head;
 }
 
+interface SavedChannel {
+  readonly opening: Promise<HubChannel>;
+  readonly controller: AbortController;
+  /** Set after the handshake. */
+  channel?: HubChannel;
+  /** Set while the channel has to prove that it works. */
+  checking?: Promise<void> | undefined;
+}
+
 export class EncryptedHubClient {
   private readonly options: HubClientOptions;
   private readonly addresses = new Map<string, HubAddress>();
   private readonly aliases = new Map<string, string>();
-  private readonly channels = new Map<
-    string,
-    { readonly opening: Promise<HubChannel>; readonly controller: AbortController }
-  >();
+  private readonly channels = new Map<string, SavedChannel>();
 
   constructor(options: HubClientOptions) {
     this.options = options;
@@ -160,6 +166,24 @@ export class EncryptedHubClient {
   /** Connects to the PC. Rejects with `HubConnectError`, or with the reason of the signal. */
   async open(route: string, signal?: AbortSignal): Promise<void> {
     await abortable(this.channel(route), signal);
+  }
+
+  /**
+   * Closes each channel that does not answer soon, and new requests wait for that result.
+   * `restartOpening` also stops a handshake that began before a long pause of the app.
+   */
+  checkChannels({ restartOpening = false } = {}) {
+    this.channels.forEach((entry, route) => {
+      if (entry.checking) return;
+      if (!entry.channel) {
+        if (restartOpening) this.disconnect(route);
+        return;
+      }
+      entry.checking = entry.channel.check().then((alive) => {
+        entry.checking = undefined;
+        if (!alive && this.channels.get(route) === entry) this.channels.delete(route);
+      });
+    });
   }
 
   disconnect(route: string) {
@@ -254,17 +278,23 @@ export class EncryptedHubClient {
 
   private channel(route: string): Promise<HubChannel> {
     const current = this.channels.get(route);
+    if (current?.checking) return current.checking.then(() => this.channel(route));
     if (current) return current.opening;
     const address = this.addresses.get(route);
     if (!address) return Promise.reject(new Error("This PC is not paired."));
     const controller = new AbortController();
     const opening = this.connect(address, controller.signal);
-    const entry = { opening, controller };
+    const entry: SavedChannel = { opening, controller };
     this.channels.set(route, entry);
     const remove = () => {
       if (this.channels.get(route) === entry) this.channels.delete(route);
     };
-    void opening.then((channel) => channel.done).then(remove, remove);
+    void opening
+      .then((channel) => {
+        entry.channel = channel;
+        return channel.done;
+      })
+      .then(remove, remove);
     return opening;
   }
 
@@ -340,12 +370,13 @@ export class HubWebSocket extends EventTarget {
   binaryType: "blob" | "arraybuffer" = "blob";
   protocol = "";
   readonly extensions = "";
-  readonly url: string;
   onopen: ((event: Event) => void) | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
   onclose: ((event: CloseEvent) => void) | null = null;
-  private stream: HubStream | undefined;
+  // Private, because an error event holds this object, and T3 writes each field of it to the log.
+  readonly #url: string;
+  #stream: HubStream | undefined;
   private writing = Promise.resolve();
   private closeCode = 1006;
   private closeReason = "";
@@ -355,15 +386,19 @@ export class HubWebSocket extends EventTarget {
 
   constructor(opening: Promise<HubStream>, url: string) {
     super();
-    this.url = url;
+    this.#url = url;
     void this.run(opening).catch(() => {
-      this.stream?.cancel();
+      this.#stream?.cancel();
       if (this.readyState === 3) return;
       const event = new Event("error");
       this.dispatchEvent(event);
       this.onerror?.(event);
       this.finish();
     });
+  }
+
+  get url() {
+    return this.#url;
   }
 
   send(data: string | ArrayBufferLike | Blob | ArrayBufferView) {
@@ -383,9 +418,9 @@ export class HubWebSocket extends EventTarget {
     }
     this.bufferedAmount += size;
     this.writing = this.writing.then(async () => {
-      if (!this.stream) throw new Error("The hub WebSocket is closed.");
+      if (!this.#stream) throw new Error("The hub WebSocket is closed.");
       await writeSocketMessage(
-        this.stream,
+        this.#stream,
         input instanceof Blob ? new Uint8Array(await input.arrayBuffer()) : input,
         typeof data !== "string",
       );
@@ -425,10 +460,10 @@ export class HubWebSocket extends EventTarget {
     this.closeReason = reason;
     void this.writing
       .then(async () => {
-        await this.stream?.head({ closeCode: code, closeReason: reason });
-        await this.stream?.end();
+        await this.#stream?.head({ closeCode: code, closeReason: reason });
+        await this.#stream?.end();
       })
-      .catch(() => this.stream?.cancel())
+      .catch(() => this.#stream?.cancel())
       .then(() => this.finish());
   }
 
@@ -449,7 +484,7 @@ export class HubWebSocket extends EventTarget {
 
   private async run(opening: Promise<HubStream>) {
     const stream = await opening;
-    this.stream = stream;
+    this.#stream = stream;
     if (this.readyState !== 0) return stream.cancel();
     const head = await readHead(stream);
     if (head.open === false)

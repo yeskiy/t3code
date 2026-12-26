@@ -63,7 +63,7 @@ describe("frames", () => {
   });
 
   it.each([
-    ["an unknown kind", 9, 1, 0],
+    ["an unknown kind", 11, 1, 0],
     ["no stream", FrameKind.Data, 0, 0],
     ["too many bytes", FrameKind.Data, 1, FRAME_BYTES + 1],
   ])("refuses a frame with %s before its data arrives", (_name, kind, id, length) => {

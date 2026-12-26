@@ -36,6 +36,15 @@ config.resolver = {
     "@t3tools/mobile-device-stream": generatedDeviceStreamRoot,
     "@t3tools/mobile-preview-stream": generatedPreviewStreamRoot,
   },
+  // fork: hub transport. @libp2p/utils maps this file to its Node version for React Native.
+  resolveRequest: (context, moduleName, platform) =>
+    context.resolveRequest(
+      context,
+      moduleName === "./get-thin-waist-addresses.js"
+        ? "./get-thin-waist-addresses.browser.js"
+        : moduleName,
+      platform,
+    ),
 };
 
 async function writeFileIfChanged(filePath, contents) {

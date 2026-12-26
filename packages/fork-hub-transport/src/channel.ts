@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-timers -- The check of a connection waits outside Effect.
 // Adapted from njzydark/t3code (MIT). See NOTICE.md.
 import type { MessageStream } from "@libp2p/interface";
 
@@ -65,6 +66,10 @@ function withResolvers<T>(): PromiseWithResolvers<T> {
   return { promise, resolve, reject };
 }
 
+const CHECK_TURN = 500;
+const SILENT_TURNS = 5;
+const SILENT_TURNS_UPLOAD = 12;
+
 export interface StreamFrame {
   readonly kind: FrameKind;
   readonly payload: Uint8Array;
@@ -90,6 +95,11 @@ export class HubStream {
   constructor(id: number, channel: HubChannel) {
     this.id = id;
     this.channel = channel;
+  }
+
+  /** More bytes are on their way than a reader leaves without a credit frame. */
+  get uploading() {
+    return STREAM_WINDOW - this.sendCredit > STREAM_WINDOW / 4;
   }
 
   /** An error from here closes the connection, because the peer broke the protocol. */
@@ -223,6 +233,9 @@ export class HubChannel {
   private unsent = 0;
   private writing: Promise<void> = Promise.resolve();
   private closed = false;
+  private received = 0;
+  private lastPing = 0;
+  private checking: { readonly result: Promise<boolean>; readonly answer: () => void } | undefined;
   /** Ends when the connection ends, and rejects if the peer broke the protocol. */
   readonly done: Promise<void>;
 
@@ -281,9 +294,45 @@ export class HubChannel {
     return operation;
   }
 
+  /** Asks the other side for an answer, and closes the connection if it stays silent. */
+  check(): Promise<boolean> {
+    if (this.closed) return Promise.resolve(false);
+    if (this.checking) return this.checking.result;
+    const { promise, resolve } = withResolvers<void>();
+    const result = this.awaitAnswer(promise).finally(() => {
+      this.checking = undefined;
+    });
+    this.checking = { result, answer: resolve };
+    this.lastPing += 1;
+    void this.send(FrameKind.Ping, this.lastPing).catch(() => {});
+    return result;
+  }
+
+  // Short turns let data that waits behind a busy thread arrive before the next count.
+  private async awaitAnswer(answer: Promise<void>, silent = 0): Promise<boolean> {
+    const { received } = this;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const answered = await Promise.race([
+      answer.then(() => true),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), CHECK_TURN);
+      }),
+    ]);
+    clearTimeout(timer);
+    if (answered || this.closed) return !this.closed;
+    if (this.received !== received) return this.awaitAnswer(answer);
+    // An upload on a slow network can hold the ping back.
+    const uploading = [...this.streams.values()].some((stream) => stream.uploading);
+    if (silent + 1 < (uploading ? SILENT_TURNS_UPLOAD : SILENT_TURNS))
+      return this.awaitAnswer(answer, silent + 1);
+    this.close();
+    return false;
+  }
+
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.checking?.answer();
     [...this.streams.values()].forEach((stream) =>
       stream.fail(new Error("The hub connection is closed.")),
     );
@@ -295,8 +344,17 @@ export class HubChannel {
     let lastOpenedId = 0;
     try {
       for await (const chunk of this.wire) {
+        this.received += 1;
         for (const { kind, id, payload } of decoder.push(chunk.subarray())) {
           if (this.closed) return;
+          if (kind === FrameKind.Ping) {
+            void this.send(FrameKind.Pong, id).catch(() => {});
+            continue;
+          }
+          if (kind === FrameKind.Pong) {
+            if (id === this.lastPing) this.checking?.answer();
+            continue;
+          }
           if (kind !== FrameKind.Open) {
             // A frame for an unknown stream is late data of a cancelled stream.
             this.streams.get(id)?.receive(kind, payload);

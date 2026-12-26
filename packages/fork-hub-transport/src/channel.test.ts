@@ -1,5 +1,5 @@
 import type { MessageStream } from "@libp2p/interface";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { HubChannel, type HubStream } from "./channel.ts";
 import {
@@ -15,7 +15,7 @@ import {
   uint32Bytes,
 } from "./protocol.ts";
 
-/** An in-memory wire. `stalled` is a peer that takes no more data. */
+/** An in-memory wire. `stalled` is a peer that takes no more data, and `dead` loses each frame. */
 function wirePair() {
   const ends = [0, 1].map(() => {
     let push!: (bytes: Uint8Array | null) => void;
@@ -36,11 +36,11 @@ function wirePair() {
       },
     };
   });
-  const state = { stalled: false };
+  const state = { stalled: false, dead: false };
   const wire = (side: 0 | 1) =>
     ({
       send: (bytes: Uint8Array) => {
-        ends[1 - side]!.deliver(bytes);
+        if (!state.dead) ends[1 - side]!.deliver(bytes);
         return !state.stalled;
       },
       onDrain: () => new Promise(() => {}),
@@ -154,5 +154,67 @@ describe("hub streams", () => {
     });
     repeat(50_000, (index) => open(index + 1)).forEach((frame) => phone.send(frame));
     await expect(server.done.then(() => "closed")).resolves.toBe("closed");
+  });
+});
+
+describe("check of a connection", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("keeps a connection that answers", async () => {
+    const { client, server } = fixture();
+    expect(await client.check()).toBe(true);
+    expect(await server.check()).toBe(true);
+    expect(await client.open({})).toBeDefined();
+  });
+
+  it("closes a connection that stays silent, and fails its streams", async () => {
+    vi.useFakeTimers();
+    const { client, state } = fixture();
+    const stream = await client.open({});
+    await stream.next();
+    state.dead = true;
+    const reading = expect(stream.next()).rejects.toThrow("closed");
+    const check = client.check();
+    expect(client.check()).toBe(check);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(stream.signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await check).toBe(false);
+    await reading;
+  });
+
+  it("keeps a slow connection while its data arrives", async () => {
+    vi.useFakeTimers();
+    const { client, arrived, state } = fixture();
+    const [stream, pcStream] = [await client.open({}), await arrived];
+    state.dead = true;
+    const check = client.check();
+    await vi.advanceTimersByTimeAsync(0);
+    state.dead = false;
+    await Array.from({ length: 8 }).reduce<Promise<void>>(
+      (before) =>
+        before.then(async () => {
+          await vi.advanceTimersByTimeAsync(1_000);
+          await pcStream.write(new Uint8Array(10));
+        }),
+      Promise.resolve(),
+    );
+    expect(stream.signal.aborted).toBe(false);
+    client.close();
+    expect(await check).toBe(false);
+  });
+
+  it("gives an upload more time to send the ping", async () => {
+    vi.useFakeTimers();
+    const { client, arrived, state } = fixture();
+    const stream = await client.open({});
+    await arrived;
+    await stream.write(new Uint8Array(400_000));
+    state.dead = true;
+    const check = client.check();
+    await vi.advanceTimersByTimeAsync(5_500);
+    expect(stream.signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await check).toBe(false);
   });
 });

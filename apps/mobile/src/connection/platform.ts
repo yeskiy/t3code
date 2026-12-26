@@ -18,6 +18,8 @@ import Constants from "expo-constants";
 import * as Network from "expo-network";
 import { AppState } from "react-native";
 
+import { HubGateway } from "@t3tools/client-runtime/fork-hub"; // fork: hub transport
+import { hubGateway } from "../fork/hub/hubGateway"; // fork: hub transport
 import { authClientMetadata } from "../lib/authClientMetadata";
 import * as Runtime from "../lib/runtime";
 import * as MobileStorage from "../persistence/mobile-storage";
@@ -106,6 +108,7 @@ const layerCapabilities = Layer.effectContext(
         }),
       }),
     ).pipe(
+      Context.add(HubGateway, hubGateway), // fork: hub transport
       Context.add(
         ClientCapabilities.PrimaryEnvironmentAuth,
         ClientCapabilities.PrimaryEnvironmentAuth.of({

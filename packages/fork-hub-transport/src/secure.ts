@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-date -- The clock also counts the time while a phone sleeps.
 // oxlint-disable effecttsgo/global-timers -- The socket adapter owns and clears its handshake and drain timers.
 // Adapted from njzydark/t3code (MIT). See NOTICE.md.
 import { generateKeyPair, privateKeyFromProtobuf, privateKeyToProtobuf } from "@libp2p/crypto/keys";
@@ -17,6 +18,8 @@ import {
 } from "./protocol.ts";
 
 const CONNECT_TIMEOUT = 15_000;
+// The hub waits 10 seconds for the first message, then closes with the code of an invalid message.
+const LATE_REGISTRATION = 9_000;
 const SOCKET_HIGH_WATER = 256 * 1024;
 const SOCKET_LOW_WATER = 128 * 1024;
 
@@ -122,6 +125,7 @@ export async function openSocket(
   signal?: AbortSignal,
 ): Promise<OpenSocket> {
   if (signal?.aborted) throw new HubConnectError("unreachable", null);
+  const startedAt = Date.now();
   const socket = factory(url);
   const open = new OpenSocket(socket);
   socket.addEventListener("open", () => socket.send(JSON.stringify(registration)));
@@ -138,7 +142,14 @@ export async function openSocket(
         else reject(new HubConnectError("protocol", null));
       });
       void open.closed.then((code) =>
-        reject(new HubConnectError(failureForClose(code), code ?? null)),
+        reject(
+          new HubConnectError(
+            code === 1008 && Date.now() - startedAt >= LATE_REGISTRATION
+              ? "unreachable"
+              : failureForClose(code),
+            code ?? null,
+          ),
+        ),
       );
     });
     return open;

@@ -33,6 +33,7 @@ import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 
+import { hubBuild } from "../../fork/hub/hubBuild"; // fork: hub transport
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
@@ -143,7 +144,8 @@ export function runSpeech<A, E>(
                 code: "cancelled",
                 ...translatableMessage(msg("Your transcription choice changed.")),
               });
-            return expoFetch(url, { ...options, redirect: "error" });
+            // fork: hub transport
+            return (hubBuild() ? fetch : expoFetch)(url, { ...options, redirect: "error" });
           }),
           Effect.provide(context),
         ),

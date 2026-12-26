@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import * as NodeUtil from "node:util";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { WebSocket } from "ws";
 
 import { startTestBroker } from "../test/broker.testkit.ts";
@@ -35,6 +36,28 @@ describe("connection failures", () => {
     expect(`${String(error)}${(error as Error).stack}`).not.toMatch(
       new RegExp(`${hub.session}|${hub.route}|${identity.peerId}`),
     );
+  });
+
+  it("tries again when the first message was late, for example after the phone was locked", async () => {
+    const hub = await startTestBroker({ refuseApp: 1008 });
+    const identity = await generateIdentity();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const client = new EncryptedHubClient({
+      session: async () => hub.session,
+      identity: async () => identity.privateKey,
+      socketFactory: (url) => {
+        const socket = new WebSocket(url);
+        vi.setSystemTime(vi.getMockedSystemTime()!.getTime() + 10_000);
+        return socket;
+      },
+    });
+    try {
+      client.register({ hubUrl: hub.url, route: hub.route, peerId: identity.peerId });
+      await expect(client.open(hub.route)).rejects.toMatchObject({ failure: "unreachable" });
+    } finally {
+      vi.useRealTimers();
+      await hub.close();
+    }
   });
 
   it("asks for a sign-in without a session and opens no socket", async () => {
@@ -85,6 +108,44 @@ describe("requests", () => {
     expect(sockets).toHaveLength(2);
     expect(test.local.requests.map(({ url }) => url)).toEqual(["/a", "/b"]);
     client.dispose();
+  });
+
+  it("replaces a dead connection after a check, and new requests wait for it", async () => {
+    await using test = await fixture();
+    const sockets: WebSocket[] = [];
+    const client = new EncryptedHubClient({
+      session: async () => test.hub.session,
+      identity: async () => test.phone.privateKey,
+      socketFactory: (url) => {
+        const socket = new WebSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+    });
+    client.register(test.address);
+    expect((await client.fetch(`${test.base}/a`)).status).toBe(200);
+    client.checkChannels({ restartOpening: true });
+    expect((await client.fetch(`${test.base}/b`)).status).toBe(200);
+    expect(sockets).toHaveLength(1);
+    // A socket of a suspended app: it looks open and delivers nothing.
+    sockets[0]!.send = () => {};
+    client.checkChannels({ restartOpening: true });
+    expect((await client.fetch(`${test.base}/c`)).status).toBe(200);
+    expect(sockets).toHaveLength(2);
+    client.dispose();
+  });
+
+  it("shows no address and no key when a logger prints a socket", async () => {
+    await using test = await fixture();
+    const socket = test.client.socket(`${test.base.replace("https", "wss")}/ws?wsTicket=secret-1`);
+    await new Promise<void>((resolve) => (socket.onopen = () => resolve()));
+    const printed = [
+      NodeUtil.inspect(socket, { depth: 12, showHidden: false }),
+      NodeUtil.inspect(Object.entries(socket), { depth: 12 }),
+    ].join();
+    expect(printed).not.toMatch(new RegExp(`secret-1|${test.hub.route}|HubChannel`));
+    expect(socket.url).toContain("secret-1");
+    socket.close();
   });
 
   it("sends a body as bytes and as an async iterable", async () => {

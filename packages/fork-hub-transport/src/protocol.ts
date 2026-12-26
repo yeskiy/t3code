@@ -66,6 +66,8 @@ export const FrameKind = {
   Credit: 6,
   Text: 7,
   Binary: 8,
+  Ping: 9,
+  Pong: 10,
 } as const;
 export type FrameKind = (typeof FrameKind)[keyof typeof FrameKind];
 
@@ -132,7 +134,7 @@ export class FrameDecoder {
       const kind = view.getUint8(offset);
       const id = view.getUint32(offset + 1);
       const end = offset + FRAME_HEAD + view.getUint32(offset + 5);
-      if (kind < 1 || kind > 8 || id === 0 || end - offset > FRAME_HEAD + FRAME_BYTES)
+      if (kind < 1 || kind > FrameKind.Pong || id === 0 || end - offset > FRAME_HEAD + FRAME_BYTES)
         throw new Error("Invalid hub frame.");
       if (next.length < end) break;
       yield { kind: kind as FrameKind, id, payload: next.slice(offset + FRAME_HEAD, end) };
