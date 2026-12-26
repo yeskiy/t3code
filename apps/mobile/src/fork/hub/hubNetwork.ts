@@ -13,7 +13,7 @@ import { createHubBridge, type NativeHubBridge } from "./hubBridge";
 import { hubBuild, type HubBuild, saveHubBuild } from "./hubBuild";
 import { createHubFetch } from "./hubFetch";
 import { watchHubChannels } from "./hubResume";
-import { hubSessionToken } from "./hubSession";
+import { hubSession } from "./hubSession";
 import { installRandomValues } from "./randomValues";
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
@@ -26,7 +26,8 @@ saveHubBuild((Constants.expoConfig?.extra?.forkHub as HubBuild | undefined) ?? n
 export const hubPhoneKey = createPhoneKey(SecureStore);
 
 export const hubClient = new EncryptedHubClient({
-  session: hubSessionToken,
+  session: hubSession.token,
+  sessionRefused: hubSession.refused,
   identity: hubPhoneKey,
   socketFactory: (url) => new NativeWebSocket(url),
 });

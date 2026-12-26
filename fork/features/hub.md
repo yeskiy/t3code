@@ -64,6 +64,27 @@ The PC opens a new local connection for each WebSocket. A busy PC drops new loop
 
 `setForkHubNativeUrl` changes the addresses that a native player opens (assets, uploads, read-aloud audio, preview tunnel, browser and device streams). The default changes nothing.
 
+## Sign-in of the Android app
+
+The hub gives a session to a Google account of its allowlist. The app asks for it on the page **Add environment** and in **Settings > Environments > Hub**.
+
+1. The app asks the hub for the start address. A hub that does not answer, or has no Google client, gives its text before the browser opens.
+2. The browser opens the page of Google and returns through `<scheme>://hub-auth` with a code or an error.
+3. The app sends the code and the PKCE verifier (Proof Key for Code Exchange) to the hub. It keeps the session in the Android Keystore storage.
+
+`createHubSignIn.ts` holds the state and the verifier in memory only. If Android ends the app during the sign-in, the user starts again. The return link can come from the browser library, as a link event, or as the start link of the activity, so the first one with the correct state counts. A link still works after the user came back to the app without a result, because a browser can stay open in its own task.
+
+The hub alone decides when a session ends. The clock of the phone can be wrong, so the app uses the expiry only to ask for a new session, at most once in an hour. The app asks when fewer than 15 days are left or when the session is 15 days old.
+
+| Answer                                               | Result in the app                                              |
+| ---------------------------------------------------- | -------------------------------------------------------------- |
+| `401` with `sign_in`, or close code 4401             | The app deletes that session, if no newer one replaced it      |
+| `401` of a proxy, `429`, `5xx`, a redirect, no reply | The session stays                                              |
+| No session                                           | Each PC shows "Sign in to the hub again.", and no socket opens |
+| A new sign-in                                        | Each saved PC connects again                                   |
+
+A sign-out runs the handlers of `onHubSignOut`, deletes the session, and closes each channel. The saved PCs stay.
+
 ## Loopback bridge of the Android app
 
 Native code cannot use the JavaScript transport. For each connected PC, the module `t3-fork-hub` runs a small server on `127.0.0.1`, and JavaScript carries each request through the hub. An address looks like `http://127.0.0.1:<port>/<secret>/<number>/api/assets/...`.
@@ -107,6 +128,10 @@ A page in a web view can read the secret from its own address. The secret opens 
 | Another app cannot use the loopback bridge: 256-bit secret, `Host` check, path list, own limits     | `HubBridgeGate.kt`, `HubListener.kt`        |
 | A page from a PC gets no origin on the phone                                                        | `HubConnection.kt`                          |
 | The server learns how a web view asked for an MCP app, so it can withhold the proof from a script   | `packages/fork-hub-transport/src/node.ts`   |
+| The hub session goes only to the hub of the build, and no sign-in call follows a redirect           | `hubAuth.ts` of the app                     |
+| A return link needs the state of the last sign-in, and its code goes to the hub once                | `createHubSignIn.ts` of the app             |
+| A refused session never deletes a newer one                                                         | `createHubSession.ts` of the app            |
+| No session, code, verifier, or state is in an error or a log                                        | `hubAuth.ts`, `hubRuntime.ts` of the app    |
 | A pairing link from outside only fills the form, and the link must name the hub of the build        | `hubRuntime.ts`, `hubPairing.ts` of the app |
 | A push registration belongs to the session that calls, needs `orchestration:read`, and ends with it | `ForkHubPush.ts`                            |
 | The PC checks the session before each send                                                          | `ForkHubPush.ts`                            |
@@ -142,6 +167,7 @@ Each hunk has a `// fork: hub` comment.
 | `packages/client-runtime/src/connection/driver.ts`                                              | Holds the channel for an attempt and for a check of another route                            |
 | `packages/client-runtime/src/connection/routes.ts`                                              | No route check, no learned routes, the PC key as the address key, the label "Hub"            |
 | `packages/client-runtime/src/connection/errors.ts`                                              | Texts for a PC behind a hub                                                                  |
+| `packages/client-runtime/src/connection/diagnosis.ts`                                           | The reason and the next step for a failure at the hub                                        |
 | `packages/client-runtime/src/connection/presentation.ts`                                        | Shows "Hub" in place of the virtual address                                                  |
 | `packages/client-runtime/src/state/environmentHttpAuth.ts`                                      | No route in the timeout error                                                                |
 | `packages/client-runtime/src/state/assetUrlMinter.ts`, `previewTunnel.ts`, `deviceHubAccess.ts` | `forkHubNativeUrl` on the result                                                             |
@@ -150,11 +176,15 @@ Each hunk has a `// fork: hub` comment.
 | `apps/mobile/modules/t3-preview-tunnel/.../T3TunnelWebView.kt`                                  | The tunnel does not send the pages of the loopback bridge to a PC                            |
 | `apps/mobile/app.config.ts`                                                                     | Own identity of the fork build                                                               |
 | `apps/mobile/index.ts`, `package.json`, `metro.config.js`                                       | Installs the transport before the app loads                                                  |
+| `knip.jsonc`                                                                                    | The config plugin of the fork build                                                          |
 | `apps/mobile/src/connection/platform.ts`                                                        | Supplies `HubGateway`                                                                        |
 | `apps/mobile/src/App.tsx`, `src/lib/appLinking.ts`                                              | Hub links and the scheme of the build                                                        |
 | `apps/mobile/src/lib/authClientMetadata.ts`                                                     | The app name in **Clients** on the PC                                                        |
 | `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx`                             | Shows `HubPairingForm`, and exports the scan card                                            |
 | `apps/mobile/src/features/voice-input/voiceDestination.ts`                                      | Speech requests use the transport                                                            |
+| `apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx`                         | Mounts `HubAccountSection` above the PCs                                                     |
+| `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx`                       | No webhook address of a hub PC, because it holds the route                                   |
+| `apps/mobile/src/components/CompactBrandTitle.tsx`                                              | The app name in place of the T3 wordmark                                                     |
 | `apps/web/src/components/settings/ConnectionsSettings.tsx`                                      | Mounts `ForkHubSection` below the clients                                                    |
 
 ## Source of the copied code

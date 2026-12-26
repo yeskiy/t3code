@@ -28,15 +28,20 @@ export async function closeServer(server: NodeHttp.Server) {
 
 const READY = '{"type":"ready"}';
 
-/** A small broker with the messages of the real hub. It checks no session and no secret. */
+/** A small broker with the messages of the real hub. It checks no secret, and a session on request. */
 export async function startTestBroker(
-  options: { readonly answersPing?: boolean; readonly refuseApp?: number } = {},
+  options: {
+    readonly answersPing?: boolean;
+    readonly refuseApp?: number;
+    readonly checksSession?: boolean;
+  } = {},
 ) {
   const server = NodeHttp.createServer();
   const sockets = new WebSocketServer({ server, autoPong: options.answersPing ?? true });
   const hosts = new Map<string, WebSocket>();
   const waiting = new Map<string, WebSocket>();
   const registrations: Array<Record<string, unknown>> = [];
+  const session = randomHex(32);
   sockets.on("connection", (socket) => {
     socket.once("message", (data: Buffer) => {
       const first = JSON.parse(data.toString()) as Record<string, string>;
@@ -46,7 +51,8 @@ export async function startTestBroker(
         socket.send(READY);
       } else if (first.type === "client") {
         const host = hosts.get(first.route!);
-        const code = options.refuseApp ?? (host ? undefined : 4404);
+        const signIn = options.checksSession && first.session !== session ? 4401 : undefined;
+        const code = options.refuseApp ?? signIn ?? (host ? undefined : 4404);
         if (code !== undefined) return socket.close(code);
         const id = randomHex(32);
         waiting.set(id, socket);
@@ -67,7 +73,7 @@ export async function startTestBroker(
     url: await listen(server),
     route,
     secret: `t3pc_${route}_${randomHex(32)}`,
-    session: randomHex(32),
+    session,
     registrations,
     close: async () => {
       sockets.clients.forEach((socket) => socket.terminate());

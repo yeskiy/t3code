@@ -1,12 +1,27 @@
+import { fetch as expoFetch } from "expo/fetch";
+import * as SecureStore from "expo-secure-store";
+import * as Atom from "effect/reactivity/Atom";
+
+import { appAtomRegistry } from "../../state/atom-registry";
+import { createHubSession, type HubSessionState } from "./createHubSession";
+import { createHubAuth } from "./hubAuth";
 import { hubBuild } from "./hubBuild";
 
-const isLoopback = (url: string | undefined) =>
-  /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(url ?? "");
+export const hubSessionAtom = Atom.make<HubSessionState>("loading").pipe(
+  Atom.keepAlive,
+  Atom.withLabel("fork:hub-session"),
+);
 
-/** Gives the hub session, or null when the user must sign in. */
-export async function hubSessionToken(): Promise<string | null> {
-  // Only a development build with a hub on this computer takes the session from the environment.
-  return __DEV__ && isLoopback(hubBuild()?.url)
-    ? (process.env.EXPO_PUBLIC_FORK_HUB_DEV_SESSION ?? null)
-    : null;
-}
+/** The sign-in calls to the hub of this build. */
+export const hubAuth = () =>
+  createHubAuth({
+    url: hubBuild()?.url ?? "https://hub.invalid",
+    fetch: (url, init) => expoFetch(url, init as Parameters<typeof expoFetch>[1]),
+  });
+
+export const hubSession = createHubSession({
+  store: SecureStore,
+  renew: (session) => hubAuth().renew(session),
+  now: Date.now,
+  onState: (state) => appAtomRegistry.set(hubSessionAtom, state),
+});

@@ -22,11 +22,14 @@ export { HubConnectError, type HubAddress, type HubFailure } from "./protocol.ts
 export type { HubCrypto, HubSocket, HubSocketFactory } from "./secure.ts";
 
 const CONNECT_TIMEOUT = 15_000;
+const SIGN_IN_CODE = 4401;
 const NO_BODY_STATUS: ReadonlyArray<number> = [204, 205, 304];
 
 export interface HubClientOptions {
   /** The hub session, read for each connection. `null` means that the user must sign in. */
   readonly session: () => Promise<string | null>;
+  /** The hub refused this session. Gives a newer one, or `null` when the user must sign in. */
+  readonly sessionRefused?: (session: string) => Promise<string | null>;
   /** The private key of this phone, from `generateIdentity`. */
   readonly identity: () => Promise<string>;
   readonly socketFactory?: HubSocketFactory;
@@ -299,12 +302,31 @@ export class EncryptedHubClient {
   }
 
   private async connect(address: HubAddress, cancelled: AbortSignal): Promise<HubChannel> {
-    const [session, privateKey, { openSocket, secureSocket }] = await Promise.all([
-      this.options.session(),
+    const session = await this.options.session();
+    if (!session) throw new HubConnectError("sign-in", null);
+    return this.connectWith(session, address, cancelled);
+  }
+
+  private async connectWith(
+    session: string,
+    address: HubAddress,
+    cancelled: AbortSignal,
+  ): Promise<HubChannel> {
+    try {
+      return await this.openChannel(session, address, cancelled);
+    } catch (error) {
+      if (!(error instanceof HubConnectError) || error.closeCode !== SIGN_IN_CODE) throw error;
+      const newer = await this.options.sessionRefused?.(session);
+      if (!newer || newer === session || cancelled.aborted) throw error;
+      return this.connectWith(newer, address, cancelled);
+    }
+  }
+
+  private async openChannel(session: string, address: HubAddress, cancelled: AbortSignal) {
+    const [privateKey, { openSocket, secureSocket }] = await Promise.all([
       this.options.identity(),
       import("./secure.ts"),
     ]);
-    if (!session) throw new HubConnectError("sign-in", null);
     const signal = AbortSignal.any([cancelled, AbortSignal.timeout(CONNECT_TIMEOUT)]);
     const socket = await openSocket(
       hubSocketUrl(address.hubUrl),
