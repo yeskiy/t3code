@@ -25,7 +25,7 @@ A PC accepts one hub. A save with a new address needs the secret of the new hub.
 | PC side        | `apps/server/src/fork/hub/` (`ForkHub.ts`, `hubAccess.ts`, `hubConfig.ts`, `hubRequest.ts`, `hubRpc.ts`)                                                |
 | Alerts         | `apps/server/src/fork/hub/` (`ForkHubPush.ts`, `hubRegistrations.ts`, `hubPublisher.ts`, `hubAlerts.ts`, `t3AlertRules.ts`, `hubSeal.ts`, `hubSend.ts`) |
 | Client runtime | `packages/client-runtime/src/fork/hub/` (`gateway.ts`, `hubProfile.ts`, `hubHttp.ts`, `nativeUrl.ts`)                                                   |
-| Android app    | `apps/mobile/src/fork/hub/`, `apps/mobile/fork/`                                                                                                        |
+| Android app    | `apps/mobile/src/fork/hub/`, `apps/mobile/fork/`, `apps/mobile/modules/t3-fork-hub/`                                                                    |
 | Settings       | `apps/web/src/fork/hub/` (`ForkHubSection.tsx`, `ForkHubPairDialog.tsx`, `useForkHubPairing.ts`, `forkHub.logic.ts`, `forkHubRpc.ts`)                   |
 
 The PC keeps its state in `ServerSecretStore`, in the names `fork-hub-config`, `fork-hub-identity`, `fork-hub-phones`, `fork-hub-push`, `fork-hub-push-state`, and `fork-hub-pending-removals`.
@@ -62,7 +62,33 @@ A connection can die without a close event, for example while the app is in the 
 
 The PC opens a new local connection for each WebSocket. A busy PC drops new loopback connections at times, so the connector dials again for up to 3 seconds. No byte of the request was sent before the connection opens.
 
-`setForkHubNativeUrl` changes the addresses that a native player opens (assets, preview tunnel, device streams). The default changes nothing.
+`setForkHubNativeUrl` changes the addresses that a native player opens (assets, uploads, read-aloud audio, preview tunnel, browser and device streams). The default changes nothing.
+
+## Loopback bridge of the Android app
+
+Native code cannot use the JavaScript transport. For each connected PC, the module `t3-fork-hub` runs a small server on `127.0.0.1`, and JavaScript carries each request through the hub. An address looks like `http://127.0.0.1:<port>/<secret>/<number>/api/assets/...`.
+
+- The port and the secret stay the same until the app process ends. An address stays valid after a reconnect, and no other app can take the port.
+- T3 does not load an image again while its address stays the same. For this reason the number grows on the next connection after a request was cut. The image cache uses the identity of the file, not the address, so a loaded image is not loaded again.
+- While the PC is away, the server refuses each request.
+- An address of a PC without a server loses its route, because Android gives the host name to the DNS server.
+- The functions of the module run on own threads. The video module of Expo reads a video while it holds the thread that all Expo modules share, so a function on that thread would wait forever.
+
+The server admits only these paths. The PC checks a signature or a ticket in each address, and the server passes no token and no cookie.
+
+| Method           | Path                                                          | Check on the PC                    |
+| ---------------- | ------------------------------------------------------------- | ---------------------------------- |
+| `GET`, `HEAD`    | `/api/assets/<token>/...`                                     | Signed token, up to 1 hour         |
+| `POST`           | `/api/attachments/upload/<token>`                             | Signed token with the size, 10 min |
+| `GET`            | `/api/voice/synthesis/audio?token=`                           | Random token of one synthesis      |
+| `GET`            | `/api/preview-stream/download`                                | `wsTicket`                         |
+| `POST`           | `/api/preview-stream/upload`                                  | `wsTicket`                         |
+| `GET` upgrade    | `/api/preview-stream/ws`, `/api/preview/tunnel`               | `wsTicket`                         |
+| `GET`, upgrade   | `/api/device-hub/vendor/...`                                  | `wsTicket`                         |
+| `POST`,`OPTIONS` | `/api/device-hub/vendor/.../webrtc/offer`, `.../webrtc/close` | `wsTicket`                         |
+| `POST`           | `/api/device-hub/vendor/serve-(sim or emu)/api/screenshot`    | `wsTicket`                         |
+
+A page in a web view can read the secret from its own address. The secret opens no path by itself, so the page reaches only the files of its own signed address. Each response has a `sandbox` policy, so a page has no origin, no cookies, no storage, and no service worker, and pages of two PCs share nothing.
 
 ## Trust rules
 
@@ -78,6 +104,9 @@ The PC opens a new local connection for each WebSocket. A busy PC drops new loop
 | A new QR code changes a saved environment only when the public key of the PC is the same            | `routes.ts` hooks                           |
 | The route, a code, or a token is never in an error, a log, or a trace                               | `hubHttp.ts`, `hubRequest.ts`               |
 | The app never gives a request for a PC to the native network. Native media loaders get no route     | `hubFetch.ts`, `hubBridge.ts` of the app    |
+| Another app cannot use the loopback bridge: 256-bit secret, `Host` check, path list, own limits     | `HubBridgeGate.kt`, `HubListener.kt`        |
+| A page from a PC gets no origin on the phone                                                        | `HubConnection.kt`                          |
+| The server learns how a web view asked for an MCP app, so it can withhold the proof from a script   | `packages/fork-hub-transport/src/node.ts`   |
 | A pairing link from outside only fills the form, and the link must name the hub of the build        | `hubRuntime.ts`, `hubPairing.ts` of the app |
 | A push registration belongs to the session that calls, needs `orchestration:read`, and ends with it | `ForkHubPush.ts`                            |
 | The PC checks the session before each send                                                          | `ForkHubPush.ts`                            |
@@ -116,6 +145,9 @@ Each hunk has a `// fork: hub` comment.
 | `packages/client-runtime/src/connection/presentation.ts`                                        | Shows "Hub" in place of the virtual address                                                  |
 | `packages/client-runtime/src/state/environmentHttpAuth.ts`                                      | No route in the timeout error                                                                |
 | `packages/client-runtime/src/state/assetUrlMinter.ts`, `previewTunnel.ts`, `deviceHubAccess.ts` | `forkHubNativeUrl` on the result                                                             |
+| `packages/client-runtime/src/voice-input/environment.ts`                                        | `forkHubNativeUrl` on the address of the read-aloud audio                                    |
+| `apps/mobile/src/features/browser/PreviewStreamWebView.tsx`                                     | `forkHubNativeUrl` on the address of a PDF in a browser tab                                  |
+| `apps/mobile/modules/t3-preview-tunnel/.../T3TunnelWebView.kt`                                  | The tunnel does not send the pages of the loopback bridge to a PC                            |
 | `apps/mobile/app.config.ts`                                                                     | Own identity of the fork build                                                               |
 | `apps/mobile/index.ts`, `package.json`, `metro.config.js`                                       | Installs the transport before the app loads                                                  |
 | `apps/mobile/src/connection/platform.ts`                                                        | Supplies `HubGateway`                                                                        |

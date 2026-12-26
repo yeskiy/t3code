@@ -3,9 +3,8 @@ import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { createHubGateway, type HubState } from "./createHubGateway";
-import { hubBridge } from "./hubBridge";
 import { hubBuild } from "./hubBuild";
-import { hubClient, hubPhoneKey } from "./hubNetwork";
+import { hubBridge, hubClient, hubPhoneKey } from "./hubNetwork";
 
 /** The state of the hub itself. An offline PC does not change it. */
 export const hubStateAtom = Atom.make<HubState>("ok").pipe(

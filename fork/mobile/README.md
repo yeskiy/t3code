@@ -31,6 +31,8 @@ A development bundle can also take a hub session from `EXPO_PUBLIC_FORK_HUB_DEV_
 
 - `adb push` and `adb reverse` can hang with large data. The emulator reaches the PC at `10.0.2.2`, so open Metro as `http://10.0.2.2:8082`.
 - The app accepts an `http` hub only on loopback. Run `toybox nc -s 127.0.0.1 -p 8788 -L toybox nc 10.0.2.2 8788` in the emulator to reach a hub on port 8788.
+- Measure media with a release build. The JavaScript cipher needs about 450 ms for 60 KB in a debug bundle on the emulator, and 23 to 74 ms in a release build.
+- The emulated Wi-Fi drops from time to time. `adb shell svc wifi disable` keeps the emulator on mobile data.
 
 ## Exact Versions
 

@@ -3,6 +3,9 @@
 The files in `src/` and the tests are adapted from `packages/relay-transport` and
 `infra/selfhosted-relay` of <https://github.com/njzydark/t3code>, commit `becfa9945b`.
 
+`apps/mobile/modules/t3-fork-hub/.../HubConnection.kt` is adapted from `T3RelayBridgeModule.kt` in
+`apps/mobile/modules/t3-native-controls` of the same repository and commit.
+
 `apps/server/src/fork/hub/hubSeal.ts` is adapted from `apps/server/src/push/webPushEncryption.ts`
 of <https://github.com/bur4kbey/t3code>, commit `8ef3081695`. The same license applies.
 

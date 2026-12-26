@@ -151,6 +151,8 @@ class T3TunnelWebView(context: Context, appContext: AppContext) : ExpoView(conte
         .addProxyRule("$scheme://127.0.0.1:${listener.port}")
         .addBypassRule("*")
         .removeImplicitRules()
+        // fork: hub, the pages of the bridge stay on this device
+        .apply { System.getProperty("t3.fork.hub.hosts")?.split(' ')?.forEach(::addBypassRule) }
         .build()
       val set = runCatching {
         ProxyController.getInstance().setProxyOverride(config, { it.run() }, onSet)

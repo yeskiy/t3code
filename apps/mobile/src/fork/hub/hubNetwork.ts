@@ -1,5 +1,6 @@
 import { setForkHubNativeUrl } from "@t3tools/client-runtime/fork-hub";
 import { EncryptedHubClient } from "@t3tools/fork-hub-transport/client";
+import { requireOptionalNativeModule } from "expo";
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 
@@ -8,7 +9,7 @@ import {
   type FoundationHotModule,
 } from "../../lib/foundation-fast-refresh";
 import { createPhoneKey } from "./createPhoneKey";
-import { hubBridge } from "./hubBridge";
+import { createHubBridge, type NativeHubBridge } from "./hubBridge";
 import { hubBuild, type HubBuild, saveHubBuild } from "./hubBuild";
 import { createHubFetch } from "./hubFetch";
 import { watchHubChannels } from "./hubResume";
@@ -30,6 +31,11 @@ export const hubClient = new EncryptedHubClient({
   socketFactory: (url) => new NativeWebSocket(url),
 });
 
+export const hubBridge = createHubBridge(
+  hubBuild() ? requireOptionalNativeModule<NativeHubBridge>("T3ForkHub") : null,
+  hubClient,
+);
+
 function install() {
   installRandomValues();
   setForkHubNativeUrl(hubBridge.nativeUrl);
@@ -42,7 +48,9 @@ function install() {
         : Reflect.construct(Native, args),
   });
   const stopWatching = watchHubChannels(hubClient);
+  const stopBridge = hubBridge.start();
   return () => {
+    stopBridge();
     stopWatching();
     globalThis.fetch = nativeFetch;
     globalThis.WebSocket = NativeWebSocket;

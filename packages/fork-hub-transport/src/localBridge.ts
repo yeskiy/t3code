@@ -1,6 +1,6 @@
 // Adapted from njzydark/t3code (MIT). See NOTICE.md.
 import type { EncryptedHubClient, HubWebSocket } from "./client.ts";
-import { base64ToBytes, bytesToBase64, virtualHubOrigin } from "./protocol.ts";
+import { virtualHubOrigin } from "./protocol.ts";
 
 export interface LocalHubRequest {
   readonly id: string;
@@ -11,18 +11,19 @@ export interface LocalHubRequest {
   readonly websocket: boolean;
 }
 
-/** The native listener of the phone. It moves bytes as base64. */
+/** The native listener of the phone. Each call waits until the local client took the bytes. */
 export interface LocalHubBridge {
-  start(route: string): Promise<number>;
-  stop(route: string): Promise<void>;
-  read(id: string): Promise<string | null>;
+  /** The next part of the request body, or `null` at its end. */
+  read(id: string): Promise<Uint8Array | null>;
   respond(id: string, status: number, headers: string[][]): Promise<void>;
-  write(id: string, base64: string): Promise<void>;
+  write(id: string, bytes: Uint8Array): Promise<void>;
   finish(id: string): Promise<void>;
   close(id: string): void;
   upgrade(id: string, protocol: string): Promise<void>;
-  readSocket(id: string): Promise<{ data: string; binary: boolean } | null>;
-  writeSocket(id: string, base64: string, binary: boolean): Promise<void>;
+  /** The next message, or `null` when the local client closed the WebSocket. */
+  readSocket(id: string): Promise<{ data: Uint8Array; binary: boolean } | null>;
+  writeSocket(id: string, bytes: Uint8Array, binary: boolean): Promise<void>;
+  closeSocket(id: string, code: number, reason: string): Promise<void>;
 }
 
 /** Serves one request of the native listener over the encrypted connection. */
@@ -48,7 +49,7 @@ async function* uploadChunks(bridge: LocalHubBridge, id: string) {
   for (;;) {
     const chunk = await bridge.read(id);
     if (chunk === null) return;
-    yield base64ToBytes(chunk);
+    yield chunk;
   }
 }
 
@@ -73,7 +74,7 @@ async function serveHttp(
     for (;;) {
       const chunk = await reader?.read();
       if (!chunk || chunk.done) break;
-      await bridge.write(id, bytesToBase64(chunk.value));
+      await bridge.write(id, chunk.value);
     }
     await bridge.finish(id);
   } finally {
@@ -105,7 +106,7 @@ async function serveSocket(
   void upgrading.catch(() => {});
   socket.consumeMessages(async (bytes, binary) => {
     await upgrading;
-    await bridge.writeSocket(id, bytesToBase64(bytes), binary);
+    await bridge.writeSocket(id, bytes, binary);
   });
   let refusal: Promise<void> | undefined;
   socket.addEventListener("rejection", (event) => {
@@ -115,8 +116,8 @@ async function serveSocket(
       .then(() => bridge.finish(id));
     void refusal.catch(() => {});
   });
-  const closed = new Promise<void>((resolve) => {
-    socket.onclose = () => resolve();
+  const closed = new Promise<{ code: number; reason: string }>((resolve) => {
+    socket.onclose = resolve;
   });
   signal.addEventListener("abort", abort, { once: true });
   if (signal.aborted) abort();
@@ -125,7 +126,8 @@ async function serveSocket(
     // The native side can wait for its next message after the hub side closed.
     await Promise.race([sendLocalMessages(bridge, id, socket), closed]);
     socket.close();
-    await closed;
+    const { code, reason } = await closed;
+    await bridge.closeSocket(id, code, reason);
   } catch (error) {
     if (!refusal) throw error;
     await refusal;
@@ -139,8 +141,7 @@ async function sendLocalMessages(bridge: LocalHubBridge, id: string, socket: Hub
   for (;;) {
     const message = await bridge.readSocket(id);
     if (!message) return;
-    const bytes = base64ToBytes(message.data);
-    socket.send(message.binary ? bytes : new TextDecoder().decode(bytes));
+    socket.send(message.binary ? message.data : new TextDecoder().decode(message.data));
     await socket.flushed();
   }
 }

@@ -34,6 +34,7 @@ import * as Schema from "effect/Schema";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
 import { translatableError } from "../errors/translatable.ts";
+import { forkHubNativeUrl } from "../fork/hub/nativeUrl.ts"; // fork: hub
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import {
   makeEnvironmentHttpApiGroupClient,
@@ -529,7 +530,7 @@ export const startSpeechSynthesis = (
     Effect.map(({ token }) => {
       const url = new URL(SPEECH_SYNTHESIS_AUDIO_PATH, endpoint);
       url.searchParams.set("token", token);
-      return { url: url.toString(), token };
+      return { url: forkHubNativeUrl(url.toString()), token }; // fork: hub
     }),
   );
 };

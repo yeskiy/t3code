@@ -84,22 +84,22 @@ describe.skipIf(hubMissing !== null)(`the real hub${hubMissing ? ` (${hubMissing
   it("serves the native listener of the phone", async () => {
     await using test = await fixture({ hub: await startHub() });
     const calls: unknown[] = [];
-    const inbox = [{ data: btoa("hello"), binary: false }];
+    const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+    const inbox = [{ data: new TextEncoder().encode("hello"), binary: false }];
     const echoed = Promise.withResolvers<null>();
     const bridge: LocalHubBridge = {
-      start: async () => 0,
-      stop: async () => {},
       read: async () => null,
       respond: async (_id, status) => void calls.push(status),
-      write: async (_id, base64) => void calls.push(atob(base64)),
+      write: async (_id, bytes) => void calls.push(text(bytes)),
       finish: async () => void calls.push("finish"),
       close: () => {},
       upgrade: async () => void calls.push("upgrade"),
       readSocket: async () => inbox.shift() ?? echoed.promise,
-      writeSocket: async (_id, base64) => {
-        calls.push(atob(base64));
-        if (atob(base64) === "hello") echoed.resolve(null);
+      writeSocket: async (_id, bytes) => {
+        calls.push(text(bytes));
+        if (text(bytes) === "hello") echoed.resolve(null);
       },
+      closeSocket: async (_id, code) => void calls.push(code),
     };
     const serve = (path: string, websocket: boolean) =>
       serveLocalHubRequest(
@@ -111,7 +111,17 @@ describe.skipIf(hubMissing !== null)(`the real hub${hubMissing ? ` (${hubMissing
     await serve("/range", false);
     await serve("/ws", true);
     await serve("/refused", true);
-    expect(calls).toEqual([206, "ell", "finish", "upgrade", "welcome", "hello", 502, "finish"]);
+    expect(calls).toEqual([
+      206,
+      "ell",
+      "finish",
+      "upgrade",
+      "welcome",
+      "hello",
+      1000,
+      502,
+      "finish",
+    ]);
   });
 
   it("keeps routes and tickets for their owners", async () => {

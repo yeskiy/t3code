@@ -8,7 +8,7 @@ import {
   ConnectionTransientError,
 } from "../../connection/model.ts";
 
-export { setForkHubNativeUrl } from "./nativeUrl.ts";
+export { forkHubNativeUrl, setForkHubNativeUrl } from "./nativeUrl.ts";
 
 export interface HubEndpoint {
   readonly httpBaseUrl: string;

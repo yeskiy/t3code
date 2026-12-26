@@ -9,7 +9,6 @@ import { afterEach, beforeEach, vi } from "vite-plus/test";
 import { fixture } from "../../../../../packages/fork-hub-transport/test/pc.testkit.ts";
 import { createHubFetch } from "./hubFetch";
 import { createHubGateway } from "./createHubGateway";
-import { hubBridge } from "./hubBridge";
 import { createPhoneKey } from "./createPhoneKey";
 
 type Pc = Awaited<ReturnType<typeof fixture>>;
@@ -178,12 +177,6 @@ it.live("refuses another hub and a missing session without a request", () =>
     expectNoSecret(pc, app, [textOf(foreign), textOf(exit)]);
   }),
 );
-
-it("gives native code no route", () => {
-  const url = `https://${"0123456789abcdef".repeat(2)}.t3-hub.invalid/api/assets/a.png?sig=1`;
-  expect(hubBridge.nativeUrl(url)).toBe("https://t3-hub.invalid/api/assets/a.png?sig=1");
-  expect(hubBridge.nativeUrl("http://192.168.1.5:3773/a")).toBe("http://192.168.1.5:3773/a");
-});
 
 it.live("never gives a request for a PC to the native network", () =>
   withPc({}, function* (pc) {

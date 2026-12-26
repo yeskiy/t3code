@@ -12,6 +12,7 @@ import {
   type PreviewStreamInput,
   type PreviewStreamSelectMenu,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
+import { forkHubNativeUrl } from "@t3tools/client-runtime/fork-hub"; // fork: hub
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { PreviewStreamHostSetup } from "@t3tools/contracts/preview";
 import {
@@ -490,7 +491,8 @@ function PreviewStreamDocumentView({
         />
         {pdfUri ? (
           <View className="absolute inset-0">
-            <PdfPreview key={pdfUri} uri={pdfUri} />
+            {/* fork: hub */}
+            <PdfPreview key={pdfUri} uri={forkHubNativeUrl(pdfUri)} />
           </View>
         ) : null}
       </View>
