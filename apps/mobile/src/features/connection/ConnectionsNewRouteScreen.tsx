@@ -40,6 +40,7 @@ import { splitEnvironmentSections } from "./environmentSections";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
 import { openAccount } from "../layout/account-presentation";
+import { hubBuild } from "../../fork/hub/hubBuild"; // fork: hub pairing
 
 type ConnectionsNewRouteParams = {
   readonly mode?: string;
@@ -58,6 +59,12 @@ export function ConnectionsNewRouteScreen({
   const routePairingUrl = pairingLinksAllowed() ? (params.pairingUrl?.trim() ?? "") : "";
   const known = useAtomValue(linkedEnvironmentPrefillAtom);
   const linked = known !== null && known.environmentId === params.linked ? known : null;
+  // fork: hub pairing
+  if (hubBuild()) {
+    const { HubPairingForm } =
+      require("../../fork/hub/HubPairingForm") as typeof import("../../fork/hub/HubPairingForm");
+    return <HubPairingForm />;
+  }
   const Form = hasCloudPublicConfig() && params.mode !== "direct" ? CloudPairingForm : PairingForm;
   // A new prefill link replaces whatever the form held.
   return (
@@ -339,7 +346,9 @@ const SCAN_RETICLE_SIZE = 150;
 const SCAN_RETICLE_TOP = 36;
 const SCAN_RETICLE_RADIUS = 28;
 
-function PairingScanCard(props: {
+// fork: hub pairing
+export function PairingScanCard(props: {
+  readonly hint?: string;
   readonly compact: boolean;
   readonly cameraActive: boolean;
   readonly onScan: (result: { readonly data: string }) => void;
@@ -347,7 +356,8 @@ function PairingScanCard(props: {
 }) {
   const gt = useGT();
   const light = useAppearancePreferences().themeAppearance === "light";
-  const hint = gt`On desktop, open Sharing & access or run ${{ command: "t3 pair" }}.`;
+  const hint =
+    props.hint ?? gt`On desktop, open Sharing & access or run ${{ command: "t3 pair" }}.`;
   if (props.compact && !props.cameraActive) {
     return (
       <View className="overflow-hidden rounded-[26px] border-continuous">
