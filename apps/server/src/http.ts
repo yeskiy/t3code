@@ -89,6 +89,7 @@ import {
 import { matchesConditionalHeaders, matchesIfNoneMatch, weakFileEtag } from "./httpConditional.ts";
 import { allowLongUpload } from "./httpResponseErrorGuard.ts";
 import { requestUrl } from "./requestUrl.ts";
+import { isHubRequest } from "./fork/hub/hubRequest.ts"; // fork: hub
 
 const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -828,6 +829,7 @@ const UNTRACED_REQUEST_PATHS: ReadonlySet<string> = new Set([OTLP_TRACES_PROXY_P
 
 // HttpRouter.serve builds routes privately; provide the server-wide TracerDisabledWhen to the served layer.
 const layerUntracedRequests = Layer.succeed(HttpMiddleware.TracerDisabledWhen)((request) => {
+  if (isHubRequest(request)) return true; // fork: hub
   const queryIndex = request.url.indexOf("?");
   return UNTRACED_REQUEST_PATHS.has(
     queryIndex === -1 ? request.url : request.url.slice(0, queryIndex),

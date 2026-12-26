@@ -37,6 +37,7 @@
     "./forkClaudeRestart": "./src/forkClaudeRestart.ts",
     "./forkDelegationAgent": "./src/forkDelegationAgent.ts",
     "./forkDelegationTargets": "./src/forkDelegationTargets.ts",
+    "./forkHub": "./src/forkHub.ts",
     "./forkInstanceIdleTimeout": "./src/forkInstanceIdleTimeout.ts",
     "./forkInstanceLaunch": "./src/forkInstanceLaunch.ts",
     "./forkMcpScope": "./src/forkMcpScope.ts",

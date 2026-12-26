@@ -88,6 +88,15 @@ import {
   WsForkSessionResolveRpc,
   WsForkSessionRunRpc,
 } from "./forkSessionImport.ts";
+// fork: hub.
+import {
+  WsForkHubForgetRpc,
+  WsForkHubPairRpc,
+  WsForkHubPushRegisterRpc,
+  WsForkHubPushUnregisterRpc,
+  WsForkHubStatusRpc,
+  WsForkHubUpdateRpc,
+} from "./forkHub.ts";
 import {
   ProviderAuthCancelInput,
   ProviderAuthCompleteInput,
@@ -3124,4 +3133,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsForkSessionCatalogRpc,
   WsForkSessionResolveRpc,
   WsForkSessionRunRpc,
+  // fork: hub.
+  WsForkHubStatusRpc,
+  WsForkHubUpdateRpc,
+  WsForkHubForgetRpc,
+  WsForkHubPairRpc,
+  WsForkHubPushRegisterRpc,
+  WsForkHubPushUnregisterRpc,
 ).middleware(RpcScopeAuthorization);

@@ -23,6 +23,13 @@ export const hubMissing = NodeFS.existsSync(binary)
   ? null
   : "skipped: no hub binary, set T3_FORK_HUB_BIN to its path";
 
+/** Adds a PC to the files of a stopped hub and gives its secret. */
+export async function addPc(folder: string, name: string) {
+  const pc = await execute(binary, ["new-pc", name]);
+  NodeFS.appendFileSync(NodePath.join(folder, "pcs"), pc.stderr);
+  return pc.stdout.trim();
+}
+
 /** Starts the real hub on 127.0.0.1 with one PC. Port 0 takes a free port. */
 export async function startHub(port = 0, home?: string) {
   const folder = home ?? NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-hub-"));

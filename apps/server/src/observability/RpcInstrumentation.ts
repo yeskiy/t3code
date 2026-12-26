@@ -1,6 +1,7 @@
 import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
 import { FORK_DELEGATION_AGENTS_WS_METHODS } from "@t3tools/contracts/forkDelegationAgent"; // fork: delegation agent views
+import { FORK_HUB_WS_METHODS } from "@t3tools/contracts/forkHub"; // fork: hub
 import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts/forkSessionImport"; // fork: session import
 import { FORK_TOOL_CALL_WS_METHODS } from "@t3tools/contracts/forkToolCall"; // fork: Stop for one background task
 import { FORK_TRANSCRIPT_EDIT_WS_METHODS } from "@t3tools/contracts/forkTranscriptEdit"; // fork: transcript edit
@@ -42,6 +43,13 @@ const RPC_AGGREGATES = {
   [FORK_SESSION_IMPORT_WS_METHODS.catalog]: "workspace",
   [FORK_SESSION_IMPORT_WS_METHODS.resolve]: "workspace",
   [FORK_SESSION_IMPORT_WS_METHODS.run]: "workspace",
+  // fork: hub.
+  [FORK_HUB_WS_METHODS.status]: "auth",
+  [FORK_HUB_WS_METHODS.update]: "auth",
+  [FORK_HUB_WS_METHODS.forget]: "auth",
+  [FORK_HUB_WS_METHODS.pair]: "auth",
+  [FORK_HUB_WS_METHODS.pushRegister]: "auth",
+  [FORK_HUB_WS_METHODS.pushUnregister]: "auth",
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getTurnItem]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getTurnDiff]: "orchestration",

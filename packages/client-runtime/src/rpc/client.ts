@@ -20,6 +20,7 @@ import {
 import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { FORK_SESSION_IMPORT_WS_METHODS } from "@t3tools/contracts/forkSessionImport"; // fork: session import
+import { FORK_HUB_WS_METHODS } from "@t3tools/contracts/forkHub"; // fork: hub
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -95,7 +96,8 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.subscribeProjectClones
   | typeof WS_METHODS.terminalAttach
   | typeof WS_METHODS.terminalObserve
-  | typeof FORK_SESSION_IMPORT_WS_METHODS.catalog; // fork: session import streams its catalog
+  | typeof FORK_SESSION_IMPORT_WS_METHODS.catalog // fork: session import streams its catalog
+  | typeof FORK_HUB_WS_METHODS.status; // fork: hub
 
 export type EnvironmentStreamCommandRpcTag =
   | typeof WS_METHODS.chatGptHandoffSubscribe

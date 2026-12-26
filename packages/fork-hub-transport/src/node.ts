@@ -78,7 +78,8 @@ export interface HubHostInput {
   readonly target: string;
   readonly signal: AbortSignal;
   readonly admit: (request: HubStreamRequest) => 200 | 400 | 403;
-  readonly onHttpStatus?: (request: HubStreamRequest, status: number) => void;
+  /** The phone gets the answer after this ends, and gets no answer if it rejects. */
+  readonly onHttpStatus?: (request: HubStreamRequest, status: number) => void | Promise<void>;
   readonly onConnected?: (control: { readonly closePhone: (phone: string) => void }) => void;
 }
 
@@ -199,7 +200,7 @@ async function proxyHttp(
     void upload.catch(() => {});
     const response = await answer;
     const status = response.statusCode ?? 502;
-    local.input.onHttpStatus?.(request, status);
+    await local.input.onHttpStatus?.(request, status);
     await stream.head({ status, headers: responseHeaders(response) });
     for await (const chunk of response) await stream.write(chunk as Uint8Array);
     await stream.end();
@@ -268,7 +269,7 @@ async function proxyWebSocket(
     });
     if (refused) {
       const status = refused.statusCode ?? 502;
-      local.input.onHttpStatus?.(request, status);
+      await local.input.onHttpStatus?.(request, status);
       await stream.head({ open: false, status, headers: responseHeaders(refused) });
       return await stream.end();
     }

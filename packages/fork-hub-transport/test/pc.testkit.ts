@@ -97,7 +97,7 @@ export async function fixture(
       admitted.push(request);
       return options.admit?.(request) ?? 200;
     },
-    onHttpStatus: (_request, status) => statuses.push(status),
+    onHttpStatus: (_request, status) => void statuses.push(status),
     onConnected: ready.resolve,
   });
   const control = await Promise.race([
