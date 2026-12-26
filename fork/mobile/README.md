@@ -87,6 +87,18 @@ $bt = "$env:ANDROID_HOME\build-tools\37.0.0"
 & "$bt\apksigner.bat" verify --verbose --print-certs E:\t3m-out\t3-fork-arm64-v8a-release.apk
 ```
 
+## Signed Release
+
+T3's template signs a release with the public debug key, so anyone can build an update for it. `Sign-Apk.ps1` signs again with the own key and refuses a debug certificate. Keep the key and its password file outside the repository, with a backup. Without the key, no update of the installed app is possible.
+
+```powershell
+$env:T3CODE_FORK_MOBILE = '1'; $env:T3CODE_FORK_HUB_URL = 'https://<hub>'; $env:T3CODE_FORK_VERSION_CODE = '<number>'
+fork\mobile\Build-Apk.ps1 -Type Release -Abi arm64-v8a -Out <folder>
+fork\mobile\Sign-Apk.ps1 -Apk <folder>\t3-fork-arm64-v8a-release.apk -Keystore <key file> -PasswordFile <password file> -Out <folder>\t3-mobile.apk
+```
+
+`assets/app.config` in the APK still holds T3 names in its iOS part. Android does not read them.
+
 ## Build Times
 
 All runs used `BelowNormal` priority on a shared 32-thread PC. Each run executes `expo prebuild --clean` before Gradle.
