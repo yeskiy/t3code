@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FORK_VERSION_BASE: "0.1.19"
+  FORK_VERSION_BASE: "0.1.20"
 
 jobs:
   checks:
