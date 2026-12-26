@@ -20,13 +20,15 @@ describe("forkPullRequestLinkingInstructions", () => {
 
   it("points PR and CI work at the forge CLI while the PR work tools are off", () => {
     const off = forkPullRequestLinkingInstructions(PULL_REQUEST_LINKING_INSTRUCTIONS, false);
-    assert.notInclude(off, "When pull_request_* tools are listed");
+    assert.notInclude(off, "pull_request_* tools");
     assert.notInclude(off, "pull_request_create links for you");
-    assert.notInclude(off, "Host tools don't link for you.");
     assert.include(off, "Do PR and CI work with the forge CLI (gh, az repos pr) or the forge MCP");
-    assert.include(off, "Call link_pull_request anyway: a repeat is safe.");
+    assert.include(
+      off,
+      "Call link_pull_request anyway: a repeat is safe. If linking fails, say so.",
+    );
     assert.include(off, "Delegated children never watch");
-    assert.include(off, "call link_issue for each issue");
+    assert.include(off, "link_issue each issue");
     assert.isTrue(off.startsWith("<pull_request_linking>\n"));
     assert.isTrue(off.endsWith("\n</pull_request_linking>"));
     assert.include(

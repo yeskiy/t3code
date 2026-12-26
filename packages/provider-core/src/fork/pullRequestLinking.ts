@@ -1,6 +1,6 @@
-const TOOLS_ON_LINK_NOTE = "Host tools don't link for you.";
+const LINK_FAILURE_NOTE = "If linking fails, say so.";
 const TOOLS_ON_WORK_NOTE =
-  "When pull_request_* tools are listed, use them, ci_logs and ci_rerun for PRs and checks, not forge CLIs, unless the user asks. pull_request_create links for you.";
+  "Use listed pull_request_* tools, ci_logs and ci_rerun, not forge CLIs, unless asked. pull_request_create links for you.";
 
 // A shell `gh pr create` or `glab mr create` that prints the PR URL links it (PullRequestSyncReactor).
 const FORGE_CLI_LINK_NOTE =
@@ -15,7 +15,7 @@ export function forkPullRequestLinkingInstructions(
 ): string {
   return workTools === false
     ? instructions
-        .replace(TOOLS_ON_LINK_NOTE, FORGE_CLI_LINK_NOTE)
+        .replace(LINK_FAILURE_NOTE, `${FORGE_CLI_LINK_NOTE} ${LINK_FAILURE_NOTE}`)
         .replace(TOOLS_ON_WORK_NOTE, FORGE_CLI_WORK_NOTE)
     : instructions;
 }

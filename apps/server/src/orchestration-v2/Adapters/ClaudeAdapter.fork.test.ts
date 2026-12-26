@@ -132,7 +132,7 @@ const makeResultFrame = (input: {
     permission_denials: [],
     uuid: input.uuid,
     session_id: WAKE_NATIVE_SESSION,
-    ...(input.errors === undefined ? {} : { errors: input.errors }),
+    ...((input.subtype ?? "success") === "success" ? {} : { errors: input.errors ?? [] }),
     terminal_reason: input.terminalReason ?? "completed",
   });
 const wakeTaskStarted = claudeSdkFrame({

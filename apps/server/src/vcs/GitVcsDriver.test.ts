@@ -2827,7 +2827,8 @@ it.effect(
       yield* fileSystem.writeFileString(path.join(cwd, "swap"), "edited\n");
       const lockPath = path.join(cwd, ".git", "index.lock");
       yield* fileSystem.writeFileString(lockPath, "");
-      const lockedError = yield* prepareAndRestore.pipe(Effect.flip);
+      // fork: the restore waits between its retries on a held lock.
+      const lockedError = yield* prepareAndRestore.pipe(TestClock.withLive, Effect.flip);
       assert.strictEqual(lockedError._tag, "VcsProcessExitError");
       yield* fileSystem.remove(lockPath, { force: true });
 
