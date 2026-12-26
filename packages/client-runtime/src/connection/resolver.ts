@@ -29,6 +29,7 @@ import {
   mapRemoteEnvironmentError,
   profileMissingError,
 } from "./errors.ts";
+import { makeHubEndpoint } from "../fork/hub/hubProfile.ts"; // fork: hub
 import {
   PullRequestRoutingPermissions,
   pullRequestRoutingConnectionKey,
@@ -113,6 +114,7 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
 const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")(function* () {
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
+  const hubEndpoint = yield* makeHubEndpoint; // fork: hub
 
   return Effect.fn("clientRuntime.connection.broker.bearer")(function* (
     entry: ConnectionCatalogEntry & { readonly target: BearerConnectionTarget },
@@ -150,13 +152,14 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         }),
       ),
     );
+    const endpoint = yield* hubEndpoint(profile, credential); // fork: hub
     const authorized =
       credential._tag === "DpopConnectionCredential"
         ? yield* remote.authorizeDirectDpop({
             expectedEnvironmentId: target.environmentId,
             connectionId: credentialConnectionId(target.connectionId),
-            httpBaseUrl: profile.httpBaseUrl,
-            wsBaseUrl: profile.wsBaseUrl,
+            httpBaseUrl: endpoint.httpBaseUrl, // fork: hub
+            wsBaseUrl: endpoint.wsBaseUrl,
           })
         : yield* remote.authorizeBearer({
             expectedEnvironmentId: target.environmentId,

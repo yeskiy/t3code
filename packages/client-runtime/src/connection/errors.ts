@@ -5,6 +5,7 @@ import type { ManagedRelayClientError } from "../relay/managedRelay.ts";
 import { msg } from "gt-i18n";
 import { dpopFailureText, relayProtectedErrorText } from "../relay/errorPresentation.ts";
 import type { RemoteEnvironmentAuthError } from "../authorization/remote.ts";
+import { hubAttemptError } from "../fork/hub/hubHttp.ts"; // fork: hub
 import { NETWORK_BLOCKING_HINT } from "../errors/network.ts";
 import {
   detailFromError,
@@ -291,6 +292,8 @@ export function mapRemoteEnvironmentError(
   error: RemoteEnvironmentAuthError,
   connectionMethod: ClientConnectionMethod = "direct",
 ): ConnectionAttemptError {
+  const hubError = hubAttemptError(error); // fork: hub
+  if (hubError !== null) return hubError;
   const withNetworkHint = (cause: { readonly message: string }) => {
     if (connectionMethod !== "relay") return detailFromError(cause);
     const text = errorI18nMessage(cause);

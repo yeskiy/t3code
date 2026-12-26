@@ -11,6 +11,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { PreparedConnection } from "../connection/model.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
+import { forkHubNativeUrl } from "../fork/hub/nativeUrl.ts"; // fork: hub
 import { mintMediaTicket } from "./deviceHubAccess.ts";
 
 const TICKET_REFRESH_MARGIN_MS = 30_000;
@@ -45,7 +46,7 @@ export function createPreviewTunnelUrlReader<R, E>(input: {
             );
             url.searchParams.set("wsTicket", Redacted.value(ticket.ticket));
             return {
-              url: url.toString(),
+              url: forkHubNativeUrl(url.toString()), // fork: hub
               expiresAtMillis: DateTime.toEpochMillis(ticket.expiresAt),
             };
           }),

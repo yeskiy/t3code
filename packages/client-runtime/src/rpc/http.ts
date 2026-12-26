@@ -11,6 +11,7 @@ import {
   type EnvironmentRequestInvalidError,
   type EnvironmentResourceNotFoundError,
 } from "@t3tools/contracts/environmentHttp";
+import { guardHubRequest } from "../fork/hub/hubHttp.ts"; // fork: hub
 import * as HttpObservability from "@t3tools/shared/httpObservability";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -266,4 +267,5 @@ export const executeEnvironmentHttpRequest = <A, E, R>(
       }),
     ),
     Effect.catch((cause) => failRemoteRequest(requestUrl, cause)),
+    guardHubRequest(requestUrl), // fork: hub
   );

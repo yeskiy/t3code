@@ -37,6 +37,16 @@ import {
   SshConnectionRegistration,
 } from "./catalog.ts";
 import * as ConnectionCredentialStore from "./credentialStore.ts";
+import { HubGateway } from "../fork/hub/gateway.ts"; // fork: hub
+import {
+  hubAddressIsFixed,
+  hubConnectionId,
+  hubProfileFields,
+  openHubTarget,
+  phoneKeyMissing,
+  readHubLink,
+  withHubPairing,
+} from "../fork/hub/hubProfile.ts";
 import { mapRemoteDpopEnvironmentError, mapRemoteEnvironmentError } from "./errors.ts";
 import {
   BearerConnectionTarget,
@@ -148,7 +158,8 @@ function differentMachineError(label: string) {
 const preparePairingRegistration = Effect.fn(
   "clientRuntime.connection.onboarding.preparePairingRegistration",
 )(function* (input: PairingConnectionInput) {
-  const target = yield* resolvePairingTarget(input);
+  const hub = yield* readHubLink(input.pairingUrl); // fork: hub
+  const target = hub ? yield* openHubTarget(hub) : yield* resolvePairingTarget(input);
   const presentation = yield* ClientCapabilities.ClientPresentation;
   const descriptor = yield* fetchRemoteEnvironmentDescriptor({
     httpBaseUrl: target.httpBaseUrl,
@@ -160,7 +171,9 @@ const preparePairingRegistration = Effect.fn(
   ) {
     return yield* differentMachineError(descriptor.label);
   }
-  const connectionId = bearerConnectionId(descriptor.environmentId, target.httpBaseUrl);
+  const connectionId = hub
+    ? hubConnectionId(descriptor.environmentId) // fork: hub
+    : bearerConnectionId(descriptor.environmentId, target.httpBaseUrl);
   const route = {
     target: new BearerConnectionTarget({
       environmentId: descriptor.environmentId,
@@ -173,6 +186,7 @@ const preparePairingRegistration = Effect.fn(
       label: descriptor.label,
       httpBaseUrl: target.httpBaseUrl,
       wsBaseUrl: target.wsBaseUrl,
+      ...(hub ? hubProfileFields(hub) : {}), // fork: hub
     }),
   };
   // The registry checks again under its lease; this early check keeps a refused code unspent.
@@ -219,6 +233,7 @@ const preparePairingRegistration = Effect.fn(
       }),
     });
   }
+  if (hub) return yield* phoneKeyMissing(); // fork: hub
   const access = yield* bootstrapRemoteBearerSession({
     httpBaseUrl: target.httpBaseUrl,
     credential: target.credential,
@@ -437,6 +452,8 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     });
   }
 
+  if (entry.profile.value.hub) return yield* hubAddressIsFixed(); // fork: hub
+
   const credential = options.credential;
   if (Option.isNone(credential)) {
     return yield* new ConnectionBlockedError({
@@ -552,6 +569,7 @@ export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const ssh = yield* ClientCapabilities.SshEnvironmentGateway;
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
+  const hub = yield* HubGateway; // fork: hub
 
   // Provisioning retains the delegated onboarding operation spans.
   return ConnectionOnboarding.of({
@@ -559,6 +577,7 @@ export const make = Effect.gen(function* () {
       function* (input) {
         return yield* registerPairingConnection(input);
       },
+      withHubPairing(hub), // fork: hub
       Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
       Effect.provideService(ClientCapabilities.ClientPresentation, presentation),
       Effect.provideService(HttpClient.HttpClient, httpClient),

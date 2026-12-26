@@ -14,6 +14,7 @@ import {
   type ConnectionCatalogEntry,
   type ConnectionRoute,
 } from "./catalog.ts";
+import { HUB_ROUTE_LABEL, hubOf } from "../fork/hub/hubProfile.ts"; // fork: hub
 import {
   BearerConnectionTarget,
   type ConnectionTarget,
@@ -107,6 +108,7 @@ export function entryWithLabel(
 }
 
 export function routeHttpBaseUrl(route: ConnectionRoute): string | null {
+  if (hubOf(route)) return null; // fork: hub
   if (route.target._tag === "PrimaryConnectionTarget") return route.target.httpBaseUrl;
   const profile = Option.getOrNull(route.profile);
   return profile?._tag === "BearerConnectionProfile" ? profile.httpBaseUrl : null;
@@ -253,6 +255,7 @@ function routeAddressKey(route: ConnectionRoute): string | null {
   const profile = Option.getOrNull(route.profile);
   switch (profile?._tag) {
     case "BearerConnectionProfile":
+      if (profile.hub) return `hub:${profile.hub.peerId}`; // fork: hub
       return `bearer:${profile.httpBaseUrl.replace(/\/+$/, "")}`;
     case "SshConnectionProfile":
       return `ssh:${sshTargetKey(profile.target)}`;
@@ -292,6 +295,7 @@ export function addressLabelText(
 
 /** @public */
 export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {
+  if (hubOf(route)) return HUB_ROUTE_LABEL; // fork: hub
   const kind = connectionRouteKind(route);
   switch (kind) {
     case "relay":
@@ -337,6 +341,7 @@ export function mergeLearnedRoutes(input: {
   const { entry } = input;
   const active = input.activeRoute.target;
   const saved = connectionRoutes(entry);
+  if (saved.some(hubOf)) return null; // fork: hub
   if (active._tag !== "RelayConnectionTarget" && active._tag !== "BearerConnectionTarget") {
     return null;
   }
@@ -477,6 +482,7 @@ export function sendsTokenInClear(
 /** Routes a connect may use: none sends a paired token over plain HTTP it wasn't paired over. */
 export function usableRoutes(entry: ConnectionCatalogEntry): ReadonlyArray<ConnectionRoute> {
   const routes = connectionRoutes(entry);
+  if (routes.some(hubOf)) return routes.filter((route) => !isLearned(route)); // fork: hub
   return routes.filter((route) => !sendsTokenInClear(routes, route));
 }
 

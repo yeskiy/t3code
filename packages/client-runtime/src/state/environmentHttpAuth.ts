@@ -17,6 +17,7 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection, PreparedHttpAuthorization } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { shownRequestUrl } from "../fork/hub/hubHttp.ts"; // fork: hub
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import {
   executeEnvironmentHttpRequest,
@@ -341,7 +342,7 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
           Effect.andThen(
             Effect.fail(
               new RemoteEnvironmentAuthTimeoutError({
-                requestUrl: requestUrlFor(httpBaseUrl),
+                requestUrl: shownRequestUrl(requestUrlFor(httpBaseUrl)), // fork: hub
                 timeoutMs: input.timeoutMs,
               }),
             ),

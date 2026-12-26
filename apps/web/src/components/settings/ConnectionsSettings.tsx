@@ -147,6 +147,7 @@ import {
   ALL_CLIENTS_SECTION_ID,
   type PairingLinkSharing,
 } from "./AccessClientsSettings";
+import { ForkHubSection } from "~/fork/hub/ForkHubSection"; // fork: hub
 import {
   CloudLinkRow,
   CloudRemoteEnvironmentRows,
@@ -278,12 +279,15 @@ function AccessSettings() {
           accessEnvironmentId={accessEnvironmentId}
           renderClients={({ createLink, sharing }) =>
             accessEnvironmentId === null ? null : (
-              <AccessClientsSettings
-                environmentId={accessEnvironmentId}
-                createLink={createLink}
-                sharing={sharing}
-                {...links}
-              />
+              <>
+                <AccessClientsSettings
+                  environmentId={accessEnvironmentId}
+                  createLink={createLink}
+                  sharing={sharing}
+                  {...links}
+                />
+                <ForkHubSection environmentId={accessEnvironmentId} /> {/* fork: hub */}
+              </>
             )
           }
           createsLink={target === CREATE_LINK_TARGET}
