@@ -204,6 +204,14 @@ export class HubStream {
   }
 }
 
+/** The connection ended before it could take a new stream, so nothing of the stream was sent. */
+// oxlint-disable-next-line effecttsgo/extends-native-error -- The client catches this error outside Effect.
+export class HubChannelClosedError extends Error {
+  constructor() {
+    super("The hub connection is closed.");
+  }
+}
+
 export type OpenHandler = (stream: HubStream, metadata: unknown) => Promise<void>;
 
 export class HubChannel {
@@ -226,14 +234,19 @@ export class HubChannel {
   }
 
   async open(metadata: unknown): Promise<HubStream> {
-    if (this.closed) throw new Error("The hub connection is closed.");
+    if (this.closed) throw new HubChannelClosedError();
     if (this.streams.size >= MAX_STREAMS || this.nextId > 0xffffffff)
       throw new Error("Too many hub streams are open.");
     const payload = jsonBytes(metadata);
     if (payload.length > FRAME_BYTES) throw new Error("The hub request head is too large.");
     const stream = new HubStream(this.nextId++, this);
     this.streams.set(stream.id, stream);
-    await this.send(FrameKind.Open, stream.id, payload);
+    try {
+      await this.send(FrameKind.Open, stream.id, payload);
+    } catch {
+      this.close();
+      throw new HubChannelClosedError();
+    }
     return stream;
   }
 

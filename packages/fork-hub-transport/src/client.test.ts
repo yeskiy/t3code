@@ -65,6 +65,28 @@ describe("connection failures", () => {
 });
 
 describe("requests", () => {
+  it("connects again when the saved connection just closed", async () => {
+    await using test = await fixture();
+    const sockets: WebSocket[] = [];
+    const client = new EncryptedHubClient({
+      session: async () => test.hub.session,
+      identity: async () => test.phone.privateKey,
+      socketFactory: (url) => {
+        const socket = new WebSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+    });
+    client.register(test.address);
+    expect((await client.fetch(`${test.base}/a`)).status).toBe(200);
+    // The socket is closing, and its close event did not arrive yet.
+    sockets[0]!.close();
+    expect((await client.fetch(`${test.base}/b`)).status).toBe(200);
+    expect(sockets).toHaveLength(2);
+    expect(test.local.requests.map(({ url }) => url)).toEqual(["/a", "/b"]);
+    client.dispose();
+  });
+
   it("sends a body as bytes and as an async iterable", async () => {
     await using test = await fixture();
     const send = async (body: Uint8Array | AsyncIterable<Uint8Array>) => {

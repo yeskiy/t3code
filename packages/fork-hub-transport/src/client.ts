@@ -1,5 +1,5 @@
 // Adapted from njzydark/t3code (MIT). See NOTICE.md.
-import { HubChannel, type HubStream } from "./channel.ts";
+import { HubChannel, HubChannelClosedError, type HubStream } from "./channel.ts";
 import {
   FrameKind,
   HUB_VERSION,
@@ -239,8 +239,17 @@ export class EncryptedHubClient {
   private async openStream(url: string, metadata: object, signal?: AbortSignal) {
     const route = this.routeForUrl(url);
     if (!route) throw new Error("The address does not belong to a paired PC.");
-    const channel = await abortable(this.channel(route), signal);
-    return channel.open({ ...metadata, path: hubRequestPath(url) });
+    const head = { ...metadata, path: hubRequestPath(url) };
+    const opening = this.channel(route);
+    const channel = await abortable(opening, signal);
+    try {
+      return await channel.open(head);
+    } catch (error) {
+      if (!(error instanceof HubChannelClosedError)) throw error;
+    }
+    // The other side closed the saved connection, and the close event is still on its way.
+    if (this.channels.get(route)?.opening === opening) this.channels.delete(route);
+    return (await abortable(this.channel(route), signal)).open(head);
   }
 
   private channel(route: string): Promise<HubChannel> {
