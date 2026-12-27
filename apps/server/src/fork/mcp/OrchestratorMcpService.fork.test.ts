@@ -29,6 +29,7 @@ import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService
 import * as ServerSettings from "../../serverSettings.ts";
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as RemoteDelegation from "../../peer/RemoteDelegation.ts";
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import type { McpInvocationScope } from "../../mcp/McpInvocationContext.ts";
 import * as OrchestratorMcpService from "../../mcp/OrchestratorMcpService.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -47,6 +48,8 @@ const layerOrchestratorService = OrchestratorMcpService.layer.pipe(
   // fork: agent definitions
   Layer.provide(forkDelegationAgentsLayerEmpty),
 );
+
+const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
 
 describe("OrchestratorMcpService fork delegation rules", () => {
   const parentThreadId = ThreadId.make("thread:mcp-providers-parent");
@@ -330,6 +333,7 @@ You are a read-only research agent.
               Layer.mock(SecretRequests.SecretRequests)({}),
               layerServerConfig,
               Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+              layerDatabase,
               Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
             ),
           ),
@@ -561,6 +565,7 @@ Write content.
                 delegate: () =>
                   Ref.update(remoteDelegateCalls, (count) => count + 1).pipe(Effect.as({ taskId })),
               }),
+              layerDatabase,
               Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
             ),
           ),
@@ -690,6 +695,7 @@ Write content.
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             hasReceipt: () => Effect.succeed(false),
+            hasAcceptedReceipt: () => Effect.succeed(false),
             assertProviderInstanceEnabled: () => Effect.void,
             getThreadRecords: () => Effect.succeed(parentProjection([])),
             dispatch: () =>
@@ -718,6 +724,7 @@ Write content.
           Layer.mock(SecretRequests.SecretRequests)({}),
           layerServerConfig,
           Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          layerDatabase,
           Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
         );
         const [delegated, created] = yield* Effect.gen(function* () {

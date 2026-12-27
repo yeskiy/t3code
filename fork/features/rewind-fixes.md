@@ -6,7 +6,11 @@ Fixes for conversation rewind after failed runs, stopped turns without replies, 
 
 ### Part A: Prompt uuid cursor for started Claude turns without a reply
 
-Port of upstream PR `pingdotgg/t3code#41126`. When a Claude turn ends without an assistant message cursor, `claudeTranscriptCursor` records the prompt uuid if Claude started the prompt, the turn sent no steers, and the turn is not a resume. That lets a later rewind pin the prompt uuid and clears a pinned rollback head once the turn wrote to the transcript.
+When a Claude turn ends without an assistant message cursor, the prompt uuid is its cursor if Claude started the prompt and the turn sent no steers.
+
+- **Stopped turn:** upstream (PR #66116) records `<native turn id>:prompt:<prompt uuid>`. A rewind uses the uuid only when the transcript of the session holds it.
+- **Other turns, for example a failed one:** `claudeTranscriptCursor` records the bare prompt uuid, except for a resume turn. It also clears a pinned rollback head once a started prompt wrote to the transcript.
+- **Fork use of a stopped prompt:** `forkClaudeTurnCursor` reads the uuid for the Part B fallback, the Part H placement, and a thread fork from a stopped turn. With `forkEarlierCursorFallback`, `rollbackThread` also looks for the prompt in the older sessions of a recovered thread.
 
 ### Part B: Opt-in earlier-cursor fallback
 
@@ -67,7 +71,7 @@ A recovery to a fresh Claude session keeps the same provider thread row and only
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/provider-core/src/server/ProviderAdapter.ts`          | `forkEarlierCursorFallback` on rollback input and `forkDroppedPrompts` on thread snapshot                                                                                                             |
 | `packages/contracts/src/orchestrationV2.ts`                     | `forkRollbackDroppedPrompts` on `OrchestrationV2AppThread`                                                                                                                                            |
-| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`    | Part A `claudeTranscriptCursor`; Part B/E earlier-cursor fallback and `forkDroppedPrompts`                                                                                                            |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`    | Part A `claudeTranscriptCursor` and `forkClaudeTurnCursor`; Part B/E earlier-cursor fallback and `forkDroppedPrompts`                                                                                 |
 | `apps/server/src/orchestration-v2/CheckpointRollbackService.ts` | Pass `forkEarlierCursorFallback: true` and project `forkRollbackDroppedPrompts`                                                                                                                       |
 | `apps/server/src/orchestration-v2/Orchestrator.ts`              | Clear `forkRollbackDroppedPrompts` on a new rollback request                                                                                                                                          |
 | `apps/server/src/orchestration-v2/EffectWorker.ts`              | Read `ForkRollbackFailureClientMessage` for rollback failure messages                                                                                                                                 |
@@ -91,13 +95,13 @@ A recovery to a fresh Claude session keeps the same provider thread row and only
 
 ## Turn off
 
-| Part   | How to turn off                                                                                                                            |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Part A | Remove `claudeTranscriptCursor` calls in `ClaudeAdapter.ts` (or drop once upstream merges PR #41126)                                       |
-| Part B | Remove `forkEarlierCursorFallback: true` from `CheckpointRollbackService.ts`                                                               |
-| Part C | Remove the Part C handoff boundary hooks                                                                                                   |
-| Part D | Remove `Layer.provide(layerForkRollbackFailureClientMessage)` from `runtimeLayer.ts`                                                       |
-| Part E | Remove `notifyForkRollbackDroppedPrompts` from `chatViewSend.ts` and `forkRollbackDroppedPrompts` from `CheckpointRollbackService.ts`      |
-| Part F | Remove `backfillFailedRunCheckpointsOnStartup` from `server.ts`                                                                            |
-| Part G | Remove the `restoreCheckpoint` retry branch from `VcsProcess.run` in `VcsProcess.ts`                                                       |
-| Part H | Remove the Part H `// fork:` hooks in `ClaudeAdapter.ts` and `ProviderTurnStartService.ts`, and the `sameSession` argument of the fallback |
+| Part   | How to turn off                                                                                                                                     |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Part A | Remove `claudeTranscriptCursor` and `forkClaudeTurnCursor` in `ClaudeAdapter.ts`. Upstream then still covers a turn that was stopped before a reply |
+| Part B | Remove `forkEarlierCursorFallback: true` from `CheckpointRollbackService.ts`                                                                        |
+| Part C | Remove the Part C handoff boundary hooks                                                                                                            |
+| Part D | Remove `Layer.provide(layerForkRollbackFailureClientMessage)` from `runtimeLayer.ts`                                                                |
+| Part E | Remove `notifyForkRollbackDroppedPrompts` from `chatViewSend.ts` and `forkRollbackDroppedPrompts` from `CheckpointRollbackService.ts`               |
+| Part F | Remove `backfillFailedRunCheckpointsOnStartup` from `server.ts`                                                                                     |
+| Part G | Remove the `restoreCheckpoint` retry branch from `VcsProcess.run` in `VcsProcess.ts`                                                                |
+| Part H | Remove the Part H `// fork:` hooks in `ClaudeAdapter.ts` and `ProviderTurnStartService.ts`, and the `sameSession` argument of the fallback          |

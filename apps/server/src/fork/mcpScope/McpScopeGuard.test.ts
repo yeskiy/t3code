@@ -33,6 +33,7 @@ import { FeedbackStore } from "../../feedback/FeedbackStore.ts";
 import { GitManager } from "../../git/GitManager.ts";
 import { GitWorkflowService } from "../../git/GitWorkflowService.ts";
 import { IssueService } from "../../issue/IssueService.ts";
+import * as LaunchNotices from "../../mcp/LaunchNotices.ts";
 import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpSessionRegistry from "../../mcp/McpSessionRegistry.ts";
@@ -57,6 +58,7 @@ import { PeerForwarding } from "../../peer/PeerForwarding.ts";
 import { PeerLinkRequests } from "../../peer/PeerLinkRequests.ts";
 import { PeerLinks } from "../../peer/PeerLinks.ts";
 import { RemoteDelegation } from "../../peer/RemoteDelegation.ts";
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import { PreviewManager } from "../../preview/Manager.ts";
 import { PreviewBrowser } from "../../preview/PreviewBrowser.ts";
 import { ManagedProjectFolders } from "../../project/ManagedProjectFolders.ts";
@@ -115,6 +117,8 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(PullRequestSyncReactor)({}),
   Layer.mock(GitManager)({}),
   Layer.mock(RemoteDelegation)({}),
+  Layer.mock(LaunchNotices.LaunchNotices)({}),
+  SqlitePersistence.layerMemory,
   Layer.mock(ScheduledTaskService)({}),
   Layer.mock(SecretRequests)({}),
   ServerConfig.layerTest(process.cwd(), { prefix: "t3-fork-mcp-scope-" }),

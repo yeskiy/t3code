@@ -31,6 +31,7 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
 - **Orchestrator and run execution (`apps/server/src/fork/ForkStopScope.ts`, `Orchestrator.ts`, `ProviderTurnControlService.ts`, `EffectOutbox.ts`, `EffectWorker.ts`, `RunExecutionService.ts`):**
   - On an active run (`preparing`, `starting`, `running`), `scope: "turn"` holds the queue and interrupts only the active turn. It keeps pull request watches, delegated tasks, delegated completion wakes, and background work on other provider threads.
   - On a run that is not active (`waiting`, `completed`, or another ended status), `scope: "turn"` is a late Stop. It ends no subagent, background command, pull request watch, or delegated task, writes no "Stopped by user" item, and returns no error. Only an omitted scope or `"all"` stops background work. While the checkpoint capture of the last turn is open, `holdRunAwaitingCapture` shows the run as `waiting`, so a Stop in that window is late too.
+  - While a new turn starts, `scope: "turn"` sends no interrupt for earlier background work, also not for a superseded turn that already ended. A superseded turn that still runs gets a turn-scoped interrupt.
   - A late `scope: "turn"` Stop still holds the queued messages, the same as a Stop in time, so no new turn starts right after it. **Resume** or the next user message releases them. Queued reports of finished background work are held too. A Stop in time cancels these reports.
   - `thread.stop` with `scope: "turn"` never selects a run for its background work. If the interrupt of an active turn fails, it marks that run as stopped, holds the queue, and keeps the background work.
   - `dispatchRunInterrupt` checks the run status in its own read, under the thread lock (`turnStopIsLate`). If the turn ends after the commit, `ProviderTurnControlService` sends no interrupt for a provider turn that is not running. Then `thread.background-work.settle` keeps the background work that the live session still reports.
@@ -47,7 +48,7 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
 
 ## Tests
 
-`apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.fork.test.ts` tests the turn-scoped Stop in the Claude adapter (describe block "turn-scoped Stop"). `apps/server/src/fork/ForkStopScope.test.ts` and `apps/server/src/fork/ForkTurnScopedStop.integration.test.ts` test the server side.
+`apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.fork.test.ts` tests the turn-scoped Stop in the Claude adapter (describe block "turn-scoped Stop"). `apps/server/src/fork/ForkStopScope.test.ts`, `apps/server/src/fork/ForkTurnScopedStop.integration.test.ts`, and `apps/server/src/fork/ForkTurnStopDuringStart.test.ts` test the server side.
 
 ## What the user and model see after Stop
 

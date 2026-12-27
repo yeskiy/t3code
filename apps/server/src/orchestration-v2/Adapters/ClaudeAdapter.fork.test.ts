@@ -1288,8 +1288,14 @@ describe("ClaudeAdapter fork background work and rewind", () => {
     "rolls back to a turn stopped after Claude started its prompt but before any reply",
     () =>
       Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const configDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-fork-stopped-" });
+        const projectDir = path.join(configDir, "projects", "-workspace");
+        yield* fileSystem.makeDirectory(projectDir, { recursive: true });
         const harness = yield* makeForkClaudeHarness({
           close: Effect.void,
+          environment: { CLAUDE_CONFIG_DIR: configDir },
         });
         const stoppedInput = harness.turnInput({
           providerThread: harness.providerThread,
@@ -1297,6 +1303,10 @@ describe("ClaudeAdapter fork background work and rewind", () => {
           text: "Explain the build.",
         });
         yield* harness.runtime.startTurn(stoppedInput);
+        yield* fileSystem.writeFileString(
+          path.join(projectDir, `${WAKE_NATIVE_SESSION}.jsonl`),
+          `{"type":"user","uuid":"${harness.promptUuid(0)}","sessionId":"${WAKE_NATIVE_SESSION}"}\n`,
+        );
         yield* harness.offerAndWait(
           claudeSdkFrame({
             type: "command_lifecycle",
@@ -1590,6 +1600,30 @@ describe("ClaudeAdapter fork background work and rewind", () => {
           const opened = serein.harness.getOpenedOptions();
           assert.equal(opened?.resume, SESSION_A);
           assert.equal(opened?.resumeSessionAt, CURSOR_RUN_35);
+        }),
+      ).pipe(Effect.provide(layerAdapterTest)),
+    );
+
+    it.effect("rolls back to a stopped prompt in the older session that holds it", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const serein = yield* makeSereinHarness;
+          const stopped: OrchestrationV2ProviderTurn = {
+            ...serein.turns[1]!,
+            status: "interrupted",
+            nativeTurnRef: {
+              driver: ClaudeAdapter.CLAUDE_PROVIDER,
+              nativeId: `turn:run-attempt:serein:ordinal:35:prompt:${CURSOR_RUN_35}`,
+              strength: "weak",
+            },
+          };
+          const rolledBack = yield* serein.rollbackTo(serein.recovered, stopped, 35);
+          assert.equal(rolledBack.providerThread.nativeThreadRef?.nativeId, SESSION_A);
+          assert.equal(
+            rolledBack.providerThread.nativeConversationHeadRef?.nativeId,
+            CURSOR_RUN_35,
+          );
+          assert.isUndefined(rolledBack.forkDroppedPrompts);
         }),
       ).pipe(Effect.provide(layerAdapterTest)),
     );
