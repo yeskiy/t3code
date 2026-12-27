@@ -111,6 +111,7 @@ import * as ProviderRegistry from "./ProviderRegistry.ts";
 import budget from "./agentContextBudget.json" with { type: "json" };
 // fork: agent definitions
 import { forkDelegationAgentsLayerEmpty } from "../fork/delegationAgents/delegationHooks.ts";
+import { layerTestPush } from "../fork/hub/ForkHubPush.testkit.ts"; // fork: hub
 
 const layerOfflineHttpClient = Layer.succeed(
   HttpClient.HttpClient,
@@ -187,6 +188,7 @@ const layerRoot = Layer.mergeAll(
   Layer.succeed(WorkflowForge.WorkflowForge, WorkflowForge.unavailable),
   // fork: agent definitions
   forkDelegationAgentsLayerEmpty,
+  layerTestPush(), // fork: hub
 );
 
 const layerBase = Layer.mergeAll(

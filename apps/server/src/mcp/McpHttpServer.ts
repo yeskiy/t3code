@@ -131,6 +131,8 @@ import {
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
+import * as ForkPhoneHandlers from "../fork/mcp/phoneHandlers.ts"; // fork: hub
+import { PhoneToolkit } from "../fork/mcp/phoneTools.ts"; // fork: hub
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
@@ -1667,6 +1669,12 @@ const layerWorkflowToolkit = servedToolkitRegistration(WorkflowToolkit, Workflow
 
 export const layerMessageToolkit = servedToolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
+// fork: hub
+export const layerForkPhoneToolkit = servedToolkitRegistration(
+  PhoneToolkit,
+  ForkPhoneHandlers.layer,
+);
+
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
@@ -1793,6 +1801,7 @@ export const layerTools = Layer.mergeAll(
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
+  layerForkPhoneToolkit, // fork: hub
 );
 
 const enabledWhenFallbackClient = {

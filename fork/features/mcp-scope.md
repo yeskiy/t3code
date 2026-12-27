@@ -4,7 +4,7 @@ Control which T3 Code MCP tool groups and single tools each provider instance re
 
 ## Problem
 
-T3 Code registers 102 MCP tools on `/mcp` and injects the `t3-code` MCP server into every agent session it starts. Users may want to reduce context size, keep an agent focused on local coding tools, or turn T3 Code's MCP integration off for a specific provider.
+T3 Code registers 103 MCP tools on `/mcp` and injects the `t3-code` MCP server into every agent session it starts. Users may want to reduce context size, keep an agent focused on local coding tools, or turn T3 Code's MCP integration off for a specific provider.
 
 ## How tools reach providers today
 
@@ -54,18 +54,21 @@ When a provider is set to `Off`, the T3 MCP server is not attached at all and al
 | `pullRequests`   | Pull requests and CI (18)     | `link_pull_request`, `link_pull_requests`, `unlink_pull_request`, `unlink_pull_requests`, `list_thread_pull_requests`, `watch_pull_request`, `unwatch_pull_request`, `write_pull_request_guides`, `read_pull_request_guide`, `pull_request_read`, `pull_request_list`, `pull_request_create`, `pull_request_update`, `pull_request_respond`, `pull_request_review`, `pull_request_merge`, `ci_logs`, `ci_rerun`                                             |
 | `issues`         | Issues (8)                    | `list_issues`, `read_issue`, `create_issue`, `comment_on_issue`, `set_issue_state`, `link_issue`, `unlink_issue`, `list_thread_issues`                                                                                                                                                                                                                                                                                                                      |
 | `secrets`        | Secret requests (1)           | `request_secret`                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `phoneMessages`  | Phone messages (1)            | `t3_notify_phone`                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `scheduledTasks` | Scheduled tasks (4)           | `schedule_task`, `list_scheduled_tasks`, `delete_scheduled_task`, `run_scheduled_task_now`                                                                                                                                                                                                                                                                                                                                                                  |
 | `environments`   | Environments (8)              | `t3_environment_read`, `t3_environment_preferences_update`, `t3_environment_links`, `t3_environment_link`, `t3_environment_unlink`, `t3_feedback`, `t3_mcp_servers_read`, `t3_mcp_server_update`                                                                                                                                                                                                                                                            |
 | `themes`         | Themes (2)                    | `t3_theme_read`, `t3_theme_set`                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## Presets
 
-- **Full** (default): all 13 groups and core tools. Existing environment, project, forge, and subagent restrictions still apply.
-- **Standard**: `worktrees`, `preview`, `html`, `devices`, `pullRequests`, `issues`, `secrets`, and core tools. Disables cross-thread orchestration (`delegation`, `threads`), project management (`projects`), `scheduledTasks`, `environments`, and `themes`.
+- **Full** (default): all 14 groups and core tools. Existing environment, project, forge, and subagent restrictions still apply.
+- **Standard**: `worktrees`, `preview`, `html`, `devices`, `pullRequests`, `issues`, `secrets`, `phoneMessages`, and core tools. Disables cross-thread orchestration (`delegation`, `threads`), project management (`projects`), `scheduledTasks`, `environments`, and `themes`.
 - **Minimal**: core tools only (`send_to_user`, `t3_submit_output`, `tool_call`, `tool_search`).
 - **Off**: no T3 MCP server injected into sessions; any existing session sees an empty tool list and every `tools/call` fails.
 
 Toggling individual switches selects **Custom** whenever the enabled groups do not match a preset.
+
+A custom scope stores each group. When a new version adds a group, an older custom scope has no value for it. Such a group is off, except `phoneMessages`, which is on (`ON_WHEN_NOT_SAVED`). Each key in `groups` must stay optional in the schema, because one missing key would make the whole `settings.json` unreadable.
 
 ## Single tools
 

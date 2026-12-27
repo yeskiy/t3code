@@ -33,7 +33,7 @@ export const FORK_MCP_PRESET_OPTIONS: ReadonlyArray<ForkMcpPresetOption> = [
     id: "standard",
     label: "Standard",
     description:
-      "Browser preview, HTML visuals, devices, worktrees, pull requests, issues, secrets, and core tools.",
+      "Browser preview, HTML visuals, devices, worktrees, pull requests, issues, secrets, phone messages, and core tools.",
   },
   {
     id: "minimal",

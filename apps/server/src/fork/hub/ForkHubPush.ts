@@ -17,6 +17,7 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as SessionStore from "../../auth/SessionStore.ts";
@@ -27,6 +28,7 @@ import type { AgentAwarenessRelay } from "../../relay/AgentAwarenessRelay.ts";
 import { forkParked } from "../../serverActivation.ts";
 import * as ForkHub from "./ForkHub.ts";
 import { decideDelivery } from "./hubAlerts.ts";
+import { HubMessageError, makeMessageLimit, messageData } from "./hubMessage.ts";
 import { type AcceptActivity, startHubPublisher } from "./hubPublisher.ts";
 import {
   makePushStore,
@@ -44,6 +46,10 @@ import {
 
 /** Waits of 1, 2, 4, 8, and 16 seconds. After them, the next change sends the card. */
 const CARD_RETRY = { schedule: Schedule.exponential("1 second"), times: 5 };
+
+/** The wait before the one repeat of a message. */
+const MESSAGE_RETRY_WAIT = "1 second";
+const DEFAULT_MESSAGE_TITLE = "T3 Code";
 
 interface Phone {
   registration: Registration;
@@ -71,6 +77,11 @@ export class ForkHubPush extends Context.Service<
       input: ForkHubPushRegisterInput,
     ) => Effect.Effect<void, ForkHubError>;
     readonly unregister: (sessionId: AuthSessionId) => Effect.Effect<void, ForkHubError>;
+    /** Shows a text of a thread on each phone with alerts. It never sends the text later. */
+    readonly notify: (
+      threadId: ThreadId,
+      input: { readonly message: string; readonly title?: string },
+    ) => Effect.Effect<{ readonly sent: number; readonly phones: number }, HubMessageError>;
   }
 >()("t3/fork/hub/ForkHubPush") {}
 
@@ -111,6 +122,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const environment = yield* ServerEnvironment.ServerEnvironmentIdentity;
   const random = yield* SecureRandom.SecureRandom;
+  const fetch = yield* FetchHttpClient.Fetch;
   const store = makePushStore(yield* ServerSecretStore.ServerSecretStore);
   const serviceScope = yield* Scope.Scope;
   const lock = yield* Semaphore.make(1);
@@ -124,6 +136,7 @@ const make = Effect.gen(function* () {
   const waitTimes = new Map<ThreadId, { readonly from: string; readonly to: string }>();
   const saved = yield* store.load;
   const progress = yield* store.loadProgress;
+  const messageLimit = makeMessageLimit();
   const live: {
     running: Running | undefined;
     /** The hub and the secret that got the answer 401. Only another value starts the alerts. */
@@ -232,12 +245,19 @@ const make = Effect.gen(function* () {
       kind: delivery.kind,
       collapse,
       sealed,
-    });
+    }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
     yield* reportStatus(outcome, status);
     if (outcome !== "refused") return outcome;
     live.refused = keyOf(uplink);
     yield* changed;
     return "retry" as const;
+  });
+
+  /** Removes a phone that Firebase does not know. False when a new token came in the meantime. */
+  const removeUnregistered = Effect.fnUntraced(function* (phone: Phone, used: Registration) {
+    if (phone.registration.token !== used.token) return false;
+    yield* removePhones([phone.registration.sessionId]).pipe(lock.withPermit, Effect.ignore);
+    return true;
   });
 
   /** Gives one change, or the present card for null. False asks for a repeat. */
@@ -281,10 +301,7 @@ const make = Effect.gen(function* () {
       if (outcome === "retry") return false;
       if (outcome === "dropped") return take(memory);
       if (outcome === "sent") return take(decided.next);
-      // A new token can arrive while the hub answers for the old one.
-      if (phone.registration.token !== registration.token) return false;
-      yield* removePhones([phone.registration.sessionId]).pipe(lock.withPermit, Effect.ignore);
-      return true;
+      return yield* removeUnregistered(phone, registration);
     },
     (effect, phone) => phone.turn.withPermit(effect),
   );
@@ -477,7 +494,80 @@ const make = Effect.gen(function* () {
     Effect.uninterruptible,
   );
 
-  return ForkHubPush.of({ register, unregister });
+  /** Sends a message to one phone, if its session may still get it. */
+  const sendMessage = Effect.fnUntraced(function* (
+    phone: Phone,
+    message: Omit<Parameters<typeof messageData>[0], "recipient">,
+  ): Effect.fn.Return<SendOutcome, ForkHubError> {
+    yield* dropEndedSessions.pipe(lock.withPermit);
+    if (!isRegistered(phone)) return "unregistered";
+    const { registration } = phone;
+    const outcome = yield* send(registration, {
+      kind: "alert",
+      data: messageData({
+        ...message,
+        recipient: { ...registration, source: yield* environment.getEnvironmentId },
+      }),
+    });
+    if (outcome !== "unregistered" || !isRegistered(phone)) return outcome;
+    return (yield* removeUnregistered(phone, registration)) ? outcome : "retry";
+  });
+
+  const notify: ForkHubPush["Service"]["notify"] = Effect.fn("ForkHubPush.notify")(
+    function* (threadId, input) {
+      if ((yield* hub.uplink) === null) return yield* new HubMessageError({ reason: "no-hub" });
+      const targets = [...phones.values()].filter(
+        ({ registration }) => registration.preferences.notificationsEnabled,
+      );
+      if (targets.length === 0) return yield* new HubMessageError({ reason: "no-phone" });
+      const shell = yield* threads.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null));
+      const nowMs = yield* Clock.currentTimeMillis;
+      const message = {
+        threadId,
+        nowMs,
+        message: input.message,
+        title: input.title ?? (shell?.title.trim() || DEFAULT_MESSAGE_TITLE),
+        // The phone shows an id once, so the repeat uses the same one.
+        alertId: Buffer.from(yield* random.randomBytes(16)).toString("base64url"),
+      };
+      const free = messageLimit.take(threadId, nowMs);
+      if (free === null) return yield* new HubMessageError({ reason: "limit" });
+      return yield* Effect.forEach(
+        targets,
+        (phone) =>
+          sendMessage(phone, message).pipe(
+            Effect.filterOrElse(
+              (outcome) => outcome !== "retry",
+              () =>
+                Effect.sleep(MESSAGE_RETRY_WAIT).pipe(Effect.andThen(sendMessage(phone, message))),
+            ),
+          ),
+        { concurrency: "unbounded" },
+      ).pipe(
+        Effect.flatMap((outcomes) => {
+          const reached = outcomes.filter((outcome) => outcome !== "unregistered");
+          const sent = reached.filter((outcome) => outcome === "sent").length;
+          return sent > 0
+            ? Effect.succeed({ sent, phones: reached.length })
+            : Effect.fail(
+                new HubMessageError({ reason: reached.length > 0 ? "not-sent" : "no-phone" }),
+              );
+        }),
+        Effect.onError(() => Effect.sync(free)),
+      );
+    },
+    Effect.catchTags({
+      ForkHubError: () => Effect.fail(new HubMessageError({ reason: "not-sent" })),
+    }),
+    Effect.catchDefect(() =>
+      // The defect can hold the text, so the log names only the fact.
+      Effect.logError("A phone message stopped with an unexpected error.").pipe(
+        Effect.andThen(Effect.fail(new HubMessageError({ reason: "not-sent" }))),
+      ),
+    ),
+  );
+
+  return ForkHubPush.of({ register, unregister, notify });
 });
 
 export const layer = Layer.effect(ForkHubPush, make);

@@ -51,6 +51,7 @@ import * as ThreadHandoff from "../../peer/handoff/ThreadHandoff.ts";
 import { HostResources } from "../../resourceTelemetry/HostResources.ts";
 // fork: agent definitions
 import { forkDelegationAgentsLayerEmpty } from "../delegationAgents/delegationHooks.ts";
+import { layerTestPush } from "../hub/ForkHubPush.testkit.ts";
 import { ThreadLaunchService } from "../../orchestration-v2/ThreadLaunchService.ts";
 import { ThreadManagementService } from "../../orchestration-v2/ThreadManagementService.ts";
 import { ThreadSearch } from "../../orchestration-v2/ThreadSearch.ts";
@@ -142,6 +143,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
   // fork: agent definitions
   forkDelegationAgentsLayerEmpty,
+  layerTestPush(),
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 const layerRegisteredTools = Layer.mergeAll(
@@ -179,6 +181,7 @@ const makeSampleToolkit = () => {
     sampleTool("t3_thread_send", "Send a message to another thread."),
     sampleTool("preview_open", "Open a browser preview tab."),
     sampleTool("request_secret", "Ask the user for a secret."),
+    sampleTool("t3_notify_phone", "Send a text to the phone."),
   );
 };
 
@@ -244,6 +247,7 @@ it.effect("enforces per-provider MCP scopes on tools/list, tools/call, and tool_
               t3_thread_send: ok,
               preview_open: ok,
               request_secret: ok,
+              t3_notify_phone: ok,
             }),
           ),
           McpHttpServer.layerToolSearch,
@@ -340,6 +344,7 @@ it.effect("enforces per-provider MCP scopes on tools/list, tools/call, and tool_
         "preview_open",
         "request_secret",
         "send_to_user",
+        "t3_notify_phone",
         "t3_submit_output",
       ]);
       expect((yield* codex.call("preview_open")).result?.structuredContent).toEqual({ ok: true });
@@ -352,6 +357,7 @@ it.effect("enforces per-provider MCP scopes on tools/list, tools/call, and tool_
         "preview_open",
         "request_secret",
         "send_to_user",
+        "t3_notify_phone",
         "t3_submit_output",
         "t3_thread_send",
       ]);
@@ -363,6 +369,7 @@ it.effect("enforces per-provider MCP scopes on tools/list, tools/call, and tool_
         "preview_open",
         "request_secret",
         "send_to_user",
+        "t3_notify_phone",
         "t3_submit_output",
         "t3_thread_send",
       ]);
@@ -413,6 +420,7 @@ it.effect("enforces per-provider MCP scopes on tools/list, tools/call, and tool_
         "delegate_task",
         "request_secret",
         "send_to_user",
+        "t3_notify_phone",
         "t3_submit_output",
         "t3_thread_send",
       ]);
@@ -424,6 +432,20 @@ it.effect("enforces per-provider MCP scopes on tools/list, tools/call, and tool_
       expect(proxyDisabledTool.result?.structuredContent).toBeUndefined();
       expect(proxyDisabledTool.result?.isError).toBe(true);
 
+      // A custom scope from before the phone messages has them. Its switch hides and refuses them.
+      const { phoneMessages: _new, ...oldGroups } = FORK_MCP_PRESET_GROUPS.minimal;
+      const setGroups = (groups: object) =>
+        settingsService.updateSettings({
+          forkMcpScopes: {
+            [codexId]: { preset: "custom", groups: groups as typeof FORK_MCP_PRESET_GROUPS.full },
+          },
+        });
+      yield* setGroups(oldGroups);
+      expect(yield* codex.list()).toEqual(["send_to_user", "t3_notify_phone", "t3_submit_output"]);
+      yield* setGroups({ ...oldGroups, preview: true, phoneMessages: false });
+      expect(yield* codex.list()).toEqual(["preview_open", "send_to_user", "t3_submit_output"]);
+      expect((yield* codex.call("t3_notify_phone")).error?.code).toBe(-32602);
+
       // Resetting back to Full restores all tools immediately.
       yield* settingsService.updateSettings({
         forkMcpScopes: { [codexId]: null },
@@ -433,6 +455,7 @@ it.effect("enforces per-provider MCP scopes on tools/list, tools/call, and tool_
         "preview_open",
         "request_secret",
         "send_to_user",
+        "t3_notify_phone",
         "t3_submit_output",
         "t3_thread_send",
       ]);

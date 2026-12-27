@@ -110,6 +110,29 @@ describe("forkMcpScope", () => {
     expect(isForkMcpToolAllowed(resolved, "pull_request_create")).toBe(true);
   });
 
+  it("switches the phone messages on for a custom scope from before the group existed", () => {
+    const { phoneMessages: _new, ...oldGroups } = FORK_MCP_PRESET_GROUPS.minimal;
+    const old = decodeForkMcpProviderScope({
+      preset: "custom",
+      groups: { ...oldGroups, preview: true },
+    });
+    const resolved = resolveForkMcpProviderScope(old);
+    expect(resolved.mode).toBe("custom");
+    expect(isForkMcpToolAllowed(resolved, "t3_notify_phone")).toBe(true);
+    expect(isForkMcpToolAllowed(resolved, "preview_open")).toBe(true);
+    expect(isForkMcpToolAllowed(resolved, "delegate_task")).toBe(false);
+
+    const off = normalizeForkMcpProviderScope(true, { ...resolved.groups, phoneMessages: false });
+    expect(isForkMcpToolAllowed(resolveForkMcpProviderScope(off!), "t3_notify_phone")).toBe(false);
+    const allowedIn = (preset: "full" | "standard" | "minimal") =>
+      isForkMcpToolAllowed(resolveForkMcpProviderScope({ preset }), "t3_notify_phone");
+    expect([allowedIn("full"), allowedIn("standard"), allowedIn("minimal")]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
   it("allows a tool only when its group is on and the tool is not disabled", () => {
     const resolved = resolveForkMcpProviderScope(
       decodeForkMcpProviderScope({

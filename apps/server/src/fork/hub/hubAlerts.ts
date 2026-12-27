@@ -30,7 +30,7 @@ export interface Delivery {
 /** `fitFcmData` cuts to this size, so padding makes it cut to `MAX_CLEAR_BYTES`. */
 const T3_FIT_BYTES = 3_800;
 /** The first app version that needs no clear account id. */
-const HASHED_USER_VERSION = "2.4.0";
+export const HASHED_USER_VERSION = "2.4.0";
 const DROPPABLE_LINES = [4, 3, 2, 1].map((index) => `activity_line_${index}`);
 
 const sizeOf = (data: Readonly<Record<string, string>>) => Buffer.byteLength(JSON.stringify(data));

@@ -177,6 +177,22 @@ class HubAlertsTest : AgentNotificationsFixture() {
   }
 
   @Test
+  fun aMessageStaysBesideTheLaterAlertsOfItsThreadAndLeavesTheCard() {
+    val keys = HubAlerts.update(context, setOf("a"))
+    val done = "alert_group" to "[\"a\",\"thread\"]"
+    accept(card("a"))
+    receive(keys, "a", alert("message-1") - "alert_group")
+    receive(keys, "a", alert("message-2") - "alert_group")
+    accept(alert("done-1") + done)
+    accept(alert("done-2") + done)
+    val shown = alerts().filter { "summary" !in it.tag }
+      .map { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString() }
+    assertEquals(setOf("Title message-1", "Title message-2", "Title done-2"), shown.toSet())
+    assertEquals(3, shown.size)
+    assertTrue(shownCard()!!.contains("Thread a"))
+  }
+
+  @Test
   fun aRepeatedAlertShowsOnceAlsoAfterManyOthers() {
     accept(alert("again"))
     manager.cancelAll()

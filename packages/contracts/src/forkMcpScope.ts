@@ -24,6 +24,7 @@ const FORK_MCP_TOOL_GROUP_IDS = [
   "pullRequests",
   "issues",
   "secrets",
+  "phoneMessages",
   "scheduledTasks",
   "environments",
   "themes",
@@ -182,6 +183,12 @@ export const FORK_MCP_TOOL_GROUPS: ReadonlyArray<ForkMcpToolGroupDefinition> = [
     tools: ["request_secret"],
   },
   {
+    id: "phoneMessages",
+    label: "Phone messages",
+    description: "Send a short text to your phone through the hub.",
+    tools: ["t3_notify_phone"],
+  },
+  {
     id: "scheduledTasks",
     label: "Scheduled tasks",
     description: "Create, list, run, and delete scheduled recurring tasks.",
@@ -227,7 +234,12 @@ export type ForkMcpScopePreset = typeof ForkMcpScopePreset.Type;
 export const ForkMcpScopeMode = Schema.Literals([...FORK_MCP_SCOPE_PRESETS, "custom"] as const);
 export type ForkMcpScopeMode = typeof ForkMcpScopeMode.Type;
 
-export const ForkMcpGroupOverrides = Schema.Record(ForkMcpToolGroupId, Schema.Boolean);
+/** Each key is optional, so settings from before a new group still decode. */
+export const ForkMcpGroupOverrides = Schema.Struct(
+  Object.fromEntries(
+    FORK_MCP_TOOL_GROUP_IDS.map((id) => [id, Schema.optionalKey(Schema.Boolean)]),
+  ) as Record<ForkMcpToolGroupId, Schema.optionalKey<typeof Schema.Boolean>>,
+);
 export type ForkMcpGroupOverrides = typeof ForkMcpGroupOverrides.Type;
 
 export const ForkMcpProviderScope = Schema.Struct({
@@ -264,7 +276,11 @@ const STANDARD_ENABLED_GROUPS: ReadonlySet<ForkMcpToolGroupId> = new Set([
   "pullRequests",
   "issues",
   "secrets",
+  "phoneMessages",
 ]);
+
+/** Groups that stay on in a custom scope that was saved without them. */
+const ON_WHEN_NOT_SAVED: ReadonlySet<ForkMcpToolGroupId> = new Set(["phoneMessages"]);
 
 function makeGroupStates(predicate: (id: ForkMcpToolGroupId) => boolean): ForkMcpGroupStates {
   return Object.fromEntries(
@@ -318,7 +334,7 @@ export function resolveForkMcpProviderScope(
   }
   const base =
     stored.preset === "custom"
-      ? FORK_MCP_PRESET_GROUPS.minimal
+      ? makeGroupStates((id) => ON_WHEN_NOT_SAVED.has(id))
       : FORK_MCP_PRESET_GROUPS[stored.preset];
   const groups = makeGroupStates((id) => stored.groups?.[id] ?? base[id]);
   return {

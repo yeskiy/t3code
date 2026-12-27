@@ -24,6 +24,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
@@ -205,6 +206,7 @@ const setup = Effect.fnUntraced(function* () {
           ),
         };
       }),
+    getThreadShell: (threadId: ThreadId) => Effect.succeed(shells.get(threadId) ?? null),
     streamReactorEvents: () => Stream.fromPubSub(events),
   } as unknown as ThreadManagement.ThreadManagementService["Service"];
   const projects = {
@@ -318,7 +320,7 @@ const addPhone = Effect.fnUntraced(function* (
   return sessionId;
 });
 
-const reasonOf = (effect: ReturnType<ForkHubPush.ForkHubPush["Service"]["unregister"]>) =>
+const reasonOf = <A, Reason>(effect: Effect.Effect<A, { readonly reason: Reason }>) =>
   effect.pipe(
     Effect.flip,
     Effect.map(({ reason }) => reason),
@@ -778,6 +780,212 @@ describe("hub alert privacy", () => {
         "t3-hub.invalid",
       ].forEach((text) => assert.notInclude(seen, text));
       assert.isTrue([...test.secrets.names].every((name) => name.startsWith("fork-hub-")));
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("phone messages", () => {
+  /** A PC with one thread and phones, after the first card of each phone. */
+  const setupPhones = Effect.fnUntraced(function* (phones: ReadonlyArray<TestPhone>) {
+    const test = yield* setup();
+    const { push, observe } = yield* test.start;
+    yield* test.change(shell(A, { status: "idle" }));
+    const sessionIds = yield* Effect.forEach(phones, (phone) => addPhone(test, push, phone));
+    yield* test.rest;
+    return { test, push, observe, sessionIds };
+  });
+
+  it.effect("sends the title and the text to each phone, sealed, without a card", () =>
+    Effect.gen(function* () {
+      const [one, two] = [makePhone("one"), makePhone("two", { liveActivitiesEnabled: false })];
+      const { test, push } = yield* setupPhones([one, two]);
+      const sent = yield* push.notify(A, { title: "Release", message: 'Done.\nSee "A"' });
+      assert.deepEqual(sent, { sent: 2, phones: 2 });
+      const messages = [yield* test.next(one), yield* test.next(two)];
+      messages.forEach(({ body, clear }, index) => {
+        assert.deepEqual(Object.keys(body).sort(), ["kind", "package", "sealed", "token", "v"]);
+        assert.equal(body.kind, "alert");
+        const { alert_id, user_hash, source, ...rest } = clear;
+        assert.match(alert_id!, /^[\w-]{22}$/);
+        assert.match(user_hash!, /^[0-9a-f]{64}$/);
+        assert.deepEqual(rest, {
+          t3_kind: "agent_activity",
+          device_id: ["device-one", "device-two"][index]!,
+          updated_at: String(at(0).epochMilliseconds),
+          alert_title: "Release",
+          alert_body: 'Done.\nSee "A"',
+          alert_path: `/threads/${source}/${A}`,
+        });
+      });
+      yield* TestClock.adjust("3 minutes");
+      assert.deepEqual(yield* test.rest, []);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("uses the title of the thread, and the path of its other alerts", () =>
+    Effect.gen(function* () {
+      const phone = makePhone("one");
+      const { test, push } = yield* setupPhones([phone]);
+      const odd = ThreadId.make("mcp:1/a b");
+      yield* test.change(waiting(odd, 5));
+      const alert = yield* test.next(phone);
+      yield* push.notify(odd, { message: "Text" });
+      const { clear } = yield* test.next(phone);
+      assert.equal(clear.alert_title, `Private title ${odd}`);
+      assert.equal(clear.alert_path, alert.clear.alert_path);
+      assert.equal(clear.source, alert.clear.source);
+      assert.equal(clear.user_hash, alert.clear.user_hash);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("gives two messages different ids", () =>
+    Effect.gen(function* () {
+      const phone = makePhone("one");
+      const { test, push } = yield* setupPhones([phone]);
+      yield* push.notify(A, { message: "Same" });
+      yield* push.notify(A, { message: "Same" });
+      const [one, two] = [yield* test.next(phone), yield* test.next(phone)];
+      assert.notEqual(one.clear.alert_id, two.clear.alert_id);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("says why no phone can get it: no hub, no phone, or an ended session", () =>
+    Effect.gen(function* () {
+      const quiet = makePhone("quiet", { notificationsEnabled: false });
+      const { test, push, sessionIds } = yield* setupPhones([]);
+      assert.equal(yield* reasonOf(push.notify(A, { message: "Text" })), "no-phone");
+      yield* addPhone(test, push, quiet);
+      yield* test.rest;
+      assert.equal(yield* reasonOf(push.notify(A, { message: "Text" })), "no-phone");
+      assert.deepEqual(sessionIds, []);
+
+      const ended = yield* addPhone(test, push, makePhone("one"));
+      yield* test.rest;
+      yield* test.sessions.revoke(ended);
+      assert.equal(yield* reasonOf(push.notify(A, { message: "Text" })), "no-phone");
+
+      yield* addPhone(test, push, makePhone("two"));
+      yield* test.rest;
+      yield* test.hub.setSecret(null);
+      assert.equal(yield* reasonOf(push.notify(A, { message: "Text" })), "no-hub");
+      assert.deepEqual(yield* test.rest, []);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("sends 5 messages in 10 minutes for each thread, and counts only sent ones", () =>
+    Effect.gen(function* () {
+      const phone = makePhone("one");
+      const { test, push } = yield* setupPhones([phone]);
+      const notify = (threadId: ThreadId) => push.notify(threadId, { message: "Text" });
+      test.hub.answers.next = () => new Response(null, { status: 400 });
+      yield* Effect.forEach(Array.from({ length: 6 }), () => Effect.flip(notify(A)));
+      test.hub.answers.next = () => Response.json({ status: "sent" });
+      yield* test.rest;
+
+      yield* notify(A);
+      yield* TestClock.adjust("5 minutes");
+      yield* Effect.forEach(Array.from({ length: 4 }), () => notify(A));
+      assert.equal(yield* reasonOf(notify(A)), "limit");
+      assert.equal(yield* reasonOf(notify(A)), "limit");
+      assert.equal((yield* test.rest).length, 5);
+      yield* notify(B);
+      // The first message is 10 minutes old. The two refused ones took no place.
+      yield* TestClock.adjust("5 minutes");
+      yield* notify(A);
+      assert.equal(yield* reasonOf(notify(A)), "limit");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("repeats once after a temporary failure, with the same id", () =>
+    Effect.gen(function* () {
+      const [one, two] = [makePhone("one"), makePhone("two")];
+      const { test, push } = yield* setupPhones([one, two]);
+      const answers = [502, 200, 200];
+      test.hub.answers.next = (token) =>
+        token === "token-one" && answers.shift() === 502
+          ? new Response(null, { status: 502 })
+          : Response.json({ status: "sent" });
+      const result = yield* Effect.forkChild(push.notify(A, { message: "Text" }));
+      const first = yield* test.next(one);
+      yield* test.next(two);
+      yield* TestClock.adjust("1 second");
+      assert.deepEqual(yield* Fiber.join(result), { sent: 2, phones: 2 });
+      assert.equal((yield* test.next(one)).clear.alert_id, first.clear.alert_id);
+      assert.deepEqual(yield* test.rest, []);
+
+      test.hub.answers.next = () => new Response(null, { status: 503 });
+      const failed = yield* Effect.forkChild(reasonOf(push.notify(A, { message: "Text" })));
+      yield* TestClock.adjust("1 second");
+      assert.equal(yield* Fiber.join(failed), "not-sent");
+      yield* TestClock.adjust("20 minutes");
+      assert.equal((yield* test.rest).length, 4);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("sends no repeat to a session that ended, or after a refused secret", () =>
+    Effect.gen(function* () {
+      const phone = makePhone("one");
+      const { test, push, sessionIds } = yield* setupPhones([phone]);
+      test.hub.answers.next = () => new Response(null, { status: 503 });
+      const result = yield* Effect.forkChild(reasonOf(push.notify(A, { message: "Text" })));
+      yield* test.next(phone);
+      yield* test.sessions.revoke(sessionIds[0]!);
+      yield* TestClock.adjust("1 second");
+      assert.equal(yield* Fiber.join(result), "no-phone");
+
+      const other = makePhone("two");
+      test.hub.answers.next = () => Response.json({ status: "sent" });
+      yield* addPhone(test, push, other);
+      yield* test.rest;
+      test.hub.answers.next = () => new Response(null, { status: 401 });
+      const refused = yield* Effect.forkChild(reasonOf(push.notify(A, { message: "Text" })));
+      yield* TestClock.adjust("1 second");
+      assert.equal(yield* Fiber.join(refused), "not-sent");
+      assert.deepEqual(yield* test.rest, ["alert token-two"]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("removes a phone that Firebase does not know", () =>
+    Effect.gen(function* () {
+      const [one, two] = [makePhone("one"), makePhone("two")];
+      const { test, push } = yield* setupPhones([one, two]);
+      test.hub.answers.next = (token) =>
+        Response.json({ status: token === "token-one" ? "unregistered" : "sent" });
+      assert.deepEqual(yield* push.notify(A, { message: "Text" }), { sent: 1, phones: 1 });
+      yield* test.rest;
+      yield* push.notify(A, { message: "Text" });
+      assert.deepEqual(yield* test.rest, ["alert token-two"]);
+      assert.notInclude(test.secrets.text(), "token-one");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("puts no text in a log, a trace, or an error", () =>
+    Effect.gen(function* () {
+      const phone = makePhone("one");
+      const { test, push, observe } = yield* setupPhones([phone]);
+      const answers = [
+        () => Promise.reject(new Error("Private text")),
+        () => new Response("Private text", { status: 500 }),
+        () => new Response("Private text", { status: 400 }),
+        () => Response.json({ status: "sent" }),
+      ];
+      const results = yield* Effect.forEach(answers, (answer) =>
+        Effect.gen(function* () {
+          test.hub.answers.next = answer;
+          const result = yield* push
+            .notify(A, { title: "Private head", message: "Private text" })
+            .pipe(observe, Effect.exit, Effect.forkChild);
+          yield* TestClock.adjust("10 seconds");
+          return JSON.stringify(yield* Fiber.join(result));
+        }),
+      );
+      const seen = [...test.lines, ...results].join("\n");
+      assert.include(seen, "ForkHubPush.notify");
+      assert.include(seen, "not-sent");
+      ["Private", "token-one", "secret-1", "device-one"].forEach((text) =>
+        assert.notInclude(seen, text),
+      );
+      assert.notInclude(test.secrets.text(), "Private text");
     }).pipe(Effect.scoped),
   );
 });
