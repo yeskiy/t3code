@@ -9,6 +9,9 @@ The files in `src/` and the tests are adapted from `packages/relay-transport` an
 `apps/server/src/fork/hub/hubSeal.ts` is adapted from `apps/server/src/push/webPushEncryption.ts`
 of <https://github.com/bur4kbey/t3code>, commit `8ef3081695`. The same license applies.
 
+`HubCards.kt` in `apps/mobile/modules/t3-agent-notifications` is adapted from `AgentUnifiedPush.kt` of
+<https://github.com/danielphan/t3code>, commit `5fea717ced`. The same license applies.
+
 ```text
 MIT License
 

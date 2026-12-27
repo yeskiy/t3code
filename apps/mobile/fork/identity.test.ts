@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { applyForkIdentity } from "./identity";
+import withForkManifest from "./withForkManifest.cjs";
 
 const T3_VALUES = {
   T3CODE_RELAY_URL: "https://relay.t3.codes",
@@ -71,4 +72,27 @@ it("accepts a hub on this computer only in the development variant", async () =>
     android: { package: "com.yeskiy.t3fork.dev" },
     extra: { forkHub: { url: "http://127.0.0.1:8788" } },
   });
+});
+
+it("lets no clear message past the native alert code", async () => {
+  const config = await loadConfig(FORK);
+  expect(config.plugins).toContain("./fork/withForkManifest.cjs");
+  expect((await loadConfig({})).plugins).not.toContain("./fork/withForkManifest.cjs");
+  const plugged = withForkManifest({ name: "x", slug: "x" }) as unknown as {
+    mods: {
+      android: { manifest: (config: object) => Promise<{ modResults: typeof modResults }> };
+    };
+  };
+  const application: Record<string, unknown> = { $: { "android:name": ".MainApplication" } };
+  const modResults = { manifest: { application: [application] } };
+  await plugged.mods.android.manifest({ modRequest: {}, modResults });
+  expect(application["meta-data"]).toEqual([
+    { $: { "android:name": "t3.fork.hub", "android:value": "true" } },
+    {
+      $: {
+        "android:name": "firebase_messaging_notification_delegation_enabled",
+        "android:value": "false",
+      },
+    },
+  ]);
 });

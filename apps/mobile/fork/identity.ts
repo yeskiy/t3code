@@ -37,6 +37,7 @@ export function applyForkIdentity(config: ExpoConfig, env: Env): ExpoConfig {
     slug: "t3-fork",
     scheme,
     updates: { enabled: false },
+    plugins: [...(config.plugins ?? []), "./fork/withForkManifest.cjs"],
     android: {
       ...config.android,
       package: (env.T3CODE_FORK_APP_ID ?? "com.yeskiy.t3fork") + (development ? ".dev" : ""),

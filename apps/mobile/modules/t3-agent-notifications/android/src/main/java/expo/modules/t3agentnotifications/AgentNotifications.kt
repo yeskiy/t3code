@@ -17,12 +17,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.firebase.messaging.RemoteMessage
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
+import expo.modules.t3agentnotifications.fork.HubAlerts // fork: hub alerts
 import java.security.MessageDigest
 
 class AgentMessagingService : ExpoFirebaseMessagingService() {
+  // fork: a hub build accepts only sealed messages
+  override fun handleIntent(intent: Intent) {
+    if (HubAlerts.accepts(this, intent)) super.handleIntent(intent)
+  }
+
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     if (remoteMessage.data["t3_kind"] == "agent_activity") {
       AgentNotifications.receive(this, remoteMessage.data)
+    } else if (remoteMessage.data["t3_kind"] == "hub_sealed") { // fork: sealed hub alert
+      HubAlerts.receive(this, remoteMessage.data)
     } else {
       super.onMessageReceived(remoteMessage)
     }
@@ -134,7 +142,8 @@ object AgentNotifications {
       channels(context)
       val scheme = prefs.getString("scheme", "t3code") ?: "t3code"
       val alerted = showAlert(context, prefs, scheme, data)
-      updateActivity(context, prefs, data, updatedAt, alerted)
+      // fork: an alert without a card leaves the card alone
+      if ("active" in data) updateActivity(context, prefs, data, updatedAt, alerted)
     }
   }
 
@@ -211,7 +220,8 @@ object AgentNotifications {
   // time it never moves backward: a push stamped earlier than the thread's last alert is late.
   private fun advanceThreadAlert(prefs: SharedPreferences, data: Map<String, String>): Boolean {
     val group = data["alert_group"]?.takeIf { it.isNotBlank() }
-    val at = data["updated_at"]?.toLongOrNull()
+    // fork: the PC time of a hub alert
+    val at = (data["alert_updated_at"] ?: data["updated_at"])?.toLongOrNull()
     if (group == null || at == null) return true
     val times = prefs.getString("threadAlertTimes", null)?.lines().orEmpty()
       .mapNotNull { line ->
