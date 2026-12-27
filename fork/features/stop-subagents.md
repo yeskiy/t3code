@@ -17,7 +17,7 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
 
 - **Contracts (`packages/contracts/src/orchestrationV2.ts`, `packages/provider-core/src/server/ProviderAdapter.ts`):**
   - `OrchestrationV2TurnCapabilities` gains optional `interruptKeepsBackgroundWork`.
-  - `thread.stop` and `run.interrupt` accept optional `scope: "turn" | "all"`. Omitted means `"all"`. Only the web composer Stop and the transcript edit save send `"turn"`. Older clients, both mobile apps, the MCP tools, Force stop, the Waiting strip Stop, and `Stop all` in the confirmation dialog omit it.
+  - `thread.stop` and `run.interrupt` accept optional `scope: "turn" | "all"`. Omitted means `"all"`. Only the composer Stop of the web and of `apps/mobile` and the transcript edit save send `"turn"`. Older clients, `apps/mobile-nitro`, the MCP tools, Force stop, the Waiting strip Stop, and `Stop all` in the confirmation dialog omit it.
   - `thread.background-work.settle` and `provider-turn.interrupt` carry optional `scope: "turn"`, which keeps only provider work on a live session. Delegated tasks use the upstream field `keepDelegatedTasks`, which upstream also sets for a plain `run.interrupt` without `holdQueue`.
   - `ProviderAdapterInterruptInput` gains `keepBackgroundWork?: boolean`.
   - `turn.terminal` (non-failed) gains `backgroundWorkContinues?: boolean`.
@@ -26,6 +26,7 @@ This fork ports PR #16852 for the shared stop-scope pipeline and Claude, adapted
   - When no turn is running and background work is still running, the composer Stop button and `thread.stop` shortcut open a confirmation dialog (`Stop background work?`) listing the running background counts (commands, subagents, delegated tasks, monitors, pull request watches, and background tasks) with `Cancel` (default focus, sends nothing) and destructive `Stop all` (runs the same full stop as the Waiting strip Stop).
   - Composer Stop tooltip and `aria-label` reflect the current state: `Stop turn` when only a turn runs, `Stop turn (background work keeps running)` when both a turn and background work run, and `Stop background work` when only background work runs.
   - The Waiting strip Stop button (`useThreadLifecycle.tsx`) sends no scope, so it stops all remaining background work and closes the Claude process.
+  - In `apps/mobile`, the composer Stop sends `scope: "turn"` after T3's question (`ThreadRouteScreen.tsx`). With background work, the question adds "Background work keeps running". A second tap needs no block, because the PC treats a late Stop as nothing. The Stop of the background line sends no scope.
   - The upstream test `apps/web/src/components/ChatView.browser.test.tsx` looks for `Stop turn` on a running turn.
 - **Orchestrator and run execution (`apps/server/src/fork/ForkStopScope.ts`, `Orchestrator.ts`, `ProviderTurnControlService.ts`, `EffectOutbox.ts`, `EffectWorker.ts`, `RunExecutionService.ts`):**
   - On an active run (`preparing`, `starting`, `running`), `scope: "turn"` holds the queue and interrupts only the active turn. It keeps pull request watches, delegated tasks, delegated completion wakes, and background work on other provider threads.

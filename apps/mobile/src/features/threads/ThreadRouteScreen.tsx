@@ -176,6 +176,7 @@ import {
   forgetWorkspaceThread,
   workspaceThreadReopening,
 } from "../layout/workspace/workspace-selection-store";
+import { turnStopMessage } from "../../fork/stopScope/turnStop"; // fork: turn Stop
 
 const selectHasDeferredTurnWork = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
   rows.some((row) => row.item.deferredWork?.deferredTurn === true);
@@ -1144,6 +1145,7 @@ function ThreadRouteContent(
       input: {
         threadId: selectedThread.id,
         runId: composer.interruptibleRunId,
+        scope: "turn", // fork: Stop ends only the running turn
       },
     });
   });
@@ -1406,7 +1408,11 @@ function ThreadRouteContent(
     }
     Dialog.confirm({
       title: gt`Stop agent?`,
-      message: gt`Stop ${{ label: selectedThread.title }}?`,
+      // fork: Stop ends only the running turn
+      message: turnStopMessage(
+        gt`Stop ${{ label: selectedThread.title }}?`,
+        selectedThread.pendingBackgroundTasks.length,
+      ),
       confirmText: gt({ context: "verb, confirm button" })`Stop`,
       destructive: true,
       onConfirm: () => void stopConfirmedRun(stopTarget),
