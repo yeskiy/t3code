@@ -1,6 +1,4 @@
-import type { ConnectionCatalogEntry } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import * as Option from "effect/Option";
 import * as Linking from "expo-linking";
 import { AppState } from "react-native";
 
@@ -9,9 +7,11 @@ import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNaviga
 import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { receiveHubSignIn } from "./hubAccount";
+import { installHubAlerts } from "./hubAlerts";
 import { hubBuild } from "./hubBuild";
 import { isHubLink } from "./hubLinks";
 import { pairingLinkAtom } from "./hubPairing";
+import { isHubEntry } from "./hubPcs";
 import { hubSession, hubSessionAtom } from "./hubSession";
 
 const FORM_ROUTES = ["ConnectionsNew", "SettingsEnvironmentNew"];
@@ -29,11 +29,6 @@ function openPairingLink(url: string) {
 /** Gives each kind of hub link to its owner. The link holds a code, so nothing else gets it. */
 const openHubLink = (url: string) =>
   /^[^:]+:\/\/hub-auth/i.test(url) ? void receiveHubSignIn(url) : openPairingLink(url);
-
-const isHubEntry = ({ profile }: ConnectionCatalogEntry) => {
-  const saved = Option.getOrNull(profile);
-  return saved?._tag === "BearerConnectionProfile" && saved.hub !== undefined;
-};
 
 /** After a sign-in, or when the user tries again, each saved PC of the hub connects. */
 export function reconnectHubPcs() {
@@ -65,6 +60,7 @@ export function installHubRuntime(): () => void {
     seen.session = state;
   });
   void hubSession.token();
+  const stopAlerts = installHubAlerts();
   const links = Linking.addEventListener("url", ({ url }) => {
     if (isHubLink(url)) openHubLink(url);
   });
@@ -77,6 +73,7 @@ export function installHubRuntime(): () => void {
   });
   return () => {
     signIns();
+    stopAlerts();
     links.remove();
     activity.remove();
   };

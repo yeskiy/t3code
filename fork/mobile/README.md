@@ -24,6 +24,8 @@ Without `T3CODE_FORK_MOBILE=1` the build is the upstream app. Set these variable
 | `T3CODE_FORK_APP_SCHEME`   | `t3fork`            | Link scheme. The development variant adds `-dev`                          |
 | `T3CODE_FORK_VERSION_CODE` | `1`                 | Android version code. It must grow with each release                      |
 
+Set `T3CODE_ANDROID_GOOGLE_SERVICES_FILE` to the `google-services.json` of the Firebase project for the alerts. The prebuild copies it into `apps/mobile/android/app`, which git ignores. Without it, the app works and has no alerts.
+
 The hub must list the link `<scheme>://hub-auth` in `T3_HUB_APP_REDIRECTS`. The development variant uses `t3fork-dev://hub-auth`.
 
 ## Emulator on a Busy PC

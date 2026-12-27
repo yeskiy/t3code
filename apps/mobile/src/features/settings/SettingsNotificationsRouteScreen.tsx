@@ -65,6 +65,9 @@ import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { resolveAgentAwarenessPlatformPresentation } from "./SettingsRouteScreen.logic";
 import { openAccount } from "../layout/account-presentation";
+// fork: hub alerts
+import { HubNotificationsScreen } from "../../fork/hub/HubNotificationsScreen";
+import { hubBuild } from "../../fork/hub/hubBuild";
 
 const updateLiveActivityPreference = createEnvironmentCommand(connectionAtomRuntime, {
   label: "updateLiveActivityPreference",
@@ -189,6 +192,7 @@ function useNotificationsReady(): boolean {
 
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
+  if (hubBuild()) return <HubNotificationsScreen />; // fork: hub alerts
   if (!hasCloudPublicConfig()) {
     return (
       <SettingsScreen title={gt`Notifications`}>

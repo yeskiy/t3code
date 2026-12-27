@@ -25,7 +25,7 @@ A PC accepts one hub. A save with a new address needs the secret of the new hub.
 | PC side        | `apps/server/src/fork/hub/` (`ForkHub.ts`, `hubAccess.ts`, `hubConfig.ts`, `hubRequest.ts`, `hubRpc.ts`)                                                |
 | Alerts         | `apps/server/src/fork/hub/` (`ForkHubPush.ts`, `hubRegistrations.ts`, `hubPublisher.ts`, `hubAlerts.ts`, `t3AlertRules.ts`, `hubSeal.ts`, `hubSend.ts`) |
 | Client runtime | `packages/client-runtime/src/fork/hub/` (`gateway.ts`, `hubProfile.ts`, `hubHttp.ts`, `nativeUrl.ts`)                                                   |
-| Android app    | `apps/mobile/src/fork/hub/`, `apps/mobile/fork/`, `apps/mobile/modules/t3-fork-hub/`                                                                    |
+| Android app    | `apps/mobile/src/fork/hub/`, `apps/mobile/fork/`, `apps/mobile/modules/t3-fork-hub/`, `apps/mobile/modules/t3-agent-notifications/.../fork/`            |
 | Settings       | `apps/web/src/fork/hub/` (`ForkHubSection.tsx`, `ForkHubPairDialog.tsx`, `useForkHubPairing.ts`, `forkHub.logic.ts`, `forkHubRpc.ts`)                   |
 
 The PC keeps its state in `ServerSecretStore`, in the names `fork-hub-config`, `fork-hub-identity`, `fork-hub-phones`, `fork-hub-push`, `fork-hub-push-state`, and `fork-hub-pending-removals`.
@@ -49,6 +49,28 @@ A phone registers with `fork.hub.push.register`. The PC then decides about each 
 The alert id stays the same in a repeat, so the phone shows the alert once.
 
 After an upstream merge, run `infra/relay/src/fork/hub/hubAlerts.test.ts`. It runs the same scenes through the real `FcmDeliveries` and compares each message. If it fails, compare the copies in `t3AlertRules.ts` and `decideDelivery` with `FcmDeliveries.ts`. The test is in `infra/relay`, because the relay code brings the types of Cloudflare Workers, and these break the type check of the server.
+
+## Alerts in the Android app
+
+The user turns the alerts on in **Settings > Notifications**. Android asks for its permission only then. The PCs send through Firebase to the phone, so the build needs a Firebase config file (`T3CODE_ANDROID_GOOGLE_SERVICES_FILE`).
+
+1. `createHubAlerts.ts` keeps the registration on each PC equal to the settings. It registers again in each new session, because a PC can lose a registration, and the answer brings the present card.
+2. `HubPushKeys.kt` holds one key pair for the phone and one secret for each PC. A key in the Android Keystore encrypts them. It needs no unlock, so an alert shows on a locked screen. After a restart of the phone, Android starts no push before the first unlock.
+3. `HubAlerts.kt` opens a message without JavaScript. The secret that opens it names the PC. Then it gives the message to T3's notification code.
+4. `HubCards.kt` makes one card from the card of each PC. Waiting threads come first, then failed, running, and finished threads.
+
+| Message                                               | Result                                    |
+| ----------------------------------------------------- | ----------------------------------------- |
+| An alert up to 24 hours old                           | It shows once, also after a restart       |
+| A card up to 10 minutes old                           | It replaces the older card of the same PC |
+| An alert with an older card                           | Only the alert shows                      |
+| The clock of the PC is more than 10 minutes ahead     | Nothing shows                             |
+| The PC is not in the list, or the alerts are off      | Nothing shows, because its secret is gone |
+| The message is not sealed, or has a text for Firebase | The app drops it before Firebase reads it |
+
+The hub sends the card with a lifetime of 0. Firebase does not limit such messages and never stores them, so they cannot push out stored alerts. A phone that is away misses a card, and the next card or alert brings the present state.
+
+When the user turns the alerts off or signs out, the app removes the keys and its Firebase address first, then calls each connected PC. A PC that is away learns from Firebase that the address ended. If Firebase changes the address while the app is closed, the alerts stop until the app opens.
 
 ## Connection of a client
 
@@ -113,35 +135,39 @@ A page in a web view can read the secret from its own address. The secret opens 
 
 ## Trust rules
 
-| Rule                                                                                                | Place                                       |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| A phone checks the public key of the PC from the QR code in each handshake                          | `packages/fork-hub-transport/src/secure.ts` |
-| The PC accepts only known phone keys. Another key reaches two paths, and only while a code is open  | `hubAccess.ts`                              |
-| A phone reaches only the listed paths                                                               | `hubAccess.ts`                              |
-| A phone gets no `access:write` and no `relay:write`                                                 | `ForkHub.ts`                                |
-| The PC secret is write-only. It goes only to the hub it was saved for                               | `forkHub.ts`, `ForkHub.ts`                  |
-| A client never adds or uses another address that a hub PC reports                                   | `routes.ts` hooks                           |
-| A client uses only a session that is bound to the key of the phone, and never sends a code unsigned | `hubProfile.ts`, `onboarding.ts` hooks      |
-| A new QR code changes a saved environment only when the public key of the PC is the same            | `routes.ts` hooks                           |
-| The route, a code, or a token is never in an error, a log, or a trace                               | `hubHttp.ts`, `hubRequest.ts`               |
-| The app never gives a request for a PC to the native network. Native media loaders get no route     | `hubFetch.ts`, `hubBridge.ts` of the app    |
-| Another app cannot use the loopback bridge: 256-bit secret, `Host` check, path list, own limits     | `HubBridgeGate.kt`, `HubListener.kt`        |
-| A page from a PC gets no origin on the phone                                                        | `HubConnection.kt`                          |
-| The server learns how a web view asked for an MCP app, so it can withhold the proof from a script   | `packages/fork-hub-transport/src/node.ts`   |
-| The hub session goes only to the hub of the build, and no sign-in call follows a redirect           | `hubAuth.ts` of the app                     |
-| A return link needs the state of the last sign-in, and its code goes to the hub once                | `createHubSignIn.ts` of the app             |
-| A refused session never deletes a newer one                                                         | `createHubSession.ts` of the app            |
-| No session, code, verifier, or state is in an error or a log                                        | `hubAuth.ts`, `hubRuntime.ts` of the app    |
-| A pairing link from outside only fills the form, and the link must name the hub of the build        | `hubRuntime.ts`, `hubPairing.ts` of the app |
-| A push registration belongs to the session that calls, needs `orchestration:read`, and ends with it | `ForkHubPush.ts`                            |
-| The PC checks the session before each send                                                          | `ForkHubPush.ts`                            |
-| A phone replaces the registration of an older session only with the same random ids and token       | `ForkHubPush.ts`                            |
-| The hub gets only the FCM token, the app id, the kind, and the sealed text                          | `hubSeal.ts`, `hubSend.ts`                  |
-| The PC secret goes only to the saved address. The PC follows no redirect                            | `hubSend.ts`                                |
-| The hub cannot stop the server: each send has a time limit, a size limit, and no error that escapes | `hubSend.ts`, `ForkHubPush.ts`              |
-| Alert text, a token, or a key is never in a log or a trace. The second publisher writes neither     | `hubPublisher.ts`, `hubSend.ts`             |
-| The second publisher cannot read or change the state of T3 Connect                                  | `hubPublisher.ts`                           |
-| The settings page revokes a code that nobody used when the dialog closes or the page goes away      | `useForkHubPairing.ts`                      |
+| Rule                                                                                                 | Place                                        |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| A phone checks the public key of the PC from the QR code in each handshake                           | `packages/fork-hub-transport/src/secure.ts`  |
+| The PC accepts only known phone keys. Another key reaches two paths, and only while a code is open   | `hubAccess.ts`                               |
+| A phone reaches only the listed paths                                                                | `hubAccess.ts`                               |
+| A phone gets no `access:write` and no `relay:write`                                                  | `ForkHub.ts`                                 |
+| The PC secret is write-only. It goes only to the hub it was saved for                                | `forkHub.ts`, `ForkHub.ts`                   |
+| A client never adds or uses another address that a hub PC reports                                    | `routes.ts` hooks                            |
+| A client uses only a session that is bound to the key of the phone, and never sends a code unsigned  | `hubProfile.ts`, `onboarding.ts` hooks       |
+| A new QR code changes a saved environment only when the public key of the PC is the same             | `routes.ts` hooks                            |
+| The route, a code, or a token is never in an error, a log, or a trace                                | `hubHttp.ts`, `hubRequest.ts`                |
+| The app never gives a request for a PC to the native network. Native media loaders get no route      | `hubFetch.ts`, `hubBridge.ts` of the app     |
+| Another app cannot use the loopback bridge: 256-bit secret, `Host` check, path list, own limits      | `HubBridgeGate.kt`, `HubListener.kt`         |
+| A page from a PC gets no origin on the phone                                                         | `HubConnection.kt`                           |
+| The server learns how a web view asked for an MCP app, so it can withhold the proof from a script    | `packages/fork-hub-transport/src/node.ts`    |
+| The hub session goes only to the hub of the build, and no sign-in call follows a redirect            | `hubAuth.ts` of the app                      |
+| A return link needs the state of the last sign-in, and its code goes to the hub once                 | `createHubSignIn.ts` of the app              |
+| A refused session never deletes a newer one                                                          | `createHubSession.ts` of the app             |
+| No session, code, verifier, or state is in an error or a log                                         | `hubAuth.ts`, `hubRuntime.ts` of the app     |
+| A pairing link from outside only fills the form, and the link must name the hub of the build         | `hubRuntime.ts`, `hubPairing.ts` of the app  |
+| A push registration belongs to the session that calls, needs `orchestration:read`, and ends with it  | `ForkHubPush.ts`                             |
+| The PC checks the session before each send                                                           | `ForkHubPush.ts`                             |
+| A phone replaces the registration of an older session only with the same random ids and token        | `ForkHubPush.ts`                             |
+| The app takes only a sealed message, also when Google Play services could show a clear one by itself | `HubAlerts.kt`, `withForkManifest.cjs`       |
+| The secret that opens a message names the PC, so a PC cannot send an alert for another PC            | `HubAlerts.kt`                               |
+| The private alert key never reaches JavaScript, a log, or a backup                                   | `HubPushKeys.kt`, `T3ForkHubAlertsModule.kt` |
+| A sign-out and a removed PC end the secret on the phone first                                        | `createHubAlerts.ts`, `HubPushKeys.kt`       |
+| The hub gets only the FCM token, the app id, the kind, and the sealed text                           | `hubSeal.ts`, `hubSend.ts`                   |
+| The PC secret goes only to the saved address. The PC follows no redirect                             | `hubSend.ts`                                 |
+| The hub cannot stop the server: each send has a time limit, a size limit, and no error that escapes  | `hubSend.ts`, `ForkHubPush.ts`               |
+| Alert text, a token, or a key is never in a log or a trace. The second publisher writes neither      | `hubPublisher.ts`, `hubSend.ts`              |
+| The second publisher cannot read or change the state of T3 Connect                                   | `hubPublisher.ts`                            |
+| The settings page revokes a code that nobody used when the dialog closes or the page goes away       | `useForkHubPairing.ts`                       |
 
 ## Upstream hooks
 
@@ -183,9 +209,14 @@ Each hunk has a `// fork: hub` comment.
 | `apps/mobile/src/features/voice-input/voiceDestination.ts`                                      | Speech requests use the transport                                                            |
 | `apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx`                         | Mounts `HubAccountSection` above the PCs                                                     |
 | `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx`                       | No webhook address of a hub PC, because it holds the route                                   |
+| `apps/mobile/src/features/settings/SettingsRouteScreen.tsx`                                     | Shows the Notifications page in the list without T3 Connect                                  |
+| `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx`                        | Shows `HubNotificationsScreen`                                                               |
+| `apps/mobile/modules/t3-agent-notifications/.../AgentNotifications.kt`                          | Refuses a clear message, opens a sealed one, keeps the card without a new one, uses PC time  |
+| `apps/mobile/modules/t3-agent-notifications/expo-module.config.json`                            | The module `T3ForkHubAlerts`                                                                 |
+| `knip.jsonc`                                                                                    | The config plugin in `apps/mobile/fork`                                                      |
 | `apps/mobile/src/components/CompactBrandTitle.tsx`                                              | The app name in place of the T3 wordmark                                                     |
 | `apps/web/src/components/settings/ConnectionsSettings.tsx`                                      | Mounts `ForkHubSection` below the clients                                                    |
 
 ## Source of the copied code
 
-The transport and the PC side are adapted from <https://github.com/njzydark/t3code>, commit `becfa9945b` (MIT). `hubSeal.ts` is adapted from <https://github.com/bur4kbey/t3code>, commit `8ef3081695` (MIT), file `apps/server/src/push/webPushEncryption.ts`. See `packages/fork-hub-transport/NOTICE.md`.
+The transport and the PC side are adapted from <https://github.com/njzydark/t3code>, commit `becfa9945b` (MIT). `hubSeal.ts` is adapted from <https://github.com/bur4kbey/t3code>, commit `8ef3081695` (MIT), file `apps/server/src/push/webPushEncryption.ts`. `HubCards.kt` is adapted from <https://github.com/danielphan/t3code>, commit `5fea717ced` (MIT). See `packages/fork-hub-transport/NOTICE.md`.

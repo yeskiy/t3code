@@ -35,6 +35,7 @@ import { filterSettingsSections, type SettingsSearchRow } from "./settings-searc
 import { usePaneRole } from "../../components/ui/Pane";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { openAccount } from "../layout/account-presentation";
+import { hubBuild } from "../../fork/hub/hubBuild"; // fork: hub alerts
 
 export function SettingsRouteScreen() {
   const list = useSettingsListPlacement();
@@ -154,6 +155,8 @@ function LocalSettingsRouteScreen() {
       connections={[
         environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
         accessRow(gt`Sharing & access`, Object.keys(savedConnectionsById).length),
+        // fork: hub alerts
+        ...(hubBuild() ? [notificationsRow(gt`Notifications`)] : []),
       ]}
     />
   );
@@ -177,6 +180,16 @@ function accessRow(label: string, environmentCount: number): SettingsListRow {
     label,
     disabled: environmentCount === 0,
     target: "SettingsAccess",
+  };
+}
+
+// fork: hub alerts
+function notificationsRow(label: string): SettingsListRow {
+  return {
+    id: "SettingsNotifications",
+    icon: "bell.badge",
+    label,
+    target: "SettingsNotifications",
   };
 }
 
