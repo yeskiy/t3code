@@ -2454,6 +2454,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       message: Schema.String,
       /** The thread whose agent asked for the stop, when a person did not. */
       stoppedBy: Schema.optional(OrchestrationV2ThreadReference),
+      // fork: a turn-scoped Stop. A turn that starts late reads it to keep background work.
+      scope: Schema.optionalKey(Schema.Literal("turn")),
       /** Set when the provider did not confirm the stop in time; clients then offer Force stop. */
       unresponsiveAt: Schema.optionalKey(timestamp),
     }),

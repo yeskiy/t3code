@@ -769,6 +769,8 @@ export interface RunExecutionServiceV2StartRootRunInput {
   readonly shouldFinalizeRun?: () => Effect.Effect<boolean, ProjectionStoreV2Error>;
   readonly hasUnpairedRunInterruptRequest?: () => Effect.Effect<boolean, never>;
   readonly loadRunInterruptReason?: () => Effect.Effect<string | undefined, never>;
+  // fork: the scope that the Stop of this run recorded.
+  readonly loadRunStopScope?: () => Effect.Effect<ForkStopScope.ForkStopScope>;
   readonly hasWorkspaceMoved?: () => Effect.Effect<boolean, never>;
   readonly loadWorktreeHandoffTool?: (
     providerTurnId: ProviderTurnId,
@@ -2478,10 +2480,19 @@ export const layer: Layer.Layer<
                 (yield* input.loadRunInterruptReason?.() ?? Effect.undefined) !== undefined;
               yield* Effect.gen(function* () {
                 if ((yield* Ref.get(terminalEvent)) !== null) return;
+                // fork: read for each attempt, because a full Stop can follow a turn-scoped Stop.
+                const keepBackgroundWork = ForkStopScope.interruptKeepsBackgroundWork(
+                  input.session,
+                  yield* input.loadRunStopScope?.() ?? Effect.undefined,
+                );
                 yield* input.session.interruptTurn({
                   providerThread: yield* Ref.get(latestProviderThread),
                   providerTurnId: startedRootTurn.id,
-                  ...(closeSession ? { requestRuntimeRestart: true } : {}),
+                  ...(keepBackgroundWork
+                    ? { keepBackgroundWork: true }
+                    : closeSession
+                      ? { requestRuntimeRestart: true }
+                      : {}),
                 });
               }).pipe(
                 // The run is already settled, so another Stop cannot reach this turn.

@@ -893,6 +893,87 @@ describe("ClaudeAdapter fork background work and rewind", () => {
       ),
     );
 
+    it.effect.each([true, false])(
+      "a later turn stops and earlier background work continues only on request (%s)",
+      (keepBackgroundWork) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const interruptSent = yield* Deferred.make<void>();
+            const harness = yield* makeForkClaudeHarness({
+              interrupt: Deferred.succeed(interruptSent, undefined).pipe(Effect.asVoid),
+              close: Effect.void,
+            });
+            yield* harness.runtime.startTurn(
+              harness.turnInput({
+                providerThread: harness.providerThread,
+                attemptId: RunAttemptId.make("attempt-claude-earlier-work"),
+                text: "Run the build and a review in the background.",
+              }),
+            );
+            yield* harness.offerAndWait(wakeTaskStarted);
+            yield* harness.offerAndWait(
+              claudeSdkFrame({
+                type: "system",
+                subtype: "task_started",
+                task_id: "agent-earlier-turn",
+                tool_use_id: "toolu-earlier-turn",
+                description: "Review the change",
+                subagent_type: "general-purpose",
+                is_backgrounded: true,
+                task_type: "local_agent",
+                uuid: "00000000-0000-4000-8000-000000038940",
+                session_id: WAKE_NATIVE_SESSION,
+              }),
+            );
+            yield* harness.offerAndWait(turnOneResult);
+            yield* Queue.take(harness.terminalReceipts);
+
+            const attemptId = RunAttemptId.make("attempt-claude-later-turn");
+            yield* harness.runtime.startTurn(
+              harness.turnInput({
+                providerThread: harness.providerThread,
+                attemptId,
+                text: "Next message.",
+                providerTurnOrdinal: 2,
+              }),
+            );
+            const stop = yield* harness.runtime
+              .interruptTurn({
+                providerThread: harness.providerThread,
+                providerTurnId: yield* providerTurnIdOf(attemptId),
+                ...(keepBackgroundWork ? { keepBackgroundWork } : {}),
+              })
+              .pipe(Effect.forkScoped);
+            yield* Deferred.await(interruptSent);
+            if (keepBackgroundWork) {
+              yield* harness.offer(
+                makeResultFrame({
+                  uuid: "00000000-0000-4000-8000-000000038941",
+                  result: "",
+                  subtype: "error_during_execution",
+                  isError: true,
+                  terminalReason: "aborted_streaming",
+                }),
+              );
+            }
+            yield* Fiber.join(stop);
+            const terminal = yield* Queue.take(harness.terminalReceipts);
+            const reviewRuns = () =>
+              harness.events
+                .filter((event) => event.type === "subagent.updated")
+                .findLast(
+                  (event) => event.subagent.nativeTaskRef?.nativeId === "agent-earlier-turn",
+                )?.subagent.status === "running";
+            if (!keepBackgroundWork) yield* harness.until(() => !reviewRuns());
+
+            assert.equal(terminal.status, "interrupted");
+            assert.equal(harness.claude.closeCount(), keepBackgroundWork ? 0 : 1);
+            assert.equal(yield* harness.hasPendingBackgroundWork, keepBackgroundWork);
+            assert.equal(reviewRuns(), keepBackgroundWork);
+          }).pipe(Effect.provide(provideStopTest)),
+        ),
+    );
+
     it("declares perTaskStopAffordance so Claude Code spares background tasks on turn interrupt", () => {
       const options = ClaudeAdapter.makeClaudeQueryOptions({
         modelSelection: CLAUDE_TEST_MODEL_SELECTION,

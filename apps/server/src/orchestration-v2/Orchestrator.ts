@@ -16550,6 +16550,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         type: "run_interrupt_request",
         message: command.reason ?? RUN_STOPPED_BY_USER_REASON,
         ...(command.stoppedBy === undefined ? {} : { stoppedBy: command.stoppedBy }),
+        ...(command.scope === "turn" ? { scope: "turn" as const } : {}), // fork: turn-scoped Stop
       },
     });
   });
@@ -17286,6 +17287,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       type: "run_interrupt_request",
       message: command.reason ?? RUN_STOPPED_BY_USER_REASON,
       ...(command.stoppedBy === undefined ? {} : { stoppedBy: command.stoppedBy }),
+      ...(keepBackgroundWork ? { scope: "turn" as const } : {}), // fork: a late turn start reads it
     };
 
     // Stop and Force stop end the thread's work; a plain interrupt ends only the turn.

@@ -1,3 +1,4 @@
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ProviderThread,
   OrchestrationV2Run,
@@ -5,6 +6,8 @@ import type {
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+
+import type * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 
 export type ForkStopScope = "turn" | "all" | undefined;
 
@@ -28,6 +31,41 @@ export function turnStopIsLate(
 ): boolean {
   return scope === "turn" && !ACTIVE_RUN_STATUSES.has(run.status);
 }
+
+/** True when an interrupt for a Stop of this scope must leave background work running. */
+export function interruptKeepsBackgroundWork(
+  session: Pick<ProviderAdapter.ProviderAdapterSessionRuntime, "providerSession">,
+  scope: ForkStopScope,
+): boolean {
+  return (
+    scope === "turn" &&
+    session.providerSession.capabilities.turns.interruptKeepsBackgroundWork === true
+  );
+}
+
+/** The scope that the latest Stop of a run recorded. A failed read counts as a full Stop. */
+export const loadRunStopScope = (
+  projectionStore: Pick<ProjectionStore.ProjectionStoreV2["Service"], "getThreadRecords">,
+  threadId: ThreadId,
+  runId: RunId,
+): Effect.Effect<ForkStopScope> =>
+  projectionStore
+    .getThreadRecords(threadId, ["turnItems"], {
+      turnItemTypes: ["run_interrupt_request"],
+      turnItemStatuses: ["completed"],
+      turnItemRunIds: [runId],
+    })
+    .pipe(
+      Effect.map(
+        ({ turnItems }) => turnItems.find((item) => item.type === "run_interrupt_request")?.scope,
+      ),
+      Effect.retry({ times: 2 }),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Failed to read the scope of a Stop.", { threadId, runId, cause }).pipe(
+          Effect.as(undefined),
+        ),
+      ),
+    );
 
 export function terminalKeepsBackgroundWork(terminal: {
   readonly status: string;

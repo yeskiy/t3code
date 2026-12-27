@@ -84,6 +84,7 @@ import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts"
 import * as ContextHandoffService from "./ContextHandoffService.ts";
 // fork: rewind across recovered Claude sessions
 import { withReplacedClaudeSession } from "../fork/rewind/claudeSessionHistory.ts";
+import * as ForkStopScope from "../fork/ForkStopScope.ts"; // fork: turn-scoped Stop
 // fork: transcript edit
 import { forkVisibleTurnItems } from "../fork/transcriptEdit/visibleItems.ts";
 // fork: instance workspace guard
@@ -697,6 +698,9 @@ export const layer: Layer.Layer<
               Effect.retry({ times: 2 }),
               Effect.catchCause(() => Effect.undefined),
             ),
+        // fork: a turn that starts after a turn-scoped Stop keeps earlier background work.
+        loadRunStopScope: () =>
+          ForkStopScope.loadRunStopScope(projectionStore, input.threadId, input.runId),
       };
     };
 
@@ -1731,11 +1735,22 @@ export const layer: Layer.Layer<
           // The run already ended without stopping its provider — a failed start, an
           // ignored Stop, or an interrupt that never confirmed. Recover that exact
           // turn before reusing its native conversation.
+          // fork: a turn-scoped Stop of that run still keeps background work here.
+          const keepBackgroundWork = ForkStopScope.interruptKeepsBackgroundWork(
+            liveSession.value,
+            yield* ForkStopScope.loadRunStopScope(
+              projectionStore,
+              threadId,
+              abandonedTurns.at(-1)!.run.id,
+            ),
+          );
           const recovered = yield* Effect.result(
             liveSession.value.interruptTurn({
               providerThread,
               providerTurnId: abandonedTurn.id,
-              requestRuntimeRestart: true,
+              ...(keepBackgroundWork
+                ? { keepBackgroundWork: true }
+                : { requestRuntimeRestart: true }),
             }),
           );
           if (recovered._tag === "Failure") {
@@ -4033,6 +4048,7 @@ export const layer: Layer.Layer<
         shouldFinalizeRun: runControls.shouldFinalizeRun,
         hasUnpairedRunInterruptRequest: runControls.hasUnpairedRunInterruptRequest,
         loadRunInterruptReason: runControls.loadRunInterruptReason,
+        loadRunStopScope: runControls.loadRunStopScope, // fork: turn-scoped Stop
         hasWorkspaceMoved: runControls.hasWorkspaceMoved,
         loadWorktreeHandoffTool: runControls.loadWorktreeHandoffTool,
         loadDroppedInlineHandoffs: () =>
