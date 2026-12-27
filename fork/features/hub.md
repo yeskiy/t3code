@@ -176,7 +176,6 @@ Each hunk has a `// fork: hub` comment.
 | `apps/mobile/modules/t3-preview-tunnel/.../T3TunnelWebView.kt`                                  | The tunnel does not send the pages of the loopback bridge to a PC                            |
 | `apps/mobile/app.config.ts`                                                                     | Own identity of the fork build                                                               |
 | `apps/mobile/index.ts`, `package.json`, `metro.config.js`                                       | Installs the transport before the app loads                                                  |
-| `knip.jsonc`                                                                                    | The config plugin of the fork build                                                          |
 | `apps/mobile/src/connection/platform.ts`                                                        | Supplies `HubGateway`                                                                        |
 | `apps/mobile/src/App.tsx`, `src/lib/appLinking.ts`                                              | Hub links and the scheme of the build                                                        |
 | `apps/mobile/src/lib/authClientMetadata.ts`                                                     | The app name in **Clients** on the PC                                                        |

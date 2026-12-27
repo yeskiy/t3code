@@ -15,15 +15,14 @@ Run `fork/mobile/Build-Apk.ps1` from a short worktree path such as `E:\t3m`. The
 
 Without `T3CODE_FORK_MOBILE=1` the build is the upstream app. Set these variables before `Build-Apk.ps1` and before Metro.
 
-| Variable                   | Default                  | Use                                                                       |
-| -------------------------- | ------------------------ | ------------------------------------------------------------------------- |
-| `T3CODE_FORK_MOBILE`       | off                      | `1` gives the app its own identity and removes every T3 service           |
-| `T3CODE_FORK_HUB_URL`      | none, required           | Origin of the hub. The development variant also accepts `http` on this PC |
-| `T3CODE_FORK_APP_ID`       | `com.yeskiy.t3fork`      | Android package id. The development variant adds `.dev`                   |
-| `T3CODE_FORK_APP_NAME`     | `T3 Mobile`              | App name                                                                  |
-| `T3CODE_FORK_APP_SCHEME`   | `t3fork`                 | Link scheme. The development variant adds `-dev`                          |
-| `T3CODE_FORK_APP_ICON`     | `./fork/assets/icon.png` | Icon file, relative to `apps/mobile`                                      |
-| `T3CODE_FORK_VERSION_CODE` | `1`                      | Android version code. It must grow with each release                      |
+| Variable                   | Default             | Use                                                                       |
+| -------------------------- | ------------------- | ------------------------------------------------------------------------- |
+| `T3CODE_FORK_MOBILE`       | off                 | `1` gives the app its own identity and removes every T3 service           |
+| `T3CODE_FORK_HUB_URL`      | none, required      | Origin of the hub. The development variant also accepts `http` on this PC |
+| `T3CODE_FORK_APP_ID`       | `com.yeskiy.t3fork` | Android package id. The development variant adds `.dev`                   |
+| `T3CODE_FORK_APP_NAME`     | `T3 Mobile`         | App name                                                                  |
+| `T3CODE_FORK_APP_SCHEME`   | `t3fork`            | Link scheme. The development variant adds `-dev`                          |
+| `T3CODE_FORK_VERSION_CODE` | `1`                 | Android version code. It must grow with each release                      |
 
 The hub must list the link `<scheme>://hub-auth` in `T3_HUB_APP_REDIRECTS`. The development variant uses `t3fork-dev://hub-auth`.
 

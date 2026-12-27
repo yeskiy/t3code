@@ -47,17 +47,6 @@ it("leaves no T3 identifier, update server, account, or telemetry address on And
   });
 });
 
-it("replaces the T3 mark in the notification and the shortcuts", async () => {
-  const { plugins } = await loadConfig(FORK);
-  const icons = JSON.stringify(
-    plugins?.filter(([name]) => ["expo-notifications", "expo-quick-actions"].includes(name!)),
-  );
-  expect(icons).toContain("./fork/assets/notification-icon.png");
-  expect(icons).toContain("./fork/assets/icon-foreground.png");
-  expect(icons).not.toContain('"./assets/');
-  expect(plugins).toContain("./fork/withForkNotificationMark.cjs");
-});
-
 it.each([
   undefined,
   "http://hub.example.org",
