@@ -336,6 +336,48 @@ it.effect("t3_mcp_server_update sets how a command server starts, in its own sco
   }).pipe(Effect.provide(layerEnvironment())),
 );
 
+// fork: MCP server provider choice
+it.effect("t3_mcp_server_update saves the provider choice with the server and clears it", () =>
+  Effect.gen(function* () {
+    const toolkit = yield* EnvironmentToolkit;
+    const settings = yield* Settings.ServerSettingsService;
+    const run = Effect.fnUntraced(function* (
+      providers: ReadonlyArray<string> | null | undefined,
+      command = "docs-mcp",
+    ) {
+      const result = yield* toolkit
+        .handle("t3_mcp_server_update", {
+          name: "docs",
+          server: { command },
+          ...(providers === undefined ? {} : { providers }),
+        })
+        .pipe(Stream.unwrap, Stream.runCollect);
+      return result.at(-1)?.result;
+    });
+    const unknown = yield* run(["codex", "claudeWrok"]);
+    expect(unknown).toMatchObject({ code: "invalid_request" });
+    expect(unknown).toHaveProperty(
+      "message",
+      expect.stringMatching(/^Unknown provider instance: claudeWrok\. Valid: .*\bcodex\b/),
+    );
+    expect((yield* settings.getSettings).mcpServers).toEqual({});
+
+    expect(yield* run(["codex"])).toMatchObject({ providers: { docs: ["codex"] } });
+    // Left out, the choice stays.
+    yield* run(undefined, "docs-mcp-2");
+    const read = yield* toolkit
+      .handle("t3_mcp_servers_read", {})
+      .pipe(Stream.unwrap, Stream.runCollect);
+    expect(read.at(-1)?.result).toMatchObject({
+      servers: { docs: { command: "docs-mcp-2" } },
+      providers: { docs: ["codex"] },
+    });
+
+    expect(yield* run(null)).not.toHaveProperty("providers");
+    expect((yield* settings.getSettings).forkMcpServerProviders).toEqual({});
+  }).pipe(Effect.provide(layerEnvironment())),
+);
+
 it("preferences cuts writing-style instructions at a whole grapheme", () => {
   const view = (customInstructions: string) =>
     EnvironmentHandlers.preferences({

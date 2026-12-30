@@ -350,6 +350,7 @@ function makeThreadCreatedEvent(input: {
   readonly projectId?: ProjectId;
   readonly delegatedBy?: ThreadId;
   readonly toolOverrides?: ThreadToolOverrides;
+  readonly providerInstanceId?: ProviderInstanceId;
 }) {
   return Effect.gen(function* () {
     const projectId =
@@ -367,7 +368,7 @@ function makeThreadCreatedEvent(input: {
       id: input.threadId,
       projectId,
       title: "Provider session manager",
-      providerInstanceId: modelSelection.instanceId,
+      providerInstanceId: input.providerInstanceId ?? modelSelection.instanceId,
       modelSelection,
       runtimeMode: "full-access",
       interactionMode: "default",
@@ -1008,6 +1009,8 @@ function runBrowserAccessScenario(input: {
   readonly settingsUnreadable?: boolean;
   readonly settingsReadsBeforeFailure?: number;
   readonly mcpServers?: ServerSettingsType["mcpServers"];
+  readonly forkMcpServerProviders?: ServerSettingsType["forkMcpServerProviders"]; // fork: MCP server provider choice
+  readonly threadInstanceId?: ProviderInstanceId; // fork: when not the instance the session runs on
   readonly projectMcpServers?: McpServerProjectOverrides;
   readonly disabledAgentMcpServers?: ReadonlyArray<string>;
 }) {
@@ -1041,6 +1044,9 @@ function runBrowserAccessScenario(input: {
               projectId,
               ...(input.delegatedBy === undefined ? {} : { delegatedBy: input.delegatedBy }),
               ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
+              ...(input.threadInstanceId === undefined
+                ? {}
+                : { providerInstanceId: input.threadInstanceId }),
             }),
           ],
         });
@@ -1061,6 +1067,9 @@ function runBrowserAccessScenario(input: {
             ServerSettings.layerTest({
               enableAgentBrowserAccess: input.enableAgentBrowserAccess,
               ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
+              ...(input.forkMcpServerProviders === undefined
+                ? {}
+                : { forkMcpServerProviders: input.forkMcpServerProviders }),
               ...(input.disabledAgentMcpServers === undefined
                 ? {}
                 : { disabledAgentMcpServers: input.disabledAgentMcpServers }),
@@ -1090,6 +1099,29 @@ function runBrowserAccessScenario(input: {
     return (yield* Ref.get(mcpConfigs))[0];
   });
 }
+
+// fork: MCP server provider choice
+it.effect("gives a session the servers of the instance it runs on, not of its thread", () =>
+  Effect.gen(function* () {
+    const other = ProviderInstanceId.make("other-instance");
+    const server = {
+      enabled: true,
+      transport: { type: "stdio" as const, command: "node", args: [], env: [] },
+    };
+    const config = yield* runBrowserAccessScenario({
+      enableAgentBrowserAccess: false,
+      projectOverride: false,
+      threadInstanceId: other,
+      mcpServers: { everyone: server, mine: server, theirs: { ...server, enabled: false } },
+      forkMcpServerProviders: { mine: [modelSelection.instanceId], theirs: [other] },
+      toolOverrides: { mcpServers: { theirs: true } },
+    });
+    assert.deepEqual(
+      config?.tools?.servers.map(({ name }) => name),
+      ["everyone", "mine"],
+    );
+  }),
+);
 
 it.effect("ProviderSessionManagerV2 opens independent sessions concurrently", () =>
   Effect.gen(function* () {

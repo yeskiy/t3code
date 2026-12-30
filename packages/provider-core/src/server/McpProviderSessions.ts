@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Pure synchronous hashing keeps page matching bounded without a runtime dependency.
 import * as NodeCrypto from "node:crypto";
 import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { forkMcpServerReaches } from "@t3tools/contracts/forkMcpServerProviders"; // fork: MCP server provider choice
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ProviderApprovalPushHooks } from "@t3tools/contracts/providerPolicy";
 import type { McpStartupFailure } from "@t3tools/contracts/server";
@@ -88,8 +89,10 @@ const stillLoads = (
   project: McpProviderSessionConfig["mcpProject"],
   name: string,
   definedBy: StartupFailure["definedBy"],
+  instanceId: ProviderInstanceId,
 ): boolean => {
   if (definedBy === "agent") return !isAgentMcpServerOff(settings, name);
+  if (!forkMcpServerReaches(settings, name, instanceId)) return false; // fork: MCP server provider choice
   const projectId = project?.id ?? null;
   const projectOwns =
     projectId !== null &&
@@ -433,7 +436,7 @@ const make = Effect.gen(function* () {
         if (
           status !== null &&
           settings &&
-          !stillLoads(settings, session?.mcpProject, name, definedBy)
+          !stillLoads(settings, session?.mcpProject, name, definedBy, instanceId)
         )
           return;
         const sessionProjectId = session?.mcpProject?.id ?? null;

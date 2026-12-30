@@ -46,6 +46,9 @@ import { Switch } from "../ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
 import { ArgumentRows } from "./ArgumentRows";
+// fork: MCP server provider choice
+import { ForkMcpServerProvidersField } from "../../fork/mcpServerProviders/ForkMcpServerProvidersField";
+import { useForkMcpServerChoice } from "../../fork/mcpServerProviders/useForkMcpServerChoice";
 
 /** Adding, editing and importing an environment's MCP servers, which every agent there gets. */
 export function useMcpServerDialog(options: {
@@ -114,6 +117,7 @@ function McpServerForm({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const taken = takenServerNames(mode, names);
+  const forkChoice = useForkMcpServerChoice(mode, settings); // fork: MCP server provider choice
   // Another client or an agent can remove the server while this is open, and saving would add it
   // back. Once gone it stays gone, so a replacement with the same name is never overwritten.
   const [removed, setRemoved] = useState(false);
@@ -136,7 +140,9 @@ function McpServerForm({
     setFailure(null);
     const { name, config, result } = await saveServerDraft(mode, draft, {
       signOut: (input) => signOut({ environmentId, input }),
-      save: (patch) => save({ environmentId, input: { patch } }),
+      // fork: MCP server provider choice, in the same write as the server
+      save: (patch) =>
+        save({ environmentId, input: { patch: forkChoice.withChoice(patch, draft.name.trim()) } }),
       hasServer: (server) =>
         Object.hasOwn(
           siblingServers(
@@ -176,7 +182,9 @@ function McpServerForm({
               : gt`Add ${{ server: mode.name }} to T3 Code`}
         </DialogTitle>
         <DialogDescription>
-          {mode.kind === "import" ? (
+          {forkChoice.note !== null ? (
+            forkChoice.note
+          ) : mode.kind === "import" ? (
             <T>Every agent gets it from T3 Code. The agent's own config stays as it is.</T>
           ) : (
             m(mode.kind === "edit" && mode.projectId ? PROJECT_AGENTS_NOTE : EVERY_AGENT_NOTE)
@@ -418,6 +426,8 @@ function McpServerForm({
               ) : null}
             </div>
           ) : null}
+          {/* fork: MCP server provider choice */}
+          <ForkMcpServerProvidersField environmentId={environmentId} choice={forkChoice} />
           {mode.kind === "import" && mode.server.dropped.length > 0 ? (
             <p className="text-xs text-muted-foreground">
               {gt`T3 Code doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}

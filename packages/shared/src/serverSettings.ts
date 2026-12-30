@@ -35,6 +35,7 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { deepMerge } from "./Struct.ts";
+import { applyForkMcpServerProviders } from "./fork/mcpServerProviders.ts"; // fork: MCP server provider choice
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
 import {
@@ -455,6 +456,7 @@ export function applyServerSettingsPatch(
     usageModelAliases: usageModelAliasesPatch,
     mcpServers: mcpServersPatch,
     forkMcpScopes: forkMcpScopesPatch, // fork: per-provider MCP tool scope
+    forkMcpServerProviders: forkMcpServerProvidersPatch, // fork: MCP server provider choice
     forkWorkspaceGuardExceptions: forkGuardExceptionsPatch, // fork: instance workspace guard
     removeProjectMcpServer,
     setProjectMcpServer: projectMcpServer,
@@ -782,14 +784,19 @@ export function applyServerSettingsPatch(
   };
   const projectServer =
     projectMcpServer ?? (removeProjectMcpServer && { ...removeProjectMcpServer, server: null });
-  const nextWithReplacements = projectServer
-    ? setProjectMcpServer(
-        updated,
-        projectServer.projectId,
-        projectServer.name,
-        projectServer.server,
-      )
-    : updated;
+  // fork: MCP server provider choice
+  const nextWithReplacements = applyForkMcpServerProviders(
+    current,
+    projectServer
+      ? setProjectMcpServer(
+          updated,
+          projectServer.projectId,
+          projectServer.name,
+          projectServer.server,
+        )
+      : updated,
+    forkMcpServerProvidersPatch,
+  );
   if (!selectionPatch) {
     return nextWithReplacements;
   }

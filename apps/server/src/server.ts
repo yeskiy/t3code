@@ -21,6 +21,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
+import { forkMcpServerReaches } from "@t3tools/contracts/forkMcpServerProviders"; // fork: MCP server provider choice
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -889,8 +890,10 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         Stream.runForEach((current) => {
           const before = previous;
           previous = current;
-          return sessions.clearStartupFailures(({ name, definedBy, projectId }) => {
+          return sessions.clearStartupFailures(({ name, definedBy, projectId, instanceId }) => {
             if (definedBy === "agent") return isAgentMcpServerOff(current, name);
+            // fork: MCP server provider choice
+            if (!forkMcpServerReaches(current, name, instanceId)) return true;
             if (before === undefined) return false;
             const config = (value: typeof current) =>
               projectId === null

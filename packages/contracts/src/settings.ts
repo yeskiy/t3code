@@ -64,6 +64,7 @@ import {
   ProviderDriverKind,
 } from "./providerInstance.ts";
 import { ForkMcpScopes, ForkMcpScopesPatch } from "./forkMcpScope.ts"; // fork: per-provider MCP tool scope
+import { ForkMcpServerProviders, ForkMcpServerProvidersPatch } from "./forkMcpServerProviders.ts"; // fork: MCP server provider choice
 // fork: instance workspace guard
 import {
   ForkWorkspaceGuardExceptions,
@@ -1897,6 +1898,8 @@ export const ServerSettings = Schema.Struct({
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   // fork: per-provider MCP tool scope
   forkMcpScopes: ForkMcpScopes.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  // fork: MCP server provider choice
+  forkMcpServerProviders: ForkMcpServerProviders,
   // fork: instance workspace guard
   forkWorkspaceGuardExceptions: ForkWorkspaceGuardExceptions.pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
@@ -2634,6 +2637,8 @@ export const ServerSettingsPatch = Schema.Struct({
   disabledSkills: Schema.optionalKey(DisabledSkills),
   // fork: per-provider MCP tool scope
   forkMcpScopes: Schema.optionalKey(ForkMcpScopesPatch),
+  // fork: MCP server provider choice
+  forkMcpServerProviders: Schema.optionalKey(ForkMcpServerProvidersPatch),
   // fork: instance workspace guard
   forkWorkspaceGuardExceptions: Schema.optionalKey(ForkWorkspaceGuardExceptionsPatch),
 });

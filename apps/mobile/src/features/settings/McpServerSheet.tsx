@@ -16,6 +16,7 @@ import {
   type McpServerFormMode,
   type McpVariableDraft,
 } from "@t3tools/client-runtime/mcp-server-form";
+import { forkMcpServerMobileNote } from "@t3tools/client-runtime/fork-mcp-server-providers"; // fork: MCP server provider choice
 import {
   environmentFormChoice,
   environmentFormFixedNote,
@@ -238,15 +239,17 @@ export function McpServerSheet(props: {
                 : (problemIn("server") ?? (listed.length > 1 ? undefined : environmentProblem))
             }
             footer={[
-              mode.kind === "import"
-                ? gt`Every agent gets it from T3 Code. The agent's own config stays as it is.`
-                : listed.length > 1
-                  ? gt`Every agent on the environments you choose gets it.`
-                  : m(
-                      mode.kind === "edit" && mode.projectId
-                        ? PROJECT_AGENTS_NOTE
-                        : EVERY_AGENT_NOTE,
-                    ),
+              // fork: MCP server provider choice
+              forkMcpServerMobileNote(mode, listed) ??
+                (mode.kind === "import"
+                  ? gt`Every agent gets it from T3 Code. The agent's own config stays as it is.`
+                  : listed.length > 1
+                    ? gt`Every agent on the environments you choose gets it.`
+                    : m(
+                        mode.kind === "edit" && mode.projectId
+                          ? PROJECT_AGENTS_NOTE
+                          : EVERY_AGENT_NOTE,
+                      )),
               ...(mode.kind === "copy" && transportHasStoredSecrets(mode.transport)
                 ? [
                     gt`Secrets stay on the environment that has them, so enter them again for this one.`,

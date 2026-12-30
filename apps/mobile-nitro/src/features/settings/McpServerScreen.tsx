@@ -13,6 +13,7 @@ import {
   type McpServerDraft,
   type McpVariableDraft,
 } from "@t3tools/client-runtime/mcp-server-form";
+import { forkMcpServerMobileNote } from "@t3tools/client-runtime/fork-mcp-server-providers"; // fork: MCP server provider choice
 import {
   environmentFormFixedNote,
   environmentFormProblem,
@@ -189,13 +190,17 @@ function McpServerForm({ editor }: { readonly editor: Editor }) {
               : (problemIn("server") ?? (several ? undefined : environmentProblem))
           }
           footer={[
-            mode.kind === "import"
-              ? m(msg("Every agent gets it from T3 Code. The agent's own config stays as it is."))
-              : several
-                ? m(msg("Every agent on the environments you choose gets it."))
-                : m(
-                    mode.kind === "edit" && mode.projectId ? PROJECT_AGENTS_NOTE : EVERY_AGENT_NOTE,
-                  ),
+            // fork: MCP server provider choice
+            forkMcpServerMobileNote(mode, listed) ??
+              (mode.kind === "import"
+                ? m(msg("Every agent gets it from T3 Code. The agent's own config stays as it is."))
+                : several
+                  ? m(msg("Every agent on the environments you choose gets it."))
+                  : m(
+                      mode.kind === "edit" && mode.projectId
+                        ? PROJECT_AGENTS_NOTE
+                        : EVERY_AGENT_NOTE,
+                    )),
             ...(mode.kind === "copy" && transportHasStoredSecrets(mode.transport)
               ? [
                   m(

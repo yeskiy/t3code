@@ -352,7 +352,10 @@ const handlerFor = (
     | EventSink.EventSinkV2
     | IdAllocator.IdAllocatorV2
   >,
-  options: { readonly servers: ReadonlyArray<ResolvedMcpServer> },
+  options: {
+    readonly servers: ReadonlyArray<ResolvedMcpServer>;
+    readonly settings?: Context.Context<ServerSettings.ServerSettingsService>; // fork: shared with the test
+  },
 ) =>
   Effect.acquireRelease(
     Effect.sync(() => {
@@ -363,14 +366,16 @@ const handlerFor = (
           Layer.provide(registry),
           Layer.provide(McpSignInNotices.layer.pipe(Layer.provide(layerServices))),
           Layer.provide(
-            ServerSettings.ServerSettingsService.layerTest({
-              mcpServers: Object.fromEntries(
-                options.servers.map((server) => [
-                  server.name,
-                  { enabled: true, transport: server.transport },
-                ]),
-              ),
-            }),
+            options.settings
+              ? Layer.succeedContext(options.settings)
+              : ServerSettings.ServerSettingsService.layerTest({
+                  mcpServers: Object.fromEntries(
+                    options.servers.map((server) => [
+                      server.name,
+                      { enabled: true, transport: server.transport },
+                    ]),
+                  ),
+                }),
           ),
         ),
         { disableLogger: true },
@@ -750,6 +755,33 @@ it.live("ends open streams when the credential is revoked or settings change", (
     assert.isFalse(yield* relay!.active);
     assert.isTrue((yield* Effect.promise(() => kept.reader.read())).done);
   }).pipe(Effect.scoped),
+);
+
+// fork: MCP server provider choice
+it.live("refuses a routed server once its provider choice leaves the instance out", () =>
+  Effect.gen(function* () {
+    const { services, route, servers, upstream } = yield* setup;
+    yield* route();
+    const settings = yield* Layer.build(
+      ServerSettings.ServerSettingsService.layerTest({
+        mcpServers: Object.fromEntries(
+          servers.map(({ name, transport }) => [name, { enabled: true, transport }]),
+        ),
+        forkMcpServerProviders: { logs: [claude] },
+      }),
+    );
+    const { handler } = yield* handlerFor(services, { servers, settings });
+    const allowed = yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
+    assert.strictEqual(allowed.status, 200);
+    const reached = upstream.hits.length;
+
+    yield* Context.get(settings, ServerSettings.ServerSettingsService).updateSettings({
+      forkMcpServerProviders: { logs: [antigravity] },
+    });
+    const refused = yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
+    assert.strictEqual(refused.status, 404);
+    assert.strictEqual(upstream.hits.length, reached);
+  }),
 );
 
 it.live("cancels the upstream call when the agent hangs up", () =>

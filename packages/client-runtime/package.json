@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./fork-hub": "./src/fork/hub/gateway.ts",
+    "./fork-mcp-server-providers": "./src/fork/mcpServerProviders/mobileNote.ts",
     "./thread-message-jump": "./src/threadMessageJump.ts",
     "./html-render-citation": "./src/htmlRenderCitation.ts",
     "./access-matrix": "./src/accessMatrix.ts",

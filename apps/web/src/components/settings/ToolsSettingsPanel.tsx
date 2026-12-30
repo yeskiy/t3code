@@ -51,6 +51,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { useMcpServerDialog } from "./McpServerDialog";
+import { ForkMcpServerProvidersLine } from "../../fork/mcpServerProviders/ForkMcpServerProvidersLine"; // fork: MCP server provider choice
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
@@ -882,6 +883,8 @@ function McpGatewayServerRow({
           )}
         >
           <ServerAddressText summary={server.summary} />
+          {/* fork: MCP server provider choice */}
+          <ForkMcpServerProvidersLine environmentId={environmentId} name={server.name} />
         </div>
 
         {noteBadge === null ? null : (

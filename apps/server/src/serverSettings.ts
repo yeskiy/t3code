@@ -52,6 +52,8 @@ import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import { applyForkMcpServerProviders } from "@t3tools/shared/fork/mcpServerProviders"; // fork: MCP server provider choice
+import type { ForkMcpServerProvidersPatch } from "@t3tools/contracts/forkMcpServerProviders"; // fork: MCP server provider choice
 import * as ServerConfig from "./config.ts";
 import { type DeepPartial, deepMerge } from "@t3tools/shared/Struct";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
@@ -423,6 +425,8 @@ export class ServerSettingsService extends Context.Service<
       projectId: ProjectId,
       name: McpServerName,
       server: McpServerProjectOverride | null,
+      /** fork: provider choices saved in the same write. */
+      forkMcpServerProviders?: ForkMcpServerProvidersPatch,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
     /** Updates one project's overrides on the latest settings so no other change is lost. */
@@ -504,9 +508,16 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
           return applyProviderInstanceMutation(patched, mutation);
         }),
       ),
-    updateProjectMcpServer: (projectId, name, server) =>
+    updateProjectMcpServer: (projectId, name, server, forkMcpServerProviders) =>
       updateTestSettings((currentSettings) =>
-        Effect.succeed(setProjectMcpServer(currentSettings, projectId, name, server)),
+        // fork: MCP server provider choice
+        Effect.succeed(
+          applyForkMcpServerProviders(
+            currentSettings,
+            setProjectMcpServer(currentSettings, projectId, name, server),
+            forkMcpServerProviders,
+          ),
+        ),
       ),
     updateProjectSettingsOverrides: (projectId, update) =>
       updateTestSettings((currentSettings) =>
@@ -2030,9 +2041,16 @@ const make = Effect.gen(function* () {
           return applyProviderInstanceMutation(patched, mutation);
         }),
       ),
-    updateProjectMcpServer: (projectId, name, server) =>
+    updateProjectMcpServer: (projectId, name, server, forkMcpServerProviders) =>
       updateAndPersistSettings({}, (current) =>
-        Effect.succeed(setProjectMcpServer(current, projectId, name, server)),
+        // fork: MCP server provider choice
+        Effect.succeed(
+          applyForkMcpServerProviders(
+            current,
+            setProjectMcpServer(current, projectId, name, server),
+            forkMcpServerProviders,
+          ),
+        ),
       ),
     updateProjectSettingsOverrides: (projectId, update, patch) =>
       updateAndPersistSettings(

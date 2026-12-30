@@ -1,5 +1,6 @@
 import type { ThreadToolOverrides } from "@t3tools/contracts/agentTools";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 
 import type { StdioServer } from "./StdioMcp.ts";
@@ -113,9 +114,17 @@ export const gatewayStillAllows = (
     readonly toolOverrides?: ThreadToolOverrides | undefined;
   } | null,
   upstream: McpGatewayUpstream | StdioServer,
+  /** fork: the instance the route was issued to. Unknown, a server with a provider choice is refused. */
+  providerInstanceId?: ProviderInstanceId,
 ): boolean => {
   if (thread === null) return false;
-  const tools = resolveAgentTools(settings, thread.projectId, thread.toolOverrides);
+  // fork: MCP server provider choice
+  const tools = resolveAgentTools(
+    settings,
+    thread.projectId,
+    thread.toolOverrides,
+    providerInstanceId,
+  );
   const server = tools.servers.find((candidate) => candidate.name === upstream.name);
   if (!server) return false;
   // The whole effective configuration, secrets included: a rotated or removed header or client
@@ -133,11 +142,17 @@ export const gatewayCandidate = (
   settings: ServerSettings,
   thread: Parameters<typeof gatewayStillAllows>[1],
   name: string,
+  /** fork: as for `gatewayStillAllows`. */
+  providerInstanceId?: ProviderInstanceId,
 ): McpGatewayUpstream | undefined => {
   if (thread === null) return undefined;
-  const server = resolveAgentTools(settings, thread.projectId, thread.toolOverrides).servers.find(
-    (candidate) => candidate.name === name,
-  );
+  // fork: MCP server provider choice
+  const server = resolveAgentTools(
+    settings,
+    thread.projectId,
+    thread.toolOverrides,
+    providerInstanceId,
+  ).servers.find((candidate) => candidate.name === name);
   return server?.transport.type === "http"
     ? { name: server.name, transport: server.transport }
     : undefined;

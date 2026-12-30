@@ -7,6 +7,7 @@ import {
   mcpServerTransportSummary,
 } from "@t3tools/contracts/agentTools";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { forkMcpServerReaches } from "@t3tools/contracts/forkMcpServerProviders"; // fork: MCP server provider choice
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ServerSettings } from "@t3tools/contracts/settings";
@@ -29,13 +30,19 @@ export function resolveAgentTools(
   settings: ServerSettings,
   projectId: ProjectId | null,
   threadOverrides?: ThreadToolOverrides,
+  /** fork: the instance the session runs on. Unknown, it gets no server that has a provider choice. */
+  providerInstanceId?: ProviderInstanceId,
 ): McpProviderSessionTools {
   const effective = applyThreadToolOverrides(
     resolveProjectSettings(settings, projectId).settings,
     threadOverrides,
   );
   const servers: ResolvedMcpServer[] = Object.entries(effective.mcpServers)
-    .filter(([, server]) => server.enabled)
+    // fork: MCP server provider choice, after the overrides so none of them can widen it
+    .filter(
+      ([name, server]) =>
+        server.enabled && forkMcpServerReaches(settings, name, providerInstanceId),
+    )
     .map(([name, { transport }]) => ({
       name,
       transport,
@@ -85,6 +92,8 @@ export function listAgentTools(input: {
   readonly providers: ReadonlyArray<ServerProvider>;
   /** The folder the thread's agents work in; its scanned skills replace the machine's, as in the composer. */
   readonly cwd?: string | undefined;
+  /** fork: the thread's instance; without a thread, no provider choice applies yet. */
+  readonly providerInstanceId?: ProviderInstanceId | undefined;
 }): AgentToolsList {
   const project = resolveProjectSettings(input.settings, input.projectId).settings;
   const effective = applyThreadToolOverrides(project, input.overrides);
@@ -100,7 +109,11 @@ export function listAgentTools(input: {
         summary: mcpServerTransportSummary(server.transport),
         definedBy: own && projectEntries[name]!.transport !== undefined ? "project" : "settings",
         settingsEnabled: server.enabled,
-        enabled: effective.mcpServers[name]!.enabled,
+        // fork: MCP server provider choice
+        enabled:
+          effective.mcpServers[name]!.enabled &&
+          (input.providerInstanceId === undefined ||
+            forkMcpServerReaches(input.settings, name, input.providerInstanceId)),
       };
     })
     .toSorted(byName);

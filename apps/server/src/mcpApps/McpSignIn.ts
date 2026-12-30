@@ -22,6 +22,7 @@ import {
   type ProviderMcpSignInStartResult,
   ProviderMcpSignInError,
 } from "@t3tools/contracts/provider";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
   ServerSettings as ServerSettingsValue,
   ServerSettingsError,
@@ -101,6 +102,10 @@ export class McpSignIn extends Context.Service<
       readonly config: McpServerConfig | null;
       /** Whether it starts with every session; undefined leaves that as it is. */
       readonly eager?: boolean | undefined;
+      /** fork: the provider choice, null for every provider; undefined leaves it as it is. */
+      readonly providers?: ReadonlyArray<ProviderInstanceId> | null | undefined;
+      /** fork: the instance the thread's session runs on. */
+      readonly providerInstanceId?: ProviderInstanceId | undefined;
     }) => Effect.Effect<ServerSettingsValue, ServerSettingsError | ProviderMcpSignInError>;
   }
 >()("t3/mcpApps/McpSignIn") {}
@@ -215,11 +220,16 @@ const make = Effect.gen(function* () {
     // A route was recorded when the session was prepared; the server must still be configured the
     // same way now. One added since isn't routed yet: signed in, its session reopens with it.
     // Configured differently since, the route gives way to the server as it is now.
+    // fork: MCP server provider choice, for the instance of the card's provider thread
+    const { providerInstanceId } = providerThread;
     const candidate =
-      routed !== undefined && gatewayStillAllows(current, thread, routed)
+      routed !== undefined && gatewayStillAllows(current, thread, routed, providerInstanceId)
         ? routed
-        : gatewayCandidate(current, thread, input.server);
-    if (candidate === undefined || !gatewayStillAllows(current, thread, candidate)) {
+        : gatewayCandidate(current, thread, input.server, providerInstanceId);
+    if (
+      candidate === undefined ||
+      !gatewayStillAllows(current, thread, candidate, providerInstanceId)
+    ) {
       return undefined;
     }
     const [server] = routed === candidate ? [candidate] : yield* expanded([candidate]);
@@ -391,7 +401,7 @@ const make = Effect.gen(function* () {
         settings.value.getSettings,
         projections.getThreadShell(input.threadId),
       ]);
-      return gatewayStillAllows(current, thread, routed);
+      return gatewayStillAllows(current, thread, routed, providerThread.providerInstanceId);
     },
     (effect) => effect.pipe(Effect.orElseSucceed(() => false)),
   );
@@ -469,7 +479,10 @@ const make = Effect.gen(function* () {
     const current = yield* settings.value.getSettings;
     // Every configured server, switched off ones included, so a sign-in they hold can go.
     const switchedOn = new Set(
-      resolveAgentTools(current, projectId ?? null).servers.map((server) => server.name),
+      // fork: Settings lists every server, whatever its provider choice
+      resolveAgentTools({ ...current, forkMcpServerProviders: {} }, projectId ?? null).servers.map(
+        (server) => server.name,
+      ),
     );
     const own =
       projectId === undefined
@@ -793,6 +806,7 @@ const make = Effect.gen(function* () {
   const serverSaved = Effect.fn("McpSignIn.serverSaved")(function* (input: {
     readonly current: ServerSettingsValue;
     readonly threadId: ThreadId | undefined;
+    readonly providerInstanceId: ProviderInstanceId | undefined;
     readonly name: string;
     readonly previous: McpServerConfig | undefined;
     readonly next: McpServerConfig | null;
@@ -829,7 +843,8 @@ const make = Effect.gen(function* () {
     ]).pipe(Effect.option);
     if (Option.isNone(read)) return;
     const [current, thread] = read.value;
-    const candidate = gatewayCandidate(current, thread, input.name);
+    // fork: MCP server provider choice
+    const candidate = gatewayCandidate(current, thread, input.name, input.providerInstanceId);
     if (candidate?.transport.type !== "http" || candidate.transport.url !== after.url) return;
     const [server] = yield* expanded([candidate]);
     if (
@@ -850,6 +865,8 @@ const make = Effect.gen(function* () {
     readonly name: McpServerName;
     readonly config: McpServerConfig | null;
     readonly eager?: boolean | undefined;
+    readonly providers?: ReadonlyArray<ProviderInstanceId> | null | undefined;
+    readonly providerInstanceId?: ProviderInstanceId | undefined;
   }) {
     if (Option.isNone(settings)) {
       return yield* fail(input.name, "This environment's settings aren't available.");
@@ -867,10 +884,15 @@ const make = Effect.gen(function* () {
         ...(input.eager === undefined
           ? {}
           : { setMcpServerEager: { name: input.name, eager: input.eager } }),
+        // fork: MCP server provider choice
+        ...(input.providers === undefined
+          ? {}
+          : { forkMcpServerProviders: { [input.name]: input.providers } }),
       });
       yield* serverSaved({
         current,
         threadId: input.threadId,
+        providerInstanceId: input.providerInstanceId,
         name: input.name,
         previous,
         next: input.config,

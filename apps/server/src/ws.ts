@@ -4506,6 +4506,7 @@ const layerWsRpc = (
               settings: yield* serverSettings.getSettings,
               projectId,
               overrides: thread?.toolOverrides,
+              providerInstanceId: thread?.providerInstanceId, // fork: MCP server provider choice
               providers: yield* providerRegistry.getProviders,
               cwd,
             });

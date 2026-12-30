@@ -274,7 +274,7 @@ const make = Effect.gen(function* () {
     const ended = yield* Ref.getAndSet(policyEpoch, fresh);
     yield* Deferred.succeed(ended, undefined);
     const projections = yield* ProjectionStore.ProjectionStoreV2;
-    for (const [threadId, { stdio }] of yield* Ref.get(bindings)) {
+    for (const [threadId, { stdio, providerInstanceId }] of yield* Ref.get(bindings)) {
       if (!stdio.size) continue;
       const thread = yield* projections
         .getThreadShell(threadId)
@@ -284,7 +284,9 @@ const make = Effect.gen(function* () {
         for (const route of stdio.values()) yield* route.reset;
         continue;
       }
-      const refused = (command: StdioServer) => !gatewayStillAllows(settings, thread, command);
+      // fork: MCP server provider choice
+      const refused = (command: StdioServer) =>
+        !gatewayStillAllows(settings, thread, command, providerInstanceId);
       stdio.closeWhere((route) => !route.shared && refused(route));
       // Claude restarts without a route it lost. Other agents keep theirs, so only the process
       // stops: requests are refused until the server is switched on again.

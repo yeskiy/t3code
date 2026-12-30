@@ -41,6 +41,7 @@
     "./forkInstanceIdleTimeout": "./src/forkInstanceIdleTimeout.ts",
     "./forkInstanceLaunch": "./src/forkInstanceLaunch.ts",
     "./forkMcpScope": "./src/forkMcpScope.ts",
+    "./forkMcpServerProviders": "./src/forkMcpServerProviders.ts",
     "./forkSessionImport": "./src/forkSessionImport.ts",
     "./forkToolCall": "./src/forkToolCall.ts",
     "./forkTranscriptEdit": "./src/forkTranscriptEdit.ts",
