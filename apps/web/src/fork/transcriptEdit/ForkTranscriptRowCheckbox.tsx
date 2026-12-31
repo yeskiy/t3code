@@ -25,6 +25,77 @@ export const forkTranscriptRowIdOfUnit = (threadKey: string, unitKey: string): s
 
 export type SelectedState = "none" | "some" | "all";
 
+/** Only Select mode registers a row for drag and drop, so a plain row mounts without extra updates. */
+function SelectGutter(props: {
+  readonly itemId: string;
+  readonly unitKeys: ReadonlyArray<string>;
+  readonly selectableKeys: ReadonlyArray<string>;
+  readonly selected: SelectedState;
+  readonly canSelect: boolean;
+  readonly threadKey: string;
+  readonly onToggle: (shift: boolean) => void;
+  readonly onPaintStart: (event: PointerEvent<HTMLSpanElement>) => void;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
+    id: props.itemId,
+    data: { keys: props.selectableKeys },
+    disabled: !props.canSelect,
+  });
+  const { setNodeRef: setDropNodeRef } = useDroppable({
+    id: props.itemId,
+    data: { keys: props.unitKeys },
+    disabled: props.unitKeys.length === 0,
+  });
+  const handoff = useAtomValue(forkTranscriptEditSessionAtom(props.threadKey), (session) =>
+    props.unitKeys.some(
+      (key) => session.load?.units.find((unit) => unit.key === key)?.handoff === true,
+    ),
+  );
+  return (
+    <div
+      ref={(gutter) => {
+        const row = gutter?.parentElement ?? null;
+        setNodeRef(row);
+        setDropNodeRef(row);
+      }}
+      data-dragging={isDragging ? "" : undefined}
+      className="flex w-7 shrink-0 flex-col items-center gap-1 pt-1.5"
+    >
+      {props.canSelect ? (
+        <>
+          <span className="flex" onPointerDown={props.onPaintStart}>
+            <Checkbox
+              aria-label="Select this entry"
+              data-fork-transcript-select-checkbox=""
+              checked={props.selected === "all"}
+              indeterminate={props.selected === "some"}
+              onClick={(event) => props.onToggle(event.shiftKey)}
+            />
+          </span>
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label="Drag to move"
+            data-fork-transcript-drag-handle=""
+            className="flex h-5 w-4 cursor-grab touch-none items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity group-hover/select:opacity-100 group-data-[selected=true]/select:opacity-100 focus-visible:opacity-100 active:cursor-grabbing motion-reduce:transition-none"
+          >
+            <GripVerticalIcon aria-hidden="true" className="size-3.5" />
+          </button>
+        </>
+      ) : props.unitKeys.length > 0 ? (
+        <Tooltip>
+          <TooltipTrigger render={<span className="flex" />}>
+            <Checkbox aria-label="Locked entry" checked={false} disabled />
+          </TooltipTrigger>
+          <TooltipPopup side="top">{handoff ? HANDOFF_TOOLTIP : LOCKED_TOOLTIP}</TooltipPopup>
+        </Tooltip>
+      ) : null}
+    </div>
+  );
+}
+
 /** The 28 px Select mode gutter with a checkbox and a drag grip, wrapped around one item. */
 export function ForkTranscriptSelectable(props: {
   readonly active: boolean;
@@ -40,21 +111,6 @@ export function ForkTranscriptSelectable(props: {
   const registry = useContext(RegistryContext);
   const actions = useForkTranscriptEditActions(ctx.routeThreadKey, ctx.threadRef);
   const canSelect = props.active && props.selectableKeys.length > 0;
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
-    id: props.itemId,
-    data: { keys: props.selectableKeys },
-    disabled: !canSelect,
-  });
-  const { setNodeRef: setDropNodeRef } = useDroppable({
-    id: props.itemId,
-    data: { keys: props.unitKeys },
-    disabled: !props.active || props.unitKeys.length === 0,
-  });
-  const handoff = useAtomValue(forkTranscriptEditSessionAtom(ctx.routeThreadKey), (session) =>
-    props.unitKeys.some(
-      (key) => session.load?.units.find((unit) => unit.key === key)?.handoff === true,
-    ),
-  );
   const dropSide = useAtomValue(forkTranscriptDropTargetAtom, (target) =>
     target?.itemId === props.itemId ? target.side : null,
   );
@@ -97,16 +153,12 @@ export function ForkTranscriptSelectable(props: {
 
   return (
     <div
-      ref={(node) => {
-        setNodeRef(node);
-        setDropNodeRef(node);
-      }}
       className={
         props.active
           ? cn(
               "group/select relative flex rounded-lg",
               props.selected !== "none" && "bg-accent",
-              isDragging && "opacity-50",
+              "has-[>[data-dragging]]:opacity-50",
             )
           : "contents"
       }
@@ -115,39 +167,13 @@ export function ForkTranscriptSelectable(props: {
       onMouseDown={canSelect ? onRowMouseDown : undefined}
     >
       {props.active ? (
-        <div className="flex w-7 shrink-0 flex-col items-center gap-1 pt-1.5">
-          {canSelect ? (
-            <>
-              <span className="flex" onPointerDown={onCheckboxPointerDown}>
-                <Checkbox
-                  aria-label="Select this entry"
-                  data-fork-transcript-select-checkbox=""
-                  checked={props.selected === "all"}
-                  indeterminate={props.selected === "some"}
-                  onClick={(event) => toggle(event.shiftKey)}
-                />
-              </span>
-              <button
-                type="button"
-                ref={setActivatorNodeRef}
-                {...attributes}
-                {...listeners}
-                aria-label="Drag to move"
-                data-fork-transcript-drag-handle=""
-                className="flex h-5 w-4 cursor-grab touch-none items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity group-hover/select:opacity-100 group-data-[selected=true]/select:opacity-100 focus-visible:opacity-100 active:cursor-grabbing motion-reduce:transition-none"
-              >
-                <GripVerticalIcon aria-hidden="true" className="size-3.5" />
-              </button>
-            </>
-          ) : props.unitKeys.length > 0 ? (
-            <Tooltip>
-              <TooltipTrigger render={<span className="flex" />}>
-                <Checkbox aria-label="Locked entry" checked={false} disabled />
-              </TooltipTrigger>
-              <TooltipPopup side="top">{handoff ? HANDOFF_TOOLTIP : LOCKED_TOOLTIP}</TooltipPopup>
-            </Tooltip>
-          ) : null}
-        </div>
+        <SelectGutter
+          {...props}
+          canSelect={canSelect}
+          threadKey={ctx.routeThreadKey}
+          onToggle={toggle}
+          onPaintStart={onCheckboxPointerDown}
+        />
       ) : null}
       <div
         className={props.active ? "min-w-0 flex-1" : "contents"}

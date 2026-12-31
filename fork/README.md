@@ -127,12 +127,13 @@ Fork releases use the version format `0.1.<P>-fork.<N>` on the `latest` (stable)
 
 ## Upstream workflows to disable on `yeskiy/t3code`
 
-Upstream workflows stay unchanged in git so merges stay clean. Disable all 31 upstream workflows on `yeskiy/t3code` so only `.github/workflows/fork-build.yml` stays active:
+Upstream workflows stay unchanged in git so merges stay clean. Disable all 32 upstream workflows on `yeskiy/t3code` so only `.github/workflows/fork-build.yml` stays active:
 
 | Workflow file                       | Runner                                                        | Reason to disable                                              |
 | ----------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------- |
 | `ci.yml`                            | `blacksmith-*` (`ubuntu-2404`, `macos-27`)                    | Uses Blacksmith runners                                        |
 | `deploy-relay.yml`                  | `blacksmith-8vcpu-ubuntu-2404`                                | Uses Blacksmith runner and upstream Cloudflare secrets         |
+| `deploy-status.yml`                 | `blacksmith-8vcpu-ubuntu-2404`                                | Uses Blacksmith runner and upstream Cloudflare secrets         |
 | `desktop-macos-preview.yml`         | `blacksmith-32vcpu-ubuntu-2404`                               | Uses Blacksmith runner                                         |
 | `desktop-macos-preview-publish.yml` | `ubuntu-24.04`, `blacksmith-8vcpu-ubuntu-2404`                | Uses Blacksmith runner and publishes upstream previews         |
 | `mobile-android-apk.yml`            | `blacksmith-2vcpu-ubuntu-2404`                                | Uses Blacksmith runner                                         |

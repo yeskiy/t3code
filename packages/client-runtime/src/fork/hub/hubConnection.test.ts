@@ -24,7 +24,12 @@ import {
 } from "../../connection/catalog.ts";
 import * as ConnectionDriver from "../../connection/driver.ts";
 import { BearerConnectionTarget, type ConnectionAttemptError } from "../../connection/model.ts";
-import { connectionRouteLabelText, connectionRoutes } from "../../connection/routes.ts";
+import {
+  canEditRouteAddress,
+  connectionRouteAddress,
+  connectionRouteLabelText,
+  connectionRoutes,
+} from "../../connection/routes.ts";
 import * as RpcSession from "../../rpc/session.ts";
 import { hubConnectionError, HubGateway, type HubFailure } from "./gateway.ts";
 
@@ -119,7 +124,12 @@ const tokenRequests = (state: Parameters<StoryRun>[0]) =>
 describe("a PC behind a hub", () => {
   it.effect("pairs with a signed request, saves the virtual address, and connects", () => {
     const hub = fakeGateway();
-    return Story.make({ name: "hub-pair", hosts: [PC], extraLayer: hub.layer })(
+    return Story.make({
+      name: "hub-pair",
+      hosts: [PC],
+      extraLayer: hub.layer,
+      connection: { directWebSocketHeaders: "dpop" },
+    })(
       ...pairThroughHub,
       Story.do("check the saved route", (state) =>
         Effect.gen(function* () {
@@ -130,7 +140,10 @@ describe("a PC behind a hub", () => {
             wsBaseUrl: ORIGIN.replace("https", "wss"),
             hub: address,
           });
-          expect(connectionRouteLabelText(connectionRoutes(entry)[0]!)).toBe("Hub");
+          const [route] = connectionRoutes(entry);
+          expect(connectionRouteLabelText(route!)).toBe("Hub");
+          expect(connectionRouteAddress(route!)).toBeNull();
+          expect(canEditRouteAddress(entry, "hub:env-hub-pc")).toBe(false);
           const [request] = tokenRequests(state);
           expect(request?.headers.dpop).toBeTruthy();
           expect(new URLSearchParams(request?.body ?? "").get("subject_token")).toBe(CODE);
@@ -138,6 +151,7 @@ describe("a PC behind a hub", () => {
           expect(state.host(PC).sockets.every(({ url }) => url.startsWith(SOCKET_ORIGIN))).toBe(
             true,
           );
+          expect(state.host(PC).sockets.every(({ headers }) => headers === undefined)).toBe(true);
           expect((yield* state.currentPrepared(PC.environmentId))?.httpBaseUrl).toBe(ORIGIN);
         }),
       ),

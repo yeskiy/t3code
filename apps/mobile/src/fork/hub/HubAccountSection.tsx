@@ -38,7 +38,7 @@ export function HubAccountSection() {
   if (!build || session === "loading") return null;
   const host = new URL(build.url).host;
   return (
-    <View collapsable={false} className="mb-5">
+    <View collapsable={false}>
       <SettingsSection title="Hub">
         {session === "signed-out" ? (
           <View className="gap-1 pb-4">

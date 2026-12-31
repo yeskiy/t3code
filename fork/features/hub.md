@@ -195,53 +195,54 @@ A page in a web view can read the secret from its own address. The secret opens 
 
 Each hunk has a `// fork: hub` comment.
 
-| File                                                                                            | Change                                                                                       |
-| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `packages/contracts/package.json`                                                               | `./forkHub` export                                                                           |
-| `packages/contracts/src/rpc.ts`                                                                 | Six methods in `WsRpcGroup`                                                                  |
-| `packages/contracts/src/clientRpcPermissions.ts`                                                | The scope of each method                                                                     |
-| `apps/server/src/ws.ts`                                                                         | The RPC handlers                                                                             |
-| `apps/server/src/server.ts`                                                                     | `ForkHub.layer` and `ForkHubPush.layer`                                                      |
-| `apps/server/src/http.ts`                                                                       | No request span for the hub host, because the host name holds the route                      |
-| `apps/server/src/observability/RpcInstrumentation.ts`                                           | The metrics group of the methods                                                             |
-| `apps/server/src/mcp/McpHttpServer.ts`                                                          | Registers the tool `t3_notify_phone`                                                         |
-| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`                                    | The tool in the read-only list, so plan mode does not ask                                    |
-| `packages/shared/src/t3McpToolPresentation.ts`                                                  | The name of the tool in the work log. Antigravity also reads its list of T3 tools here       |
-| `evals/mcp-tool-use/run.ts`                                                                     | The tool in the list of the eval harness                                                     |
-| `apps/server/package.json`                                                                      | The transport dependency                                                                     |
-| `pnpm-workspace.yaml`                                                                           | The pinned `ws` version of the transport                                                     |
-| `packages/client-runtime/package.json`                                                          | `./fork-hub` export                                                                          |
-| `packages/client-runtime/src/rpc/client.ts`                                                     | The status stream in the list of subscriptions                                               |
-| `packages/client-runtime/src/rpc/http.ts`                                                       | `guardHubRequest` keeps the route out of errors and traces                                   |
-| `packages/client-runtime/src/connection/catalog.ts`                                             | The `hub` field                                                                              |
-| `packages/client-runtime/src/connection/onboarding.ts`                                          | Reads a hub link, saves the virtual address, needs a signed request, refuses an address edit |
-| `packages/client-runtime/src/connection/resolver.ts`                                            | Uses the prepared address                                                                    |
-| `packages/client-runtime/src/connection/driver.ts`                                              | Holds the channel for an attempt and for a check of another route                            |
-| `packages/client-runtime/src/connection/routes.ts`                                              | No route check, no learned routes, the PC key as the address key, the label "Hub"            |
-| `packages/client-runtime/src/connection/errors.ts`                                              | Texts for a PC behind a hub                                                                  |
-| `packages/client-runtime/src/connection/diagnosis.ts`                                           | The reason and the next step for a failure at the hub                                        |
-| `packages/client-runtime/src/connection/presentation.ts`                                        | Shows "Hub" in place of the virtual address                                                  |
-| `packages/client-runtime/src/state/environmentHttpAuth.ts`                                      | No route in the timeout error                                                                |
-| `packages/client-runtime/src/state/assetUrlMinter.ts`, `previewTunnel.ts`, `deviceHubAccess.ts` | `forkHubNativeUrl` on the result                                                             |
-| `packages/client-runtime/src/voice-input/environment.ts`                                        | `forkHubNativeUrl` on the address of the read-aloud audio                                    |
-| `apps/mobile/src/features/browser/PreviewStreamWebView.tsx`                                     | `forkHubNativeUrl` on the address of a PDF in a browser tab                                  |
-| `apps/mobile/modules/t3-preview-tunnel/.../T3TunnelWebView.kt`                                  | The tunnel does not send the pages of the loopback bridge to a PC                            |
-| `apps/mobile/app.config.ts`                                                                     | Own identity of the fork build                                                               |
-| `apps/mobile/index.ts`, `package.json`, `metro.config.js`                                       | Installs the transport before the app loads                                                  |
-| `apps/mobile/src/connection/platform.ts`                                                        | Supplies `HubGateway`                                                                        |
-| `apps/mobile/src/App.tsx`, `src/lib/appLinking.ts`                                              | Hub links and the scheme of the build                                                        |
-| `apps/mobile/src/lib/authClientMetadata.ts`                                                     | The app name in **Clients** on the PC                                                        |
-| `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx`                             | Shows `HubPairingForm`, and exports the scan card                                            |
-| `apps/mobile/src/features/voice-input/voiceDestination.ts`                                      | Speech requests use the transport                                                            |
-| `apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx`                         | Mounts `HubAccountSection` above the PCs                                                     |
-| `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx`                       | No webhook address of a hub PC, because it holds the route                                   |
-| `apps/mobile/src/features/settings/SettingsRouteScreen.tsx`                                     | Shows the Notifications page in the list without T3 Connect                                  |
-| `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx`                        | Shows `HubNotificationsScreen`                                                               |
-| `apps/mobile/modules/t3-agent-notifications/.../AgentNotifications.kt`                          | Refuses a clear message, opens a sealed one, keeps the card without a new one, uses PC time  |
-| `apps/mobile/modules/t3-agent-notifications/expo-module.config.json`                            | The module `T3ForkHubAlerts`                                                                 |
-| `knip.jsonc`                                                                                    | The config plugin in `apps/mobile/fork`                                                      |
-| `apps/mobile/src/components/CompactBrandTitle.tsx`                                              | The app name in place of the T3 wordmark                                                     |
-| `apps/web/src/components/settings/ConnectionsSettings.tsx`                                      | Mounts `ForkHubSection` below the clients                                                    |
+| File                                                                                            | Change                                                                                             |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `packages/contracts/package.json`                                                               | `./forkHub` export                                                                                 |
+| `packages/contracts/src/rpc.ts`                                                                 | Six methods in `WsRpcGroup`                                                                        |
+| `packages/contracts/src/clientRpcPermissions.ts`                                                | The scope of each method                                                                           |
+| `apps/server/src/ws.ts`                                                                         | The RPC handlers                                                                                   |
+| `apps/server/src/server.ts`                                                                     | `ForkHub.layer` and `ForkHubPush.layer`                                                            |
+| `apps/server/src/http.ts`                                                                       | No request span for the hub host, because the host name holds the route                            |
+| `apps/server/src/observability/RpcInstrumentation.ts`                                           | The metrics group of the methods                                                                   |
+| `apps/server/src/mcp/McpHttpServer.ts`                                                          | Registers the tool `t3_notify_phone`                                                               |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`                                    | The tool in the read-only list, so plan mode does not ask                                          |
+| `packages/shared/src/t3McpToolPresentation.ts`                                                  | The name of the tool in the work log. Antigravity also reads its list of T3 tools here             |
+| `evals/mcp-tool-use/run.ts`                                                                     | The tool in the list of the eval harness                                                           |
+| `apps/server/package.json`                                                                      | The transport dependency                                                                           |
+| `pnpm-workspace.yaml`                                                                           | The pinned `ws` version of the transport                                                           |
+| `packages/client-runtime/package.json`                                                          | `./fork-hub` export                                                                                |
+| `packages/client-runtime/src/rpc/client.ts`                                                     | The status stream in the list of subscriptions                                                     |
+| `packages/client-runtime/src/rpc/http.ts`                                                       | `guardHubRequest` keeps the route out of errors and traces                                         |
+| `packages/client-runtime/src/connection/catalog.ts`                                             | The `hub` field                                                                                    |
+| `packages/client-runtime/src/connection/onboarding.ts`                                          | Reads a hub link, saves the virtual address, needs a signed request, refuses an address edit       |
+| `packages/client-runtime/src/connection/resolver.ts`                                            | Uses the prepared address                                                                          |
+| `packages/client-runtime/src/connection/driver.ts`                                              | Holds the channel for an attempt and for a check of another route                                  |
+| `packages/client-runtime/src/connection/routes.ts`                                              | No route check, no learned routes, no address edit, the PC key as the address key, the label "Hub" |
+| `packages/client-runtime/src/connection/errors.ts`                                              | Texts for a PC behind a hub                                                                        |
+| `packages/client-runtime/src/connection/diagnosis.ts`                                           | The reason and the next step for a failure at the hub                                              |
+| `packages/client-runtime/src/connection/presentation.ts`                                        | Shows "Hub" in place of the virtual address                                                        |
+| `packages/client-runtime/src/state/environmentHttpAuth.ts`                                      | No route in the timeout error                                                                      |
+| `packages/client-runtime/src/state/assetUrlMinter.ts`, `previewTunnel.ts`, `deviceHubAccess.ts` | `forkHubNativeUrl` on the result                                                                   |
+| `packages/client-runtime/src/voice-input/environment.ts`                                        | `forkHubNativeUrl` on the address of the read-aloud audio                                          |
+| `apps/mobile/src/features/browser/PreviewStreamWebView.tsx`                                     | `forkHubNativeUrl` on the address of a PDF in a browser tab                                        |
+| `apps/mobile/modules/t3-preview-tunnel/.../T3TunnelWebView.kt`                                  | The tunnel does not send the pages of the loopback bridge to a PC                                  |
+| `apps/mobile/app.config.ts`                                                                     | Own identity of the fork build                                                                     |
+| `apps/mobile/index.ts`, `package.json`, `metro.config.js`                                       | Installs the transport before the app loads                                                        |
+| `apps/mobile/src/connection/platform.ts`                                                        | Supplies `HubGateway`                                                                              |
+| `apps/mobile/src/native/nativeWebSocket.ts`                                                     | A connecting hub socket has no native id to cancel                                                 |
+| `apps/mobile/src/App.tsx`, `src/lib/appLinking.ts`                                              | Hub links and the scheme of the build                                                              |
+| `apps/mobile/src/lib/authClientMetadata.ts`                                                     | The app name in **Clients** on the PC                                                              |
+| `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx`                             | Shows `HubPairingForm`, and exports the scan card                                                  |
+| `apps/mobile/src/features/voice-input/voiceDestination.ts`                                      | Speech requests use the transport                                                                  |
+| `apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx`                         | Mounts `HubAccountSection` above the PCs                                                           |
+| `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx`                       | No webhook address of a hub PC, because it holds the route                                         |
+| `apps/mobile/src/features/settings/SettingsRouteScreen.tsx`                                     | Shows the Notifications page in the list without T3 Connect                                        |
+| `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx`                        | Shows `HubNotificationsScreen`                                                                     |
+| `apps/mobile/modules/t3-agent-notifications/.../AgentNotifications.kt`                          | Refuses a clear message, opens a sealed one, keeps the card without a new one, uses PC time        |
+| `apps/mobile/modules/t3-agent-notifications/expo-module.config.json`                            | The module `T3ForkHubAlerts`                                                                       |
+| `knip.jsonc`                                                                                    | The config plugin in `apps/mobile/fork`                                                            |
+| `apps/mobile/src/components/CompactBrandTitle.tsx`                                              | The app name in place of the T3 wordmark                                                           |
+| `apps/web/src/components/settings/ConnectionsSettings.tsx`                                      | Mounts `ForkHubSection` below the clients                                                          |
 
 ## Source of the copied code
 

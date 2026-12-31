@@ -23,10 +23,9 @@ describe("forkPullRequestLinkingInstructions", () => {
     assert.notInclude(off, "pull_request_* tools");
     assert.notInclude(off, "pull_request_create links for you");
     assert.include(off, "Do PR and CI work with the forge CLI (gh, az repos pr) or the forge MCP");
-    assert.include(
-      off,
-      "Call link_pull_request anyway: a repeat is safe. If linking fails, say so.",
-    );
+    assert.include(off, "Call link_pull_request anyway: a repeat is safe. Report failures.");
+    assert.notInclude(off, "pull_request_merge");
+    assert.include(off, "To keep this thread open, t3_thread_organize unsettle before a merge.");
     assert.include(off, "Delegated children never watch");
     assert.include(off, "link_issue each issue");
     assert.isTrue(off.startsWith("<pull_request_linking>\n"));
