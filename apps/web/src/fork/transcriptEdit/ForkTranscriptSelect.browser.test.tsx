@@ -367,6 +367,17 @@ const checkboxOf = (container: HTMLElement, unitKey: string) =>
     "[data-fork-transcript-select-checkbox]",
   )!;
 
+/** Finds the checkbox again when the list replaces its row before the click lands. */
+const clickCheckbox = (
+  container: HTMLElement,
+  unitKey: string,
+  options?: { readonly modifiers: Array<"Shift"> },
+) =>
+  vi.waitFor(
+    () => userEvent.click(checkboxOf(container, unitKey), { ...options, timeout: 1_000 }),
+    { timeout: 10_000 },
+  );
+
 const barButton = (name: string) => {
   const bar = document.querySelector<HTMLElement>("[data-fork-transcript-select-bar]");
   const match = [...(bar?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
@@ -438,8 +449,8 @@ describe("ForkTranscriptSelect", () => {
     await using screen = await renderSelect();
     await startSelectMode(screen);
 
-    await userEvent.click(checkboxOf(screen.container, "u1"));
-    await userEvent.click(checkboxOf(screen.container, "a2"), { modifiers: ["Shift"] });
+    await clickCheckbox(screen.container, "u1");
+    await clickCheckbox(screen.container, "a2", { modifiers: ["Shift"] });
     expect([...session(screen.threadKey).selection.keys].toSorted()).toEqual([
       "a1",
       "a2",
@@ -499,9 +510,9 @@ describe("ForkTranscriptSelect", () => {
     await using screen = await renderSelect();
     await startSelectMode(screen);
 
-    await userEvent.click(checkboxOf(screen.container, "a2"));
+    await clickCheckbox(screen.container, "a2");
     expect(barButton("Remove thinking").disabled).toBe(true);
-    await userEvent.click(checkboxOf(screen.container, "a1"));
+    await clickCheckbox(screen.container, "a1");
     expect(barButton("Remove thinking").disabled).toBe(false);
 
     await act(async () => barButton("Remove thinking").click());
@@ -516,10 +527,10 @@ describe("ForkTranscriptSelect", () => {
     await using screen = await renderSelect();
     await startSelectMode(screen);
 
-    await userEvent.click(checkboxOf(screen.container, "a2"));
-    await userEvent.click(checkboxOf(screen.container, "a3"));
+    await clickCheckbox(screen.container, "a2");
+    await clickCheckbox(screen.container, "a3");
     expect(barButton("Insert below").disabled).toBe(true);
-    await userEvent.click(checkboxOf(screen.container, "a3"));
+    await clickCheckbox(screen.container, "a3");
     expect(barButton("Insert below").disabled).toBe(false);
 
     await act(async () => barButton("Insert below").click());
@@ -537,10 +548,10 @@ describe("ForkTranscriptSelect", () => {
     await using screen = await renderSelect();
     await startSelectMode(screen);
 
-    await userEvent.click(checkboxOf(screen.container, "a2"));
+    await clickCheckbox(screen.container, "a2");
     await act(async () => barButton("Delete").click());
     expect(session(screen.threadKey).selection.keys.size).toBe(0);
-    await userEvent.click(checkboxOf(screen.container, "a3"));
+    await clickCheckbox(screen.container, "a3");
     expect(session(screen.threadKey).selection.keys.size).toBe(1);
 
     await userEvent.keyboard("{Escape}");
@@ -557,7 +568,7 @@ describe("ForkTranscriptSelect", () => {
     await using screen = await renderSelect();
     await startSelectMode(screen);
 
-    await userEvent.click(checkboxOf(screen.container, "a2"));
+    await clickCheckbox(screen.container, "a2");
     await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
     expect([...session(screen.threadKey).selection.keys].toSorted()).toEqual(["a2", "a3"]);
     await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
@@ -599,7 +610,7 @@ describe("ForkTranscriptSelect", () => {
     await using screen = await renderSelect();
     await startSelectMode(screen);
 
-    await userEvent.click(checkboxOf(screen.container, "u1"));
+    await clickCheckbox(screen.container, "u1");
     const grip = selectable(screen.container, "u1").querySelector<HTMLElement>(
       "[data-fork-transcript-drag-handle]",
     )!;
@@ -649,10 +660,10 @@ describe("ForkTranscriptSelect", () => {
     await using screen = await renderSelect();
     await startSelectMode(screen);
 
-    await userEvent.click(checkboxOf(screen.container, "a3"));
-    await userEvent.click(checkboxOf(screen.container, "a4"), { modifiers: ["Shift"] });
+    await clickCheckbox(screen.container, "a3");
+    await clickCheckbox(screen.container, "a4", { modifiers: ["Shift"] });
     await userEvent.keyboard("{Delete}");
-    await userEvent.click(checkboxOf(screen.container, "a2"));
+    await clickCheckbox(screen.container, "a2");
     // a2 is the last unit after the delete, so Move down has nothing to do.
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
     expect(session(screen.threadKey).history.steps.map((item) => item.label)).toEqual([
@@ -683,7 +694,7 @@ describe("ForkTranscriptSelect", () => {
 
     const round = async (expectedSteps: number) => {
       await startSelectMode(screen);
-      await userEvent.click(checkboxOf(screen.container, "a2"));
+      await clickCheckbox(screen.container, "a2");
       await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
       expect([...session(screen.threadKey).selection.keys].toSorted()).toEqual(["a2", "a3"]);
       await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
@@ -732,7 +743,7 @@ describe("ForkTranscriptSelect", () => {
     await expect
       .poll(() => screen.container.querySelector('[data-fork-transcript-draft="sys1"]'))
       .not.toBeNull();
-    await userEvent.click(checkboxOf(screen.container, "sys1"));
+    await clickCheckbox(screen.container, "sys1");
     await act(async () => barButton("Delete").click());
     expect(session(screen.threadKey).history.steps.map((item) => item.label)).toEqual([
       "Deleted message",

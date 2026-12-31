@@ -1120,11 +1120,15 @@ it("reopens a sheet at the line it was left on in a file past the first batch", 
   };
   {
     await using _screen = await render(panel());
+    // fork: a slow runner can close the sheet before the browser reports the last scroll
+    let reportedTop = -1;
+    scroller().addEventListener("scroll", () => (reportedTop = scroller().scrollTop));
     await vi.waitFor(() => {
       const offset = lineOffset();
       if (offset === null) scroller().scrollTop = scroller().scrollHeight;
       else if (offset !== -40) scroller().scrollTop += offset + 40;
       expect(offset).toBe(-40);
+      expect(reportedTop).toBe(scroller().scrollTop);
     });
   }
   await using _reopened = await render(panel());
