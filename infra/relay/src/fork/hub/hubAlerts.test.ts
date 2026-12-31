@@ -147,18 +147,15 @@ const runT3 = Effect.fnUntraced(function* (
             Layer.succeed(
               EnvironmentLinks.EnvironmentLinks,
               only<EnvironmentLinks.EnvironmentLinks["Service"]>({
-                getForUser: () =>
-                  Effect.succeed({
-                    environmentPublicKey: "key",
-                  } as EnvironmentLinks.RelayLinkedEnvironmentRecord),
-                listDeliveryUsersForEnvironment: () =>
-                  Effect.succeed([
-                    {
-                      userId: PHONE.userId,
-                      notificationsEnabled: true,
-                      liveActivitiesEnabled: true,
-                    },
-                  ]),
+                listDeliveryPreferences: ({ environmentIds }) =>
+                  Effect.succeed(
+                    new Map(
+                      environmentIds.map((id) => [
+                        id,
+                        { notificationsEnabled: true, liveActivitiesEnabled: true },
+                      ]),
+                    ),
+                  ),
               }),
             ),
           ),
