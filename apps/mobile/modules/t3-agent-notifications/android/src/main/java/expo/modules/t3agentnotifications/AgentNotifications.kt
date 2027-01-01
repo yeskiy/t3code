@@ -208,6 +208,7 @@ object AgentNotifications {
       .setStyle(NotificationCompat.BigTextStyle().bigText(body))
       .setAutoCancel(true)
       .setGroup(group)
+      .showTime(data) // fork: the time of the alert
       .setContentIntent(
         contentIntent(context, scheme, data["alert_path"], (threadGroup ?: alertId).hashCode()),
       )
@@ -216,12 +217,21 @@ object AgentNotifications {
     postGroupSummary(context, scheme, group, data)
   }
 
+  // fork: the PC time of a hub alert
+  private fun alertTime(data: Map<String, String>): Long? =
+    (data["alert_updated_at"] ?: data["updated_at"])?.toLongOrNull()
+
+  // fork: a late alert shows when the PC sent it, and a fast PC clock shows no future time
+  private fun NotificationCompat.Builder.showTime(data: Map<String, String>) =
+    System.currentTimeMillis().let { now ->
+      setShowWhen(true).setWhen((alertTime(data) ?: now).coerceAtMost(now))
+    }
+
   // updated_at is when the relay read the thread's current state, so unlike the turn's own
   // time it never moves backward: a push stamped earlier than the thread's last alert is late.
   private fun advanceThreadAlert(prefs: SharedPreferences, data: Map<String, String>): Boolean {
     val group = data["alert_group"]?.takeIf { it.isNotBlank() }
-    // fork: the PC time of a hub alert
-    val at = (data["alert_updated_at"] ?: data["updated_at"])?.toLongOrNull()
+    val at = alertTime(data) // fork: the PC time of a hub alert
     if (group == null || at == null) return true
     val times = prefs.getString("threadAlertTimes", null)?.lines().orEmpty()
       .mapNotNull { line ->
@@ -257,6 +267,7 @@ object AgentNotifications {
       .setStyle(style)
       .setGroup(group)
       .setGroupSummary(true)
+      .showTime(data) // fork: the time of the alert
       .setSilent(true)
       .setAutoCancel(true)
       .setContentIntent(contentIntent(context, scheme, data["alert_path"], 0))

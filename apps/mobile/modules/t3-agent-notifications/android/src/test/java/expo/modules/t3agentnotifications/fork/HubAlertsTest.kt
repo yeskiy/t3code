@@ -105,6 +105,25 @@ class HubAlertsTest : AgentNotificationsFixture() {
   }
 
   @Test
+  fun anAlertShowsTheTimeWhenThePcSentIt() {
+    fun sent(age: Long): Long {
+      val message = alert("sent-$age", age = age) - "alert_group"
+      accept(message)
+      return message.getValue("updated_at").toLong()
+    }
+    val times = setOf(sent(3 * HOUR), sent(MINUTE))
+    val shown = alerts().filter { "summary" !in it.tag }.map { it.notification }
+    assertEquals(times, shown.map { it.`when` }.toSet())
+    assertTrue(alerts().all { it.notification.extras.getBoolean(Notification.EXTRA_SHOW_WHEN) })
+  }
+
+  @Test
+  fun anAlertOfAFastPcClockShowsNoFutureTime() {
+    accept(alert("ahead", age = -5 * MINUTE))
+    assertTrue(alerts().single().notification.`when` <= now)
+  }
+
+  @Test
   fun aCardIsValidForTenMinutes() {
     accept(card("a", age = 11 * MINUTE))
     assertNull(shownCard())

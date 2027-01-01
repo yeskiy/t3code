@@ -79,14 +79,15 @@ The user turns the alerts on in **Settings > Notifications**. Android asks for i
 3. `HubAlerts.kt` opens a message without JavaScript. The secret that opens it names the PC. Then it gives the message to T3's notification code.
 4. `HubCards.kt` makes one card from the card of each PC. Waiting threads come first, then failed, running, and finished threads.
 
-| Message                                               | Result                                    |
-| ----------------------------------------------------- | ----------------------------------------- |
-| An alert up to 24 hours old                           | It shows once, also after a restart       |
-| A card up to 10 minutes old                           | It replaces the older card of the same PC |
-| An alert with an older card                           | Only the alert shows                      |
-| The clock of the PC is more than 10 minutes ahead     | Nothing shows                             |
-| The PC is not in the list, or the alerts are off      | Nothing shows, because its secret is gone |
-| The message is not sealed, or has a text for Firebase | The app drops it before Firebase reads it |
+| Message                                               | Result                                            |
+| ----------------------------------------------------- | ------------------------------------------------- |
+| An alert up to 24 hours old                           | It shows once, also after a restart               |
+| A card up to 10 minutes old                           | It replaces the older card of the same PC         |
+| An alert with an older card                           | Only the alert shows                              |
+| The time of an alert                                  | The time when the PC sent it, never a future time |
+| The clock of the PC is more than 10 minutes ahead     | Nothing shows                                     |
+| The PC is not in the list, or the alerts are off      | Nothing shows, because its secret is gone         |
+| The message is not sealed, or has a text for Firebase | The app drops it before Firebase reads it         |
 
 The hub sends the card with a lifetime of 0. Firebase does not limit such messages and never stores them, so they cannot push out stored alerts. A phone that is away misses a card, and the next card or alert brings the present state.
 
@@ -238,7 +239,7 @@ Each hunk has a `// fork: hub` comment.
 | `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx`                       | No webhook address of a hub PC, because it holds the route                                         |
 | `apps/mobile/src/features/settings/SettingsRouteScreen.tsx`                                     | Shows the Notifications page in the list without T3 Connect                                        |
 | `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx`                        | Shows `HubNotificationsScreen`                                                                     |
-| `apps/mobile/modules/t3-agent-notifications/.../AgentNotifications.kt`                          | Refuses a clear message, opens a sealed one, keeps the card without a new one, uses PC time        |
+| `apps/mobile/modules/t3-agent-notifications/.../AgentNotifications.kt`                          | Refuses a clear message, opens a sealed one, keeps the card without a new one, shows the PC time   |
 | `apps/mobile/modules/t3-agent-notifications/expo-module.config.json`                            | The module `T3ForkHubAlerts`                                                                       |
 | `knip.jsonc`                                                                                    | The config plugin in `apps/mobile/fork`                                                            |
 | `apps/mobile/src/components/CompactBrandTitle.tsx`                                              | The app name in place of the T3 wordmark                                                           |
